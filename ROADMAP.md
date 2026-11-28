@@ -50,13 +50,14 @@ Un seul modèle de carte vectoriel pour toutes les échelles : monde, région, v
 - 0.1.38 : ombre portée par chaque branche, qui bouge avec elle.
 - 0.2.0 : biome Marais (chenaux, plantes d'eau, bois mort, ponts de planches, lucioles), plantes écartées par les jetons.
 - 0.2.1 : courants calculés comme un fluide, courants du marais.
-- 0.2.2 : bouton « Générer les courants » (toute l'eau, peinte à la main comprise).
+- 0.2.2 : bouton « Générer les courants » ; biome Jungle ; arbres à taille réelle et densités réelles (lumière, trouées, taches) ; couronnes qui s'effacent au-dessus des jetons.
 
 ## Biomes (V1 : 20 biomes, un par issue)
 
 - ✅ Forêt de feuillus, forêt de conifères (0.1.19).
 - ✅ Marais (0.2.0).
-- À venir : plaine, bocage, verger, terre de lavande, champs de blé, vignoble, berges de rivière, mangrove, plaine rocheuse, garrigue, montagne, lande, savane, désert, oasis, jungle, toundra / taïga enneigée.
+- ✅ Jungle, tailles et densités réelles pour tous les biomes (0.2.2).
+- À venir : plaine, bocage, verger, terre de lavande, champs de blé, vignoble, berges de rivière, mangrove, plaine rocheuse, garrigue, montagne, lande, savane, désert, oasis, toundra / taïga enneigée.
 
 ## 0.2 — Palisade, Vellum, étages, zones retouchables
 

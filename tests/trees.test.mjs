@@ -88,9 +88,9 @@ test("rendu : un arbre généré peut être remplacé par son image, laissé de 
   assert.match(renderProps(map, "cad", undefined, { treeArt: () => "<image/>" }), /<image\/>/);
   const skipped = renderProps(map, "cad", undefined, { treeArt: () => "" });
   assert.doesNotMatch(skipped, /data-prop="[^"]*" transform="translate\(5 5\)/);
-  assert.match(skipped, /translate\(2 2\)/, "le palmier reste dessiné");
+  assert.doesNotMatch(skipped, /translate\(2 2\)/, "le palmier est généré lui aussi");
   assert.match(renderProps(map, "cad", undefined, { treeArt: () => null }), /opacity="0.55"/);
-  assert.ok(Math.abs(treeRadius(TREE_BY_TYPE.get("tree-oak"), 1) - 1.84) < 1e-9);
+  assert.ok(Math.abs(treeRadius(TREE_BY_TYPE.get("tree-oak"), 1) - 4.6) < 1e-9);
 });
 
 test("arbre généré : les feuilles cachées sous deux épaisseurs d'autres sont retirées, pas les autres", () => {

@@ -159,6 +159,13 @@
         "rush": "Jonc",
         "lily": "Nénuphar",
         "willow": "Saule têtard",
+        "kapok": "Fromager",
+        "ficus": "Arbre de canopée",
+        "treefern": "Fougère arborescente",
+        "banana": "Bananier",
+        "heliconia": "Héliconia",
+        "monstera": "Monstera",
+        "hibiscus": "Hibiscus",
         "snag": "Chicot",
         "knees": "Genoux de cyprès",
         "log": "Tronc couché"
@@ -259,7 +266,8 @@
     "Biomes": {
       "broadleaf": "Forêt de feuillus",
       "conifer": "Forêt de conifères",
-      "marsh": "Marais"
+      "marsh": "Marais",
+      "jungle": "Jungle"
     },
     "Terrains": {
       "stone": "Dalles",
@@ -272,6 +280,7 @@
       "rock": "Roche",
       "litter": "Litière de forêt",
       "needles": "Aiguilles et mousse",
+      "jungle": "Sol de jungle",
       "mud": "Vase"
     },
     "Props": {

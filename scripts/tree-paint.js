@@ -64,6 +64,14 @@ export function spriteLayout(built, ppc, sun = 1) {
  *   pied du tronc en (half, half).
  * @returns {{color?, pieces?, shadow, half:number, shadowW:number, shadowH:number}}
  */
+const PAL_CACHE = new Map();
+/** Palette [sombre, moyen, clair] d'une feuille (liste de trois couleurs), à la teinte de l'arbre. */
+function palOf(pal, tone) {
+  const k = pal.join() + tone;
+  if (!PAL_CACHE.has(k)) PAL_CACHE.set(k, pal.map((c) => hex(c).map((v) => v * tone)));
+  return PAL_CACHE.get(k);
+}
+
 export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
   const { tree, leaves, sp, seed } = built;
   const L = spriteLayout(built, ppc, sun);
@@ -277,6 +285,54 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
       ctx.stroke();
       continue;
     }
+    if (l.bloom) {
+      // Fleur d'hibiscus : cinq larges pétales arrondis, cœur sombre, pistil saillant.
+      const lr = mulberry32((l.seed * 4294967296) >>> 0), c1 = hex(l.color), c2 = hex(l.color2 ?? l.color), rr = Math.max(1.2, Lp / 2);
+      for (let k = 0; k < 5; k++) {
+        const a = l.ang + (k / 5) * Math.PI * 2, px = x + Math.cos(a) * rr * 0.5, py = y + Math.sin(a) * rr * 0.5;
+        ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(px, py, rr * 0.55 + Math.max(0.5, rr * 0.06), 0, Math.PI * 2); ctx.fill();
+      }
+      for (let k = 0; k < 5; k++) {
+        const a = l.ang + (k / 5) * Math.PI * 2, px = x + Math.cos(a) * rr * 0.5, py = y + Math.sin(a) * rr * 0.5;
+        const g = ctx.createRadialGradient(x, y, rr * 0.1, px, py, rr * 0.6);
+        g.addColorStop(0, rgb(mix(c1, [60, 0, 10], 0.35))); g.addColorStop(1, rgb(mix(c2, [255, 255, 255], lr() * 0.15)));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, rr * 0.55, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = "#f4d46a"; ctx.lineWidth = Math.max(0.6, rr * 0.08); ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(l.ang + 0.6) * rr * 0.6, y + Math.sin(l.ang + 0.6) * rr * 0.6); ctx.stroke();
+      continue;
+    }
+    if (l.bract) {
+      // Inflorescence d'héliconia : bractées en bateau, alternées en zigzag, rouges à pointe jaune.
+      const c1 = hex(l.color), c2 = hex(l.color2 ?? l.color), ca = Math.cos(l.ang), sa = Math.sin(l.ang), n = 6;
+      ctx.strokeStyle = rgb([60, 110, 50]); ctx.lineWidth = Math.max(0.6, Lp * 0.03);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + ca * Lp, y + sa * Lp); ctx.stroke();
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n, side = k % 2 ? 1 : -1, bx = x + ca * Lp * t, by = y + sa * Lp * t;
+        const len = Lp * 0.42 * (1 - t * 0.4), a = l.ang + side * 0.95, tx = bx + Math.cos(a) * len, ty = by + Math.sin(a) * len;
+        const nx = -Math.sin(a) * len * 0.5, ny = Math.cos(a) * len * 0.5;
+        const b = new Path2D();
+        b.moveTo(bx - ca * len * 0.2, by - sa * len * 0.2);
+        b.quadraticCurveTo((bx + tx) / 2 + nx, (by + ty) / 2 + ny, tx, ty);
+        b.quadraticCurveTo((bx + tx) / 2 - nx, (by + ty) / 2 - ny, bx + ca * len * 0.2, by + sa * len * 0.2);
+        b.closePath();
+        ctx.strokeStyle = INK_A; ctx.lineWidth = Math.max(0.7, len * 0.08); ctx.stroke(b);
+        const g = ctx.createLinearGradient(bx, by, tx, ty);
+        g.addColorStop(0, rgb(mix(c1, [0, 0, 0], 0.15))); g.addColorStop(0.7, rgb(c1)); g.addColorStop(1, rgb(c2));
+        ctx.fillStyle = g; ctx.fill(b);
+      }
+      continue;
+    }
+    if (l.fiddle) {
+      // Crosse de fougère : spirale brun-vert, velue.
+      ctx.strokeStyle = INK_A; ctx.lineCap = "round";
+      for (const [w, col] of [[Math.max(1.4, Lp * 0.22), INK_A], [Math.max(0.9, Lp * 0.14), rgb([120, 100, 50])]]) {
+        ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
+        for (let k = 0; k <= 20; k++) { const t = k / 20, a = l.ang + t * Math.PI * 3, r = Lp * 0.5 * (1 - t * 0.8); const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
+        ctx.stroke();
+      }
+      continue;
+    }
     if (l.flower) {
       // Fleur de nénuphar : deux couronnes de pétales pointus, cœur jaune.
       const lr = mulberry32((l.seed * 4294967296) >>> 0), c1 = hex(l.color), c2 = hex(l.color2 ?? l.color), rr = Math.max(1.5, Lp / 2);
@@ -315,8 +371,10 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
     const off = l.off ?? 0.14;
     const W = (u, v) => [x + ((u + off) * ca - v * l.f * sa) * Lp, y + ((u + off) * sa + v * l.f * ca) * Lp];
     const { top, bot } = leafShape(l, l.shape ?? sp.leaf, l.shape === "fern" ? (Lp < 10 ? 12 : 24) : Lp < 10 ? 8 : Lp < 22 ? 16 : 36);
-    let base = mix(cDark, cMid, Math.min(1, 0.05 + h));
-    base = mix(base, l.shade > 0.5 ? cLight : cDark, Math.abs(l.shade - 0.5) * 0.4);
+    // Palette propre à la feuille (liane) ou celle de l'arbre.
+    const [cD, cM, cL] = l.pal ? palOf(l.pal, tone) : [cDark, cMid, cLight];
+    let base = mix(cD, cM, Math.min(1, 0.05 + h));
+    base = mix(base, l.shade > 0.5 ? cL : cD, Math.abs(l.shade - 0.5) * 0.4);
     const litTop = sa * LIGHT[0] - ca * LIGHT[1] > 0;
     const big = Lp >= 10;
     if (big && off) { const p0 = W(-off, 0), p1 = W(0, 0); ctx.strokeStyle = INK; ctx.lineWidth = Math.max(0.8, Lp * 0.035); ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); }
@@ -326,9 +384,11 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
     outline.closePath();
     ctx.strokeStyle = INK_A; ctx.lineWidth = big ? Math.max(1, Lp * 0.05) : 0.9; ctx.stroke(outline);
     const half = (pts, col) => { const hp = new Path2D(); let p = W(0, 0); hp.moveTo(p[0], p[1]); for (const [u, v] of pts) { p = W(u, v); hp.lineTo(p[0], p[1]); } hp.closePath(); ctx.fillStyle = rgb(col); ctx.fill(hp); };
-    half(top, litTop ? mix(base, cLight, 0.3) : mix(base, cDark, 0.2));
-    half(bot, litTop ? mix(base, cDark, 0.2) : mix(base, cLight, 0.3));
-    if (big) { const m0 = W(0.02, 0), m1 = W(0.88, 0); ctx.strokeStyle = rgb(mix(base, cLight, 0.6), 0.6); ctx.lineWidth = Math.max(0.5, Lp * 0.025); ctx.beginPath(); ctx.moveTo(m0[0], m0[1]); ctx.lineTo(m1[0], m1[1]); ctx.stroke(); }
+    half(top, litTop ? mix(base, cL, 0.3) : mix(base, cD, 0.2));
+    half(bot, litTop ? mix(base, cD, 0.2) : mix(base, cL, 0.3));
+    // Grande feuille vernie : un reflet le long de la nervure, côté lumière.
+    if (big && (l.shape ?? sp.leaf) === "glossy") { const g0 = W(0.15, litTop ? -0.08 : 0.08), g1 = W(0.7, litTop ? -0.05 : 0.05); ctx.strokeStyle = "rgba(255,255,255,0.22)"; ctx.lineWidth = Math.max(0.6, Lp * 0.05); ctx.beginPath(); ctx.moveTo(g0[0], g0[1]); ctx.lineTo(g1[0], g1[1]); ctx.stroke(); }
+    if (big) { const m0 = W(0.02, 0), m1 = W(0.88, 0); ctx.strokeStyle = rgb(mix(base, cL, 0.6), 0.6); ctx.lineWidth = Math.max(0.5, Lp * 0.025); ctx.beginPath(); ctx.moveTo(m0[0], m0[1]); ctx.lineTo(m1[0], m1[1]); ctx.stroke(); }
   }
   flushWood();
   if (stump && tree.stumpR) paintStumpTop(ctx, cx + OX, cy + OY, tree.stumpR * S, sp, seed);

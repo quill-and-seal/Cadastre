@@ -85,7 +85,7 @@ export function paintGround(kind, ppc = GROUND_PPC, seed = 1) {
   /** Feuille morte posée à plat : forme de l'essence, nervure, moitié à l'ombre, parfois trouée. */
   function deadLeaf(px, py, kind2, lenM, col, decay, alpha, rr) {
     const L = lenM * M, a = rr() * 6.28, ca = Math.cos(a), sa = Math.sin(a);
-    const l = { W: kind2 === "oak" ? 0.42 : kind2 === "beech" ? 0.36 : 0.34, lobes: 3.5 + Math.floor(rr() * 2) };
+    const l = { W: kind2 === "oak" ? 0.42 : kind2 === "beech" ? 0.36 : kind2 === "glossy" ? 0.38 : 0.34, lobes: 3.5 + Math.floor(rr() * 2) };
     const { top, bot } = leafShape(l, kind2, L < 8 ? 8 : 18);
     const f = 0.75 + rr() * 0.25;
     const P = (u, v) => [px + ((u - 0.5) * ca - v * f * sa) * L, py + ((u - 0.5) * sa + v * f * ca) * L];
@@ -257,6 +257,29 @@ export function paintGround(kind, ppc = GROUND_PPC, seed = 1) {
     scatter(area * 6, 0.04, (qx, qy, rr) => sprout(qx, qy, pick(["#4a8a34", "#3d7a2c", "#5e9a3c"], rr), rr), (px, py) => fbm(px, py, ppc * 0.9, 50) > 0.55);
     scatter(area * 2.5, 0.03, (qx, qy) => flower(qx, qy, "rgba(245,245,240,0.95)"), (px, py) => fbm(px, py, ppc * 0.7, 60) > 0.62);
     relief(ppc * 2.2, 99, 0.85, 0.3);
+  } else if (kind === "jungle") {
+    // Sol de forêt tropicale : terre rouge-brun sombre, épaisse litière de grandes feuilles
+    // coriaces, racines qui courent en surface, plantules, mousse dans l'ombre humide.
+    soilBase("#1e140c", "#3e2616", 7, 0.12);
+    crumbs(area * 900, ["#4a2a16", "#2a180c", "#5a3420", "#1a100a"], 0.004);
+    const deep = ["#2e1c10", "#3a2414", "#26180c", "#432a16"], fresh = ["#5e3e1c", "#4e3418", "#6a4622", "#4a3e1a", "#5a5428", "#6e5026"];
+    const kinds = [["glossy", 0.22], ["glossy", 0.15], ["beech", 0.1]];
+    for (let layer = 0; layer < 3; layer++) {
+      scatter(area * [140, 110, 60][layer], 0.2, (qx, qy, rr) => {
+        const [k, m] = pick(kinds, rr);
+        const col = jitter(hex(layer < 2 ? pick(deep, rr) : pick(fresh, rr)), 0.12, rr);
+        deadLeaf(qx, qy, k, m * (0.75 + rr() * 0.5), layer === 0 ? mix(col, [30, 20, 12], 0.4) : col, rr() * (layer === 2 ? 0.5 : 1), layer === 0 ? 0.85 : 1, rr);
+      }, (px, py) => fbm(px, py, ppc * 1.2, 23) >= 0.3 || r() >= 0.8);
+    }
+    // Racines en surface : longues, sinueuses, qui se ramifient.
+    scatter(area * 0.35, 1.2, (qx, qy, rr) => twig(qx, qy, 0.8 + rr() * 1.2, jitter(hex("#4a3424"), 0.15, rr), 3, rr));
+    scatter(area * 1.5, 0.4, (qx, qy, rr) => twig(qx, qy, 0.15 + rr() * 0.3, jitter(hex("#3e2a1a"), 0.15, rr), 2, rr));
+    scatter(area * 1.4, 0.06, (qx, qy, rr) => bark(qx, qy, rr));
+    mossField(0.58, 44, ["#0e2010", "#1e4218", "#3a6a24", "#6a9a34"], ppc * 1.1, area * 9000, 0.012, 1);
+    // Feuilles tombées par-dessus, plantules et jeunes pousses.
+    scatter(area * 40, 0.2, (qx, qy, rr) => { const [k, m] = pick(kinds, rr); deadLeaf(qx, qy, k, m * (0.75 + rr() * 0.5), jitter(hex(pick(fresh, rr)), 0.12, rr), rr() * 0.4, 1, rr); });
+    scatter(area * 10, 0.05, (qx, qy, rr) => sprout(qx, qy, pick(["#2e6a24", "#3d7a2c", "#4e8a34"], rr), rr), (px, py) => fbm(px, py, ppc * 0.9, 51) > 0.5);
+    relief(ppc * 2, 97, 0.8, 0.35);
   } else if (kind === "mud") {
     // Vase : terre brune gorgée d'eau. Zones luisantes (le ciel s'y reflète), flaques sombres
     // bordées de clair, tiges de roseau couchées, algues vertes, quelques bulles.

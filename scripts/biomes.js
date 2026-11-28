@@ -14,25 +14,38 @@ import { flattenNodes } from "./curves.js";
 import { paintZone } from "./water-data.js";
 import { generateCurrents } from "./current-gen.js";
 
+/**
+ * Biomes, à densité réelle (1 case = 1,5 m, un hectare = 4 444 cases). density : plantes par case
+ * là où la strate se plaît (lumière, taches) ; canopy : strate d'arbres, semée en premier ;
+ * light : « sun » (trouées, lisières) ou « shade » (sous les couronnes) ; clump : force des taches
+ * (0 à 1) ; gap : plus dense dans les trouées ; gaps : trouées de chablis par hectare.
+ */
 export const BIOMES = [
   {
+    // Chênaie-hêtraie : 50 à 60 grands arbres par hectare qui ferment la voûte, des hêtres
+    // jeunes à l'ombre, noisetiers et ronciers dans les trouées, fougères en nappes.
     id: "broadleaf", soil: BIOME_SOILS.broadleaf, swatch: ["#7a5428", "#2f6a2c"],
+    gaps: { perHa: 3, r: [3, 5], log: "log" },
     layers: [
-      { kinds: [["mushrooms", 1]], density: 0.03, size: [0.8, 1.3], spacing: 1.5 },
-      { kinds: [["stump", 1]], density: 0.008, size: [0.8, 1.2], spacing: 2 },
-      { kinds: [["fern", 1]], density: 0.12, size: [0.7, 1.3], spacing: 0.75 },
-      { kinds: [["bush", 1]], density: 0.03, size: [0.7, 1.3], spacing: 0.8 },
-      { kinds: [["oak", 0.4], ["beech", 0.4], ["birch", 0.2]], density: 0.045, size: [0.8, 1.35], spacing: 0.72 }
+      { kinds: [["oak", 0.45], ["beech", 0.4], ["birch", 0.15]], canopy: true, density: 0.02, size: [0.8, 1.25], spacing: 0.55 },
+      { kinds: [["beech", 0.7], ["birch", 0.3]], canopy: true, density: 0.006, size: [0.35, 0.55], spacing: 0.55 },
+      { kinds: [["bush", 1]], density: 0.04, size: [0.7, 1.3], spacing: 0.8, light: "sun", gap: true, clump: 0.6 },
+      { kinds: [["fern", 1]], density: 0.16, size: [0.7, 1.3], spacing: 0.75, light: "shade", clump: 0.85, clumpScale: 6 },
+      { kinds: [["mushrooms", 1]], density: 0.04, size: [0.8, 1.3], spacing: 1.5, light: "shade", clump: 0.7 },
+      { kinds: [["stump", 1]], density: 0.004, size: [0.8, 1.2], spacing: 2 }
     ]
   },
   {
+    // Pessière-pinède : 200 à 300 résineux par hectare, myrtilles en nappes là où la lumière
+    // passe, sol nu d'aiguilles sous les épicéas serrés.
     id: "conifer", soil: BIOME_SOILS.conifer, swatch: ["#6e4a28", "#17442d"],
+    gaps: { perHa: 2, r: [2.5, 4], log: "log" },
     layers: [
-      { kinds: [["mushrooms", 1]], density: 0.04, size: [0.8, 1.3], spacing: 1.5 },
-      { kinds: [["stump", 1]], density: 0.012, size: [0.8, 1.2], spacing: 2 },
-      { kinds: [["bilberry", 1]], density: 0.15, size: [0.7, 1.4], spacing: 0.6 },
-      { kinds: [["fern", 1]], density: 0.03, size: [0.7, 1.2], spacing: 0.8 },
-      { kinds: [["spruce", 0.6], ["pine", 0.4]], density: 0.06, size: [0.8, 1.5], spacing: 0.68 }
+      { kinds: [["spruce", 0.6], ["pine", 0.4]], canopy: true, density: 0.08, size: [0.75, 1.3], spacing: 0.6 },
+      { kinds: [["bilberry", 1]], density: 0.35, size: [0.7, 1.4], spacing: 0.6, light: "sun", gap: true, clump: 0.8, clumpScale: 4 },
+      { kinds: [["fern", 1]], density: 0.06, size: [0.7, 1.2], spacing: 0.8, light: "shade", clump: 0.8 },
+      { kinds: [["mushrooms", 1]], density: 0.05, size: [0.8, 1.3], spacing: 1.5, light: "shade", clump: 0.7 },
+      { kinds: [["stump", 1]], density: 0.008, size: [0.8, 1.2], spacing: 2 }
     ]
   },
   {
@@ -42,15 +55,34 @@ export const BIOMES = [
     // Eau : chenaux qui serpentent et s'élargissent en étangs, îlots de vase entre eux.
     puddles: { channels: true, cover: 0.4, type: "muddy", bridges: true },
     layers: [
+      { kinds: [["willow", 1]], canopy: true, density: 0.008, size: [0.8, 1.15], spacing: 0.85 },
       // Bois mort : genoux de cyprès dans l'eau, chicots au bord, troncs couchés.
       { kinds: [["knees", 1]], density: 0.025, size: [0.8, 1.3], spacing: 0.8, onWater: true },
       { kinds: [["snag", 1]], density: 0.012, size: [0.8, 1.3], spacing: 0.9, nearWater: 1.5 },
-      { kinds: [["log", 1]], density: 0.006, size: [0.8, 1.3], spacing: 0.9 },
-      { kinds: [["lily", 1]], density: 0.3, size: [0.8, 1.3], spacing: 0.75, onWater: true },
-      { kinds: [["rush", 1]], density: 0.22, size: [0.7, 1.3], spacing: 0.7 },
-      { kinds: [["cattail", 1]], density: 0.12, size: [0.8, 1.25], spacing: 0.6, nearWater: 2.5 },
-      { kinds: [["reed", 1]], density: 0.14, size: [0.8, 1.3], spacing: 0.55, nearWater: 3.5 },
-      { kinds: [["willow", 1]], density: 0.008, size: [0.8, 1.15], spacing: 0.85 }
+      { kinds: [["log", 1]], density: 0.003, size: [0.5, 0.9], spacing: 0.9 },
+      { kinds: [["lily", 1]], density: 0.3, size: [0.8, 1.3], spacing: 0.75, onWater: true, clump: 0.6 },
+      { kinds: [["rush", 1]], density: 0.22, size: [0.7, 1.3], spacing: 0.7, clump: 0.5 },
+      { kinds: [["cattail", 1]], density: 0.12, size: [0.8, 1.25], spacing: 0.6, nearWater: 2.5, clump: 0.6 },
+      { kinds: [["reed", 1]], density: 0.14, size: [0.8, 1.3], spacing: 0.55, nearWater: 3.5, clump: 0.5 }
+    ]
+  },
+  {
+    // Jungle (forêt tropicale humide) : 1 à 3 fromagers émergents par hectare, 50 arbres de
+    // canopée (un sur trois porte des lianes) qui couvrent les trois quarts du sol, palmiers et
+    // fougères arborescentes dessous ; bananiers, héliconias et hibiscus dans les trouées et en
+    // lisière, aracées à l'ombre ; des chablis fréquents.
+    id: "jungle", soil: BIOME_SOILS.jungle, swatch: ["#4a2e18", "#1f6a2c"],
+    gaps: { perHa: 6, r: [3, 6], log: "log" },
+    layers: [
+      { kinds: [["kapok", 1]], canopy: true, density: 0.0005, size: [0.85, 1.15], spacing: 0.5 },
+      { kinds: [["ficus", 1]], canopy: true, density: 0.017, size: [0.75, 1.2], spacing: 0.55 },
+      { kinds: [["palm", 0.6], ["treefern", 0.4]], canopy: true, density: 0.02, size: [0.7, 1.2], spacing: 0.55 },
+      { kinds: [["banana", 1]], density: 0.05, size: [0.7, 1.2], spacing: 0.6, light: "sun", gap: true, clump: 0.7 },
+      { kinds: [["heliconia", 1]], density: 0.08, size: [0.7, 1.2], spacing: 0.6, light: "sun", gap: true, clump: 0.8 },
+      { kinds: [["hibiscus", 1]], density: 0.015, size: [0.7, 1.2], spacing: 0.8, light: "sun", clump: 0.6 },
+      { kinds: [["monstera", 1]], density: 0.12, size: [0.7, 1.3], spacing: 0.7, light: "shade", clump: 0.8 },
+      { kinds: [["fern", 1]], density: 0.1, size: [0.8, 1.4], spacing: 0.7, light: "shade", clump: 0.7 },
+      { kinds: [["mushrooms", 1]], density: 0.01, size: [0.8, 1.3], spacing: 1.5, light: "shade" }
     ]
   }
 ];
@@ -308,7 +340,17 @@ function openWater(map) {
   return deck.length && w.length ? poly.difference(w, deck) : w;
 }
 
+/** Une case = 1,5 m ; un hectare = 4 444 cases. */
+const HA = 10000 / 2.25;
+
 /**
+ * Semis d'un biome, comme pousse une vraie forêt :
+ *  1. trouées de chablis (biome.gaps, par hectare) : un géant tombé au sol, pas d'arbre autour ;
+ *  2. strates d'arbres (canopy), des plus grands aux plus petits, hors des trouées ;
+ *  3. carte de lumière : l'ombre portée au sol par toutes les couronnes posées ;
+ *  4. sous-bois et sol : chaque strate prend la lumière qu'elle aime (light « sun » : trouées,
+ *     lisières, bords de l'eau ; « shade » : sous les couronnes), en taches (clump), et sa densité
+ *     vaut pour les endroits qui lui conviennent.
  * scope : zone du pinceau (null : toute la carte) ; rings : là où le biome peut semer (sans l'eau).
  * Strates onWater : sur l'eau de la zone ; nearWater : à moins de tant de cases de l'eau.
  */
@@ -316,22 +358,114 @@ function sowLayers(map, rings, biome, rand, density, mark, scope) {
   let placed = 0, water = null, dist = null;
   // Eau libre : sans les ponts et passerelles posés dessus.
   const waterNow = () => (water ??= openWater(map));
-  for (const layer of biome.layers) {
+  const b = poly.ringsBounds(rings);
+  if (!b) return 0;
+  const area = poly.totalArea(rings);
+  // 1. Trouées.
+  const gaps = [];
+  if (biome.gaps) {
+    const g = biome.gaps, want = (area / HA) * g.perHa * density;
+    const n = Math.floor(want) + (rand() < want % 1 ? 1 : 0);
+    for (let t = 0; t < n * 20 && gaps.length < n; t++) {
+      const x = b.x0 + rand() * (b.x1 - b.x0), y = b.y0 + rand() * (b.y1 - b.y0);
+      if (!poly.pointInRings(rings, x, y)) continue;
+      const r = g.r[0] + rand() * (g.r[1] - g.r[0]);
+      if (gaps.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + r)) continue;
+      gaps.push({ x, y, r });
+      // Le géant tombé : un tronc couché qui traverse la trouée.
+      if (g.log) {
+        const prop = M.addProp(map, `${TREE_PREFIX}${g.log}`, x, y, Math.round(rand() * 360), 0.9 + rand() * 0.5, Math.floor(rand() * 2 ** 32));
+        if (prop && mark) prop.b = 1;
+        if (prop) placed++;
+      }
+    }
+  }
+  const inGap = (x, y) => gaps.some((q) => Math.hypot(q.x - x, q.y - y) < q.r);
+  // 2. Arbres, des plus grands aux plus petits.
+  const isCanopy = (l) => l.canopy || (!biome.layers.some((m) => m.canopy) && l === biome.layers.at(-1));
+  const trees = biome.layers.filter(isCanopy).sort((p, q) => maxW(q) - maxW(p));
+  const rest = biome.layers.filter((l) => !isCanopy(l));
+  for (const layer of trees) placed += sowLayer(map, rings, biome, layer, rand, density, mark, gaps.length ? (x, y) => !inGap(x, y) : null, null, true);
+  // 3. Lumière au sol.
+  const light = lightMap(map, b);
+  // 4. Le reste.
+  for (const layer of rest) {
+    const clump = layer.clump ? valueNoise(rand, layer.clumpScale ?? 5) : null;
+    const pOf = (x, y) => {
+      let p = 1;
+      if (layer.light === "sun") p = Math.pow(light.at(x, y), 1.5);
+      else if (layer.light === "shade") p = 0.15 + 0.85 * (1 - light.at(x, y));
+      if (layer.gap && inGap(x, y)) p = Math.min(1, p * 3);
+      if (clump) p *= (1 - layer.clump) + layer.clump * 2 * clump(x, y);
+      return Math.min(1, p);
+    };
     if (layer.onWater) {
       placed += sowLayer(map, scope ? poly.intersection(waterNow(), scope) : waterNow(), biome, layer, rand, density, mark);
     } else if (layer.nearWater) {
       // Près de l'eau : distance à l'eau lue dans une grille (bien plus rapide qu'un décalage
       // des contours de l'eau, très découpés dans un marais).
       if (!waterNow().length) continue;
-      dist ??= waterDistance(waterNow(), poly.ringsBounds(rings));
+      dist ??= waterDistance(waterNow(), b);
       if (!dist) continue;
       const d = layer.nearWater;
-      placed += sowLayer(map, rings, biome, layer, rand, density, mark, (x, y) => dist.at(x, y) <= d, dist.areaWithin(d));
+      placed += sowLayer(map, rings, biome, layer, rand, density, mark, (x, y) => dist.at(x, y) <= d && rand() < pOf(x, y), dist.areaWithin(d) * meanOf(pOf, rings, b, rand, (x, y) => dist.at(x, y) <= d));
     } else {
-      placed += sowLayer(map, rings, biome, layer, rand, density, mark);
+      const plain = !layer.light && !clump && !layer.gap;
+      placed += sowLayer(map, rings, biome, layer, rand, density, mark, plain ? null : (x, y) => rand() < pOf(x, y), plain ? null : area * meanOf(pOf, rings, b, rand));
     }
   }
   return placed;
+}
+
+/** Plus grande couronne d'une strate (cases). */
+const maxW = (layer) => Math.max(...layer.kinds.map(([k]) => (TREE_BY_TYPE.get(`${TREE_PREFIX}${k}`)?.w ?? 1) * layer.size[1]));
+
+/** Moyenne de p sur la zone (tirage de points) : la part de la zone qui convient à la strate. */
+function meanOf(p, rings, b, rand, where = null) {
+  let s = 0, n = 0;
+  for (let t = 0; t < 1600 && n < 300; t++) {
+    const x = b.x0 + rand() * (b.x1 - b.x0), y = b.y0 + rand() * (b.y1 - b.y0);
+    if (!poly.pointInRings(rings, x, y) || (where && !where(x, y))) continue;
+    s += p(x, y); n++;
+  }
+  return n ? s / n : 0;
+}
+
+/** Bruit doux (0..1), une valeur tirée tous les `scale` cases, lissée entre elles. */
+function valueNoise(rand, scale) {
+  const cache = new Map(), seed = rand() * 1e4;
+  const v = (i, j) => { const k = `${i},${j}`; if (!cache.has(k)) { const h = Math.sin(i * 127.1 + j * 311.7 + seed) * 43758.5453; cache.set(k, h - Math.floor(h)); } return cache.get(k); };
+  return (x, y) => {
+    const u = x / scale, w = y / scale, i = Math.floor(u), j = Math.floor(w);
+    let fx = u - i, fy = w - j;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    const a = v(i, j) + (v(i + 1, j) - v(i, j)) * fx, c = v(i, j + 1) + (v(i + 1, j + 1) - v(i, j + 1)) * fx;
+    return a + (c - a) * fy;
+  };
+}
+
+/**
+ * Lumière au sol (0 : sous une couronne épaisse, 1 : plein ciel), sur une grille d'un demi-case :
+ * chaque couronne d'arbre (canopy) laisse passer un peu de lumière, et les couronnes se cumulent.
+ */
+export function lightMap(map, b, res = 0.5) {
+  const x0 = Math.floor(b.x0) - 1, y0 = Math.floor(b.y0) - 1;
+  const W = Math.ceil((b.x1 - x0 + 1) / res), H = Math.ceil((b.y1 - y0 + 1) / res);
+  const L = new Float32Array(W * H).fill(1);
+  for (const p of map.props) {
+    const def = TREE_BY_TYPE.get(p.type);
+    if (!def?.canopy) continue;
+    const r = treeRadius(def, p.k), pass = 0.18;
+    const i0 = Math.max(0, Math.floor((p.x - r - x0) / res)), i1 = Math.min(W - 1, Math.ceil((p.x + r - x0) / res));
+    const j0 = Math.max(0, Math.floor((p.y - r - y0) / res)), j1 = Math.min(H - 1, Math.ceil((p.y + r - y0) / res));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const d = Math.hypot(x0 + (i + 0.5) * res - p.x, y0 + (j + 0.5) * res - p.y) / r;
+      if (d >= 1) continue;
+      // Bord de couronne plus clair que le cœur.
+      L[j * W + i] *= pass + (1 - pass) * Math.pow(d, 3);
+    }
+  }
+  return { at: (x, y) => { const i = Math.floor((x - x0) / res), j = Math.floor((y - y0) / res); return i < 0 || j < 0 || i >= W || j >= H ? 1 : L[j * W + i]; } };
 }
 
 /**
@@ -393,7 +527,7 @@ function waterDistance(water, b, res = 0.5) {
   };
 }
 
-function sowLayer(map, rings, biome, layer, rand, density, mark, accept = null, zoneArea = null) {
+function sowLayer(map, rings, biome, layer, rand, density, mark, accept = null, zoneArea = null, unique = false) {
   const b = poly.ringsBounds(rings);
   if (!b) return 0;
   const { x0, y0, x1, y1 } = b;
@@ -403,9 +537,13 @@ function sowLayer(map, rings, biome, layer, rand, density, mark, accept = null, 
   let placed = 0;
   {
     const types = kindsOf(layer);
-    const near = map.props.filter((p) => types.has(p.type)).map((p) => ({ x: p.x, y: p.y, r: treeRadius(TREE_BY_TYPE.get(p.type), p.k) }));
+    // Arbres : écartés de tous les arbres (couronnes qui se touchent, sans se confondre) ;
+    // le reste, seulement des plantes de sa strate.
+    const near = map.props.filter((p) => types.has(p.type) || (unique && TREE_BY_TYPE.get(p.type)?.canopy)).map((p) => ({ x: p.x, y: p.y, r: treeRadius(TREE_BY_TYPE.get(p.type), p.k) }));
     const want = Math.round(area * layer.density * density + rand() - 0.5);
-    for (let tries = 0, n = 0; n < want && tries < want * 12; tries++) {
+    // Zone qui ne convient qu'en partie : plus d'essais (la plupart sont refusés).
+    const ratio = zoneArea ? Math.max(0.03, Math.min(1, zoneArea / Math.max(1e-6, poly.totalArea(rings)))) : 1;
+    for (let tries = 0, n = 0; n < want && tries < (want * 12) / ratio; tries++) {
       const x = x0 + rand() * (x1 - x0), y = y0 + rand() * (y1 - y0);
       if (accept && !accept(x, y)) continue;
       if (!poly.pointInRings(rings, x, y)) continue;
@@ -414,7 +552,7 @@ function sowLayer(map, rings, biome, layer, rand, density, mark, accept = null, 
       // d'une même plante (graine, taille), dessinées une seule fois chacune et réutilisées,
       // tournées au hasard à l'affichage ; personne ne reconnaît deux fougères identiques et tournées.
       // Les arbres restent tous uniques.
-      const small = layer !== biome.layers.at(-1);
+      const small = !unique;
       let k = layer.size[0] + rand() * (layer.size[1] - layer.size[0]);
       if (small) k = layer.size[0] + Math.round((k - layer.size[0]) / (layer.size[1] - layer.size[0]) * 3) / 3 * (layer.size[1] - layer.size[0]);
       const r = treeRadius(def, k);

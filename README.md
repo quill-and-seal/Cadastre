@@ -119,19 +119,22 @@ Le réglage **Herbe : rendu** permet de revenir à l'herbe d'avant les optimisat
 
 ## Biomes
 
-L'**outil Biome** (touche B) fait de toute la carte un biome : choisis-le puis **Appliquer à toute la carte**. Son sol devient le fond de la carte (sous les sols peints) et sa végétation est semée partout où elle peut pousser, espacée naturellement — pas dans l'eau, les pièces, les chemins, contre les murs ni sur les sols construits, les plages et la roche. Les petites plantes restent sous les arbres. Le curseur **Densité** en met plus ou moins. Réappliquer ressème la végétation (après avoir tracé de l'eau ou des chemins, par exemple), **Retirer** enlève le biome ; les plantes posées à la main restent, et celles du biome restent des objets retouchables. Glisser sur la carte peint le biome sur une seule zone.
+L'**outil Biome** (touche B) fait de toute la carte un biome : choisis-le puis **Appliquer à toute la carte**. Son sol devient le fond de la carte (sous les sols peints) et sa végétation est semée partout où elle peut pousser, espacée naturellement — pas dans l'eau, les pièces, les chemins, contre les murs ni sur les sols construits, les plages et la roche. Les arbres sont à **taille réelle** (1 case = 1,5 m : un chêne adulte fait 10 cases de couronne) et chaque biome suit les **densités d'une vraie forêt** : quelques trouées de chablis par hectare, chacune autour d'un géant tombé ; les arbres d'abord, des plus grands aux plus petits ; puis le sous-bois selon la lumière qui passe sous les couronnes (les plantes de lumière dans les trouées, en lisière et au bord de l'eau, les plantes d'ombre sous les arbres), en taches plutôt qu'en semis régulier. Le curseur **Densité** en met plus ou moins. Réappliquer ressème la végétation (après avoir tracé de l'eau ou des chemins, par exemple), **Retirer** enlève le biome ; les plantes posées à la main restent, et celles du biome restent des objets retouchables. Glisser sur la carte peint le biome sur une seule zone.
 
 | Biome | Sol | Végétation |
 |---|---|---|
 | Forêt de feuillus | Litière de forêt | Chênes, hêtres, bouleaux, buissons, fougères, souches, champignons |
 | Forêt de conifères | Aiguilles et mousse | Sapins, épicéas, myrtilles, fougères, souches, champignons |
+| Jungle | Sol de jungle | Fromagers géants (couronne en plateaux), arbres de canopée (un sur trois porte des lianes), palmiers, fougères arborescentes, bananiers, héliconias et hibiscus dans les trouées, monsteras et fougères à l'ombre, chablis |
 | Marais | Vase | Chenaux, étangs et îlots, courants lents le long des grands chenaux, nénuphars, joncs, massettes, roseaux, saules têtards, bois mort (chicots, genoux de cyprès, troncs couchés), ponts de planches, lucioles (celles d'Ember s'il est actif) |
+
+Dans la scène, la couronne d'un grand arbre s'efface au-dessus d'un jeton (comme un toit), pour qu'on voie ce qui se passe dessous.
 
 Les sols de forêt sont peints élément par élément à taille réelle (feuilles mortes, brindilles, glands, mousse, aiguilles, pommes de pin…) ; leur tuile est calculée à la première utilisation.
 
 ## Arbres
 
-Chêne, hêtre, bouleau, sapin, épicéa, buisson, myrtilles, fougère, souche et champignons sont générés comme de vrais arbres vus de dessus : un squelette en 3D (tronc, charpentières, branches, rameaux), puis des feuilles à leur taille et en quantité réelles, chacune accrochée à un rameau. La graine de l'arbre (tirée au hasard quand on le pose) donne sa forme : deux arbres ne se ressemblent jamais. Le palmier garde un dessin simple.
+Chêne, hêtre, bouleau, sapin, épicéa, buisson, myrtilles, fougère, souche et champignons sont générés comme de vrais arbres vus de dessus : un squelette en 3D (tronc, charpentières, branches, rameaux), puis des feuilles à leur taille et en quantité réelles, chacune accrochée à un rameau. La graine de l'arbre (tirée au hasard quand on le pose) donne sa forme : deux arbres ne se ressemblent jamais. Palmier, fougère arborescente, bananier, héliconia et monstera poussent en rosette de frondes ou de grandes feuilles. Les cartes enregistrées avant la 0.2.2 gardent leurs arbres à la taille qu'ils avaient.
 
 Dans l'éditeur, chaque arbre est calculé en arrière-plan ; sa silhouette s'affiche le temps du calcul. À l'export, les arbres et leurs ombres sont envoyés avec la scène, avec une carte des hauteurs des objets et des murs.
 

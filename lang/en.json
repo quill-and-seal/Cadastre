@@ -159,6 +159,13 @@
         "rush": "Rush",
         "lily": "Water lily",
         "willow": "Pollard willow",
+        "kapok": "Kapok tree",
+        "ficus": "Canopy tree",
+        "treefern": "Tree fern",
+        "banana": "Banana plant",
+        "heliconia": "Heliconia",
+        "monstera": "Monstera",
+        "hibiscus": "Hibiscus",
         "snag": "Snag",
         "knees": "Cypress knees",
         "log": "Fallen log"
@@ -259,7 +266,8 @@
     "Biomes": {
       "broadleaf": "Broadleaf forest",
       "conifer": "Conifer forest",
-      "marsh": "Marsh"
+      "marsh": "Marsh",
+      "jungle": "Jungle"
     },
     "Terrains": {
       "stone": "Flagstones",
@@ -272,6 +280,7 @@
       "rock": "Rock",
       "litter": "Forest litter",
       "needles": "Needles and moss",
+      "jungle": "Jungle floor",
       "mud": "Mud"
     },
     "Props": {

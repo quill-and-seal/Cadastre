@@ -2,6 +2,10 @@
 
 ## 0.2.2
 
+- **Nouveau biome : Jungle** (issue #29). Sol de jungle (terre rouge-brun, grandes feuilles coriaces, racines en surface, mousse). Fromagers géants à couronne en plateaux et contreforts, arbres de canopée à feuilles vernies dont un sur trois porte des **lianes**, palmiers, fougères arborescentes (crosses au cœur), bananiers aux feuilles déchirées, héliconias à bractées rouges et jaunes, hibiscus en fleurs, monsteras, chablis.
+- **Arbres à taille réelle** (1 case = 1,5 m) : chêne et hêtre 10 cases de couronne, bouleau et pin 5,5, épicéa 4, saule 4,5, fromager 17… Les cartes enregistrées avant gardent leurs arbres à la taille qu'ils avaient. Le palmier est désormais généré comme les autres arbres.
+- **Densités réelles, pour tous les biomes** : trouées de chablis autour d'un géant tombé ; arbres semés d'abord, des plus grands aux plus petits ; puis le sous-bois selon la lumière qui passe sous les couronnes (plantes de lumière dans les trouées, en lisière, au bord de l'eau ; plantes d'ombre sous les arbres), en taches. Réappliquer un biome pour en profiter.
+- **Couronnes qui s'effacent** : dans la scène, la couronne d'un grand arbre devient transparente au-dessus d'un jeton, comme un toit.
 - **Bouton « Générer les courants »** (outil Eau, mode Courants) : pose des courants le long des chenaux de toute l'eau de la carte, peinte à la main ou non. Une eau qui sort de la carte par plusieurs endroits reçoit un courant principal d'une sortie à l'autre, et un affluent depuis chaque autre sortie ; un chenal fermé et allongé reçoit un courant d'un bout à l'autre ; un étang rond reste calme. Les tracés suivent le milieu des chenaux, à la vitesse du curseur. Régénérer remplace les courants générés ; ceux tracés à la main restent. **Retirer** enlève les courants générés.
 - Le marais utilise la même génération : ses courants sont posés de façon plus sûre (il arrivait qu'aucun ne le soit).
 - **Le bord de la carte ne bloque plus l'eau** : là où l'eau touche le bord de la carte, il n'y a plus de berge (ni bande de terre, ni liseré clair, ni écume) ; le courant y file sans buter ni ralentir, et le fond ne remonte pas.

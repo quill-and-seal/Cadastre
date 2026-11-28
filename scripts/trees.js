@@ -155,15 +155,20 @@ function pine(seed, size) {
  * feuille, puis animé par le vent dans la scène. `make` reste son dessin simple : icône de la
  * palette et silhouette affichée le temps du calcul.
  */
+/**
+ * Tailles réelles (1 case = 1,5 m) : w est le diamètre de la couronne d'un arbre adulte moyen.
+ * Avant la version 0.2.2, les arbres étaient plus petits que nature (OLD_TREE_W) : les cartes
+ * enregistrées avant gardent leurs arbres à la même taille (voir normalizeMap).
+ */
 export const TREES = [
-  { id: "oak", w: 4, h: 4, tree: true, proc: "oak", make: (seed) => lobedCanopy(seed, 4, { lobes: [8, 11], palette: { dark: "#2c6339", mid: "#3c7d46", light: "#5f9f58" } }) },
-  { id: "birch", w: 3, h: 3, tree: true, proc: "birch", make: (seed) => lobedCanopy(seed, 3, { lobes: [7, 10], palette: { dark: "#3b7a3a", mid: "#55984a", light: "#8cc26a" } }) },
-  { id: "pine", w: 3, h: 3, tree: true, proc: "pine", make: (seed) => pine(seed, 3) },
-  { id: "bush", w: 1.4, h: 1.4, tree: true, proc: "bush", spin: true, make: (seed) => lobedCanopy(seed, 1.4, { lobes: [6, 8], palette: { dark: "#2f6e35", mid: "#418a43", light: "#69ad5c" }, flowers: 0.35 }) },
-  { id: "palm", w: 3.4, h: 3.4, tree: true, make: (seed) => palm(seed, 3.4) },
+  { id: "oak", w: 10, h: 10, tree: true, proc: "oak", canopy: true, make: (seed) => lobedCanopy(seed, 10, { lobes: [8, 11], palette: { dark: "#2c6339", mid: "#3c7d46", light: "#5f9f58" } }) },
+  { id: "birch", w: 5.5, h: 5.5, tree: true, proc: "birch", canopy: true, make: (seed) => lobedCanopy(seed, 5.5, { lobes: [7, 10], palette: { dark: "#3b7a3a", mid: "#55984a", light: "#8cc26a" } }) },
+  { id: "pine", w: 5.5, h: 5.5, tree: true, proc: "pine", canopy: true, make: (seed) => pine(seed, 5.5) },
+  { id: "bush", w: 2.4, h: 2.4, tree: true, proc: "bush", spin: true, make: (seed) => lobedCanopy(seed, 2.4, { lobes: [6, 8], palette: { dark: "#2f6e35", mid: "#418a43", light: "#69ad5c" }, flowers: 0.35 }) },
+  { id: "palm", w: 5, h: 5, tree: true, proc: "palm", canopy: true, make: (seed) => palm(seed, 5) },
   // Forêts (biomes) : arbres, sous-bois et petits éléments du sol.
-  { id: "beech", w: 4.4, h: 4.4, tree: true, proc: "beech", make: (seed) => lobedCanopy(seed, 4.4, { lobes: [9, 12], palette: { dark: "#24562a", mid: "#33743a", light: "#6aac56" } }) },
-  { id: "spruce", w: 3, h: 3, tree: true, proc: "spruce", make: (seed) => pine(seed, 3) },
+  { id: "beech", w: 10, h: 10, tree: true, proc: "beech", canopy: true, make: (seed) => lobedCanopy(seed, 10, { lobes: [9, 12], palette: { dark: "#24562a", mid: "#33743a", light: "#6aac56" } }) },
+  { id: "spruce", w: 4, h: 4, tree: true, proc: "spruce", canopy: true, make: (seed) => pine(seed, 4) },
   { id: "bilberry", w: 0.7, h: 0.7, tree: true, proc: "bilberry", spin: true, make: (seed) => lobedCanopy(seed, 0.7, { lobes: [6, 8], palette: { dark: "#2a5a24", mid: "#3f8236", light: "#7fb455" } }) },
   { id: "fern", w: 1.2, h: 1.2, tree: true, proc: "fern", spin: true, make: (seed) => fernIcon(seed, 1.2) },
   { id: "stump", w: 1, h: 1, tree: true, proc: "stump", spin: true, make: (seed) => stumpIcon(seed, 1) },
@@ -175,9 +180,20 @@ export const TREES = [
   { id: "lily", w: 1.4, h: 1.4, tree: true, proc: "lily", spin: true, water: true, make: (seed) => lilyIcon(seed, 1.4) },
   { id: "snag", w: 1.8, h: 1.8, tree: true, proc: "snag", spin: true, make: (seed) => stumpIcon(seed, 1.8, { bark: "#3e362a", wood: "#7a6a50", roots: 8 }) },
   { id: "knees", w: 1.2, h: 1.2, tree: true, proc: "knees", spin: true, water: true, make: (seed) => capsIcon(seed, 1.2, "#5e4c36") },
-  { id: "log", w: 3, h: 3, tree: true, proc: "log", spin: true, make: (seed) => logIcon(seed, 3) },
-  { id: "willow", w: 4, h: 4, tree: true, proc: "willow", make: (seed) => lobedCanopy(seed, 4, { lobes: [12, 16], palette: { dark: "#3a563c", mid: "#6a8a60", light: "#bccfa6" } }) }
+  { id: "log", w: 7, h: 7, tree: true, proc: "log", spin: true, make: (seed) => logIcon(seed, 7) },
+  { id: "willow", w: 4.5, h: 4.5, tree: true, proc: "willow", canopy: true, make: (seed) => lobedCanopy(seed, 4.5, { lobes: [12, 16], palette: { dark: "#3a563c", mid: "#6a8a60", light: "#bccfa6" } }) },
+  // Jungle.
+  { id: "kapok", w: 17, h: 17, tree: true, proc: "kapok", canopy: true, make: (seed) => lobedCanopy(seed, 17, { lobes: [12, 16], palette: { dark: "#2a5a24", mid: "#4e8a36", light: "#a2cc66" } }) },
+  { id: "ficus", w: 9, h: 9, tree: true, proc: "ficus", canopy: true, make: (seed) => lobedCanopy(seed, 9, { lobes: [9, 12], palette: { dark: "#0f3a1c", mid: "#1f6a2c", light: "#62a852" } }) },
+  { id: "treefern", w: 3.6, h: 3.6, tree: true, proc: "treefern", canopy: true, make: (seed) => palm(seed, 3.6) },
+  { id: "banana", w: 3.6, h: 3.6, tree: true, proc: "banana", spin: true, make: (seed) => palm(seed, 3.6) },
+  { id: "heliconia", w: 2.2, h: 2.2, tree: true, proc: "heliconia", spin: true, make: (seed) => fernIcon(seed, 2.2) },
+  { id: "monstera", w: 1.4, h: 1.4, tree: true, proc: "monstera", spin: true, make: (seed) => fernIcon(seed, 1.4) },
+  { id: "hibiscus", w: 2, h: 2, tree: true, proc: "hibiscus", spin: true, make: (seed) => lobedCanopy(seed, 2, { lobes: [6, 8], palette: { dark: "#123e1c", mid: "#2a6e2a", light: "#6aa84a" }, flowers: 0.5 }) }
 ];
+
+/** Diamètres d'avant les tailles réelles (cartes enregistrées avant la 0.2.2). */
+export const OLD_TREE_W = { oak: 4, birch: 3, pine: 3, bush: 1.4, palm: 3.4, beech: 4.4, spruce: 3, log: 3, willow: 4 };
 
 /** Icônes simples (palette, silhouette le temps du calcul). */
 function clumpIcon(seed, size, { n, color, tip = null, spike = false }) {

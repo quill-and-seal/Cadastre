@@ -27,7 +27,7 @@ import {
 } from "./constants.js";
 import { TERRAIN_IDS, PROP_BY_ID, BIOME_SOILS } from "./catalog.js";
 import { normalizeAsset, mapAsset, pruneAssets } from "./library.js";
-import { TREE_BY_TYPE } from "./trees.js";
+import { TREE_BY_TYPE, TREE_PREFIX, OLD_TREE_W } from "./trees.js";
 import { normalizeWind } from "./wind.js";
 import { normalizeWater } from "./water.js";
 import { normalizeWaterData, emptyWaterData } from "./water-data.js";
@@ -51,6 +51,8 @@ const isPoint = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFi
 export function createMap({ name = "", width = 30, height = 20, gridSize = DEFAULT_GRID_SIZE, background = "#1d1b19" } = {}) {
   return {
     v: FORMAT_VERSION,
+    // Arbres à taille réelle (depuis la 0.2.2).
+    real: 1,
     name: String(name ?? ""),
     width: clampInt(width, MIN_CELLS, MAX_CELLS, 30),
     height: clampInt(height, MIN_CELLS, MAX_CELLS, 20),
@@ -179,6 +181,13 @@ export function normalizeMap(raw) {
       ...(Number.isInteger(p.s) ? { s: p.s >>> 0 } : {}),
       ...(p.b ? { b: 1 } : {})
     });
+  }
+  // Carte d'avant les tailles réelles : ses arbres gardent la taille qu'ils avaient.
+  if (src.real !== 1) {
+    for (const p of map.props) {
+      const old = p.type.startsWith(TREE_PREFIX) ? OLD_TREE_W[p.type.slice(TREE_PREFIX.length)] : null, def = old && TREE_BY_TYPE.get(p.type);
+      if (def) p.k = round3(clamp(p.k * old / def.w, 0.25, 4, 1));
+    }
   }
   pruneAssets(map);
   return map;

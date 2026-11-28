@@ -109,12 +109,23 @@ export function treeSprites2(root, items, pages, { size, ox, oy, ppc, shadowPage
  * Une image : le vent lu de part et d'autre de chaque arbre visible (view : rectangle en cases),
  * puis chaque branche avance d'un pas de ressort vers l'angle que lui donne le vent.
  */
+/** Couronnes qui s'effacent au-dessus des jetons : rayon minimal (cases) et opacité gardée. */
+const CANOPY_MIN_R = 2;
+const CANOPY_FADE = 0.3;
+
 export function stepTrees(trees, t, dt, wind, dir, [x0, y0, x1, y1], animated = true, viewPpc = 100, pushers = []) {
   for (const tr of trees) {
     // Direction du vent dans le repère de la plante (petites plantes tournées à l'affichage).
     const sr = -tr.box.rotation, dx = dir[0] * Math.cos(sr) - dir[1] * Math.sin(sr), dy = dir[0] * Math.sin(sr) + dir[1] * Math.cos(sr);
     const vis = tr.x + tr.r >= x0 && tr.x - tr.r <= x1 && tr.y + tr.r >= y0 && tr.y - tr.r <= y1;
     tr.box.visible = vis;
+    // Couronne d'un grand arbre au-dessus d'un jeton : elle s'efface, comme un toit.
+    if (vis && tr.r >= CANOPY_MIN_R && !tr.item.rigid) {
+      let under = false;
+      for (const q of pushers) if (Math.hypot(q.x - tr.x, q.y - tr.y) < tr.r * 0.9 + q.r * 0.5) { under = true; break; }
+      const target = under ? CANOPY_FADE : 1, a = tr.box.alpha;
+      if (a !== target) tr.box.alpha = Math.abs(target - a) < 0.01 ? target : a + (target - a) * Math.min(1, dt * 8);
+    }
     if (!vis || tr.item.rigid || tr.parts.length < 2) continue;
     // Jetons qui traversent une plante basse (roseaux, joncs…) : ses tiges s'écartent.
     let near = null;
