@@ -459,8 +459,8 @@
       "syncBranchHint": "Branche du dépôt (main par défaut).",
       "syncPath": "Synchronisation : dossier",
       "syncPathHint": "Dossier du dépôt où sont rangés les atlas et les cartes.",
-      "syncToken": "Synchronisation : ton jeton GitHub",
-      "syncTokenHint": "Jeton personnel (droit Contents en lecture et écriture sur le dépôt). Gardé dans ce navigateur seulement.",
+      "syncToken": "Synchronisation : ton jeton (code du serveur, ou jeton GitHub)",
+      "syncTokenHint": "Avec un serveur : le code d'accès qu'il t'a donné. Sinon : jeton GitHub personnel (droit Contents en lecture et écriture sur le dépôt). Gardé dans ce navigateur seulement.",
       "syncServer": "Synchronisation : ton serveur (à la place de GitHub)",
       "syncServerHint": "Adresse HTTPS de ton serveur de synchro (server/cadastre-sync.mjs), par exemple https://cartes.mondomaine.fr. Vide : GitHub. Le jeton ci-dessous est alors un des jetons du serveur."
     }

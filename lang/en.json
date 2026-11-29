@@ -459,8 +459,8 @@
       "syncBranchHint": "Repository branch (main by default).",
       "syncPath": "Sync: folder",
       "syncPathHint": "Repository folder holding the atlases and maps.",
-      "syncToken": "Sync: your GitHub token",
-      "syncTokenHint": "Personal token (Contents read and write on the repository). Kept in this browser only.",
+      "syncToken": "Sync: your token (server code, or GitHub token)",
+      "syncTokenHint": "With a server: the access code it gave you. Otherwise: personal GitHub token (Contents read and write on the repository). Kept in this browser only.",
       "syncServer": "Sync: your server (instead of GitHub)",
       "syncServerHint": "HTTPS address of your sync server (server/cadastre-sync.mjs). Empty: GitHub. The token below is then one of the server's tokens."
     }
