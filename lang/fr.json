@@ -424,7 +424,7 @@
       "Undo": "Annuler",
       "Opacity": "Opacité",
       "DetectTitle": "Détection des couleurs",
-      "DetectHint": "Chaque couleur de l'image donne un biome, pixel par pixel. La pipette ajoute la couleur cliquée (pour le biome choisi).",
+      "DetectHint": "Chaque couleur de l'image donne un biome : pixel par pixel, ou une couleur moyenne par case (toute la case prend un biome). La pipette ajoute la couleur cliquée (pour le biome choisi).",
       "Tolerance": "Tolérance",
       "Detect": "Détecter les biomes",
       "GenTitle": "Génération (pour tout l'atlas)",
@@ -436,7 +436,8 @@
         "fill": "Pot",
         "erase": "Gomme",
         "pick": "Pipette",
-        "select": "Choisir un lieu"
+        "select": "Choisir un lieu",
+        "cell": "Case entière"
       },
       "Key": "Nom partagé",
       "KeyHint": "Le même dans tous les mondes qui partagent cet atlas : il nomme le fichier du dépôt et donne les graines des cases.",
@@ -482,7 +483,12 @@
       },
       "Brush": "Pinceau",
       "Here": "ici : {biome}",
-      "InCell": "Dans la case :"
+      "InCell": "Dans la case :",
+      "DetectMode": "Détection",
+      "DetectModes": {
+        "pixel": "Par couleur de pixel",
+        "cell": "Par moyenne de couleur de la case"
+      }
     },
     "Sync": {
       "Button": "Synchroniser",

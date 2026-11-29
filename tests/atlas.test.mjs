@@ -75,3 +75,27 @@ test("atlas : la grille change, les biomes peints restent sur l'image ; relu tel
   assert.deepEqual(back.layer, a.layer);
   assert.deepEqual(back.grid, a.grid);
 });
+
+test("atlas : case entière et détection par moyenne de case", () => {
+  const flags = { atlas: { key: "m", img: [400, 300], grid: { type: "square", size: 50, x: 0, y: 0 } } };
+  const doc = { name: "M", getFlag: (m, k) => flags[k], update: async () => {} };
+  const a = new Atlas(doc);
+  const k = a.at(75, 75);
+  a.fillCell(k, 4);
+  assert.equal(a.biomeAt(51, 51), 4); assert.equal(a.biomeAt(99, 99), 4);
+  assert.equal(a.biomeAt(101, 75), 0, "la case voisine ne bouge pas");
+  // Image : moitié gauche verte, moitié droite bleue ; la case 150..200 est à 50/50 → sa moyenne.
+  const data = new Uint8ClampedArray(a.lw * a.lh * 4);
+  for (let y = 0; y < a.lh; y++) for (let x = 0; x < a.lw; x++) {
+    const o = (y * a.lw + x) * 4, left = x < a.lw * 0.5;
+    [data[o], data[o + 1], data[o + 2]] = left ? [0x4f, 0x8a, 0x38] : [0x2f, 0x63, 0xa0];
+  }
+  a.rules = [["#4f8a38", 2], ["#2f63a0", 1]]; a.tol = 60;
+  a.detectMode = "cell"; a.detect({ data });
+  assert.equal(a.biomeAt(25, 25), 2); assert.equal(a.biomeAt(375, 25), 1);
+  // Par case : chaque case n'a qu'un biome.
+  const codes = new Set(); for (let x = 150; x < 200; x += 5) codes.add(a.biomeAt(x, 125));
+  assert.equal(codes.size, 1);
+  a.detectMode = "pixel"; a.detect({ data });
+  assert.equal(a.biomeAt(195, 125), 2); assert.equal(a.biomeAt(205, 125), 1);
+});

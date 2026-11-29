@@ -228,6 +228,7 @@ export class Atlas {
     this.caseKm = f.caseKm ?? 5;
     this.rules = f.rules ?? DEFAULT_RULES.map((r) => [...r]);
     this.tol = f.tol ?? 70;
+    this.detectMode = f.detectMode === "cell" ? "cell" : "pixel";
     this.gen = f.gen ?? {};
     this.scene = f.scene ?? null;
     this.undo = [];
@@ -296,7 +297,7 @@ export class Atlas {
     return {
       v: 3, key: this.key, src: this.src, img: this.img, grid: this.grid, caseKm: this.caseKm,
       rows: this.rows, cols: this.cols, i0: this.i0, j0: this.j0, ids: ATLAS_IDS,
-      layer: { w: this.lw, h: this.lh, rle: encodeLayer(this.layer) }, rules: this.rules, tol: this.tol, gen: this.gen, scene: this.scene
+      layer: { w: this.lw, h: this.lh, rle: encodeLayer(this.layer) }, rules: this.rules, tol: this.tol, detectMode: this.detectMode, gen: this.gen, scene: this.scene
     };
   }
 
@@ -304,8 +305,51 @@ export class Atlas {
     return this.doc.update({ [`flags.${MODULE_ID}.atlas`]: this.data() });
   }
 
-  /** Couleurs de l'image, pixel par pixel du calque (pixels : l'image à la taille du calque). */
+  /** Case du calque sous chaque pixel (index de case, -1 hors grille), calculée une fois par grille. */
+  pixelCells() {
+    const key = `${JSON.stringify(this.grid)}|${this.lw}|${this.lh}`;
+    if (this._pc?.key !== key) {
+      const out = new Int32Array(this.lw * this.lh), sx = this.img[0] / this.lw, sy = this.img[1] / this.lh;
+      for (let y = 0; y < this.lh; y++) for (let x = 0; x < this.lw; x++) out[y * this.lw + x] = this.at((x + 0.5) * sx, (y + 0.5) * sy);
+      this._pc = { key, out };
+    }
+    return this._pc.out;
+  }
+
+  /** Remplit toute la case (i, j) du calque ; renvoie le rectangle touché [x0, y0, x1, y1] (ou null). */
+  fillCell(k, code) {
+    if (k < 0) return null;
+    const p = this.poly(k), sx = this.lw / this.img[0], sy = this.lh / this.img[1];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let n = 0; n < p.length; n += 2) { x0 = Math.min(x0, p[n]); x1 = Math.max(x1, p[n]); y0 = Math.min(y0, p[n + 1]); y1 = Math.max(y1, p[n + 1]); }
+    x0 = Math.max(0, Math.floor(x0 * sx)); x1 = Math.min(this.lw - 1, Math.ceil(x1 * sx));
+    y0 = Math.max(0, Math.floor(y0 * sy)); y1 = Math.min(this.lh - 1, Math.ceil(y1 * sy));
+    if (x0 > x1 || y0 > y1) return null;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (this.at((x + 0.5) / sx, (y + 0.5) / sy) === k) this.layer[y * this.lw + x] = code;
+    return [x0, y0, x1, y1];
+  }
+
+  /** Détection : pixel par pixel, ou une couleur moyenne par case (toute la case prend son biome). */
   detect(pixels) {
+    if (this.detectMode === "cell") return this.detectCells(pixels);
+    return this.detectPixels(pixels);
+  }
+
+  detectCells(pixels) {
+    const { data } = pixels, pc = this.pixelCells(), n = this.rows * this.cols, sum = new Float64Array(n * 4);
+    this.pushUndo();
+    for (let k = 0; k < pc.length; k++) {
+      const c = pc[k];
+      if (c < 0) continue;
+      sum[c * 4] += data[k * 4]; sum[c * 4 + 1] += data[k * 4 + 1]; sum[c * 4 + 2] += data[k * 4 + 2]; sum[c * 4 + 3]++;
+    }
+    const code = new Uint8Array(n);
+    for (let c = 0; c < n; c++) { const m = sum[c * 4 + 3]; if (m) code[c] = nearestRule([sum[c * 4] / m, sum[c * 4 + 1] / m, sum[c * 4 + 2] / m], this.rules, this.tol); }
+    for (let k = 0; k < pc.length; k++) this.layer[k] = pc[k] < 0 ? 0 : code[pc[k]];
+  }
+
+  /** Couleurs de l'image, pixel par pixel du calque (pixels : l'image à la taille du calque). */
+  detectPixels(pixels) {
     const { data } = pixels;
     this.pushUndo();
     const memo = new Map();
@@ -367,7 +411,7 @@ export class Atlas {
 
 // Hors de Foundry (tests), une classe vide suffit.
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-const PAINT_TOOLS = ["brush", "fill", "erase", "pick", "select"];
+const PAINT_TOOLS = ["brush", "cell", "fill", "erase", "pick", "select"];
 const GRID_TYPES = ["hexr", "hexq", "square"];
 const loadImage = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
 const filePicker = (current, callback) => {
@@ -686,6 +730,7 @@ export class AtlasApp extends ApplicationV2 {
     if (px < 0 && this.tool === "fill") return;
     a.pushUndo();
     if (this.tool === "fill") { floodLayer(a.layer, a.lw, a.lh, px % a.lw, Math.floor(px / a.lw), this.paint); this.#changed(); return this.#invalidate(); }
+    if (this.tool === "cell") { this.#drag = { cells: new Set() }; return this.#cellAt(p); }
     this.#drag = { paint: p };
     this.#paintAt(p, p);
   }
@@ -697,6 +742,7 @@ export class AtlasApp extends ApplicationV2 {
     if (dr.pan) { this.#view.x = dr.vx + e.clientX - dr.sx; this.#view.y = dr.vy + e.clientY - dr.sy; return this.#draw(); }
     if (dr.grid) { dr.grid.dx = (e.clientX - dr.grid.sx) / this.#view.s; dr.grid.dy = (e.clientY - dr.grid.sy) / this.#view.s; return this.#draw(); }
     if (dr.paint) { const p = this.#toImage(e); this.#paintAt(dr.paint, p); dr.paint = p; }
+    if (dr.cells) this.#cellAt(this.#toImage(e));
   }
 
   #pointerUp() {
@@ -709,7 +755,16 @@ export class AtlasApp extends ApplicationV2 {
       this.#draw();
       return this.render();
     }
-    if (dr.paint) this.#changed();
+    if (dr.paint || dr.cells) this.#changed();
+  }
+
+  /** Case entière : la case sous le point prend le biome choisi (une fois par glissé). */
+  #cellAt(p) {
+    const a = this.atlas, k = a.at(p.x, p.y);
+    if (k < 0 || this.#drag.cells.has(k)) return;
+    this.#drag.cells.add(k);
+    const box = a.fillCell(k, this.paint);
+    if (box) { this.#layerCanvas(box); this.#draw(); }
   }
 
   /** Un trait de pinceau de p à q : des disques assez serrés pour ne pas laisser de trous. */
@@ -836,6 +891,7 @@ export class AtlasApp extends ApplicationV2 {
 
       <h3>${esc(t("CADASTRE.Atlas.DetectTitle"))}</h3>
       <p class="cad-note">${esc(t("CADASTRE.Atlas.DetectHint"))}</p>
+      <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.DetectMode"))} <select name="detectMode">${["pixel", "cell"].map((m) => `<option value="${m}" ${m === a.detectMode ? "selected" : ""}>${esc(t(`CADASTRE.Atlas.DetectModes.${m}`))}</option>`).join("")}</select></label>
       ${rules}
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Tolerance"))} <input type="range" name="tol" min="10" max="160" value="${a.tol}"></label>
       ${btn("detect", t("CADASTRE.Atlas.Detect"), { cls: "cad-atlas-go" })}
@@ -866,6 +922,7 @@ export class AtlasApp extends ApplicationV2 {
       // Même carte, autre taille de case : l'échelle de l'image ne bouge pas.
       case "caseKm": if (v > 0) { const size = (a.grid.size * v) / a.caseKm, old = a.caseKm; a.caseKm = v; regrid({ size }); if (a.grid.size !== size) a.caseKm = old; } break;
       case "tol": a.tol = v; this.#changed(); break;
+      case "detectMode": a.detectMode = el.value === "cell" ? "cell" : "pixel"; this.#changed(); break;
       case "key": a.key = atlasKey(el.value); el.value = a.key; this.#changed(); break;
       case "ruleColor": a.rules[n][0] = el.value; this.#changed(); break;
       case "ruleBiome": a.rules[n][1] = v; this.#changed(); break;
@@ -895,7 +952,7 @@ export class AtlasApp extends ApplicationV2 {
   /** Choisir un biome, c'est vouloir peindre : on reprend le pinceau (sauf avec le pot). */
   static #onBiome(event, target) {
     this.paint = Number(target.dataset.code);
-    if (this.tool !== "fill") { this.tool = "brush"; this.measure = null; this.#draw(); }
+    if (this.tool !== "fill" && this.tool !== "cell") { this.tool = "brush"; this.measure = null; this.#draw(); }
     this.render();
   }
   static #onDelRule(event, target) { this.atlas.rules.splice(Number(target.dataset.n), 1); this.#changed(); this.render(); }

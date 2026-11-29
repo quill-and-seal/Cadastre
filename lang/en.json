@@ -424,7 +424,7 @@
       "Undo": "Undo",
       "Opacity": "Opacity",
       "DetectTitle": "Colour detection",
-      "DetectHint": "Each colour of the image gives a biome, pixel by pixel. The picker adds the clicked colour (for the chosen biome).",
+      "DetectHint": "Each colour of the image gives a biome: pixel by pixel, or one average colour per cell (the whole cell gets one biome). The picker adds the clicked colour (for the chosen biome).",
       "Tolerance": "Tolerance",
       "Detect": "Detect biomes",
       "GenTitle": "Generation (whole atlas)",
@@ -436,7 +436,8 @@
         "fill": "Fill",
         "erase": "Eraser",
         "pick": "Eyedropper",
-        "select": "Pick a place"
+        "select": "Pick a place",
+        "cell": "Whole cell"
       },
       "Key": "Shared name",
       "KeyHint": "The same in every world sharing this atlas: it names the repository file and gives the cells' seeds.",
@@ -482,7 +483,12 @@
       },
       "Brush": "Brush",
       "Here": "here: {biome}",
-      "InCell": "In the cell:"
+      "InCell": "In the cell:",
+      "DetectMode": "Detection",
+      "DetectModes": {
+        "pixel": "By pixel colour",
+        "cell": "By the cell's average colour"
+      }
     },
     "Sync": {
       "Button": "Sync",

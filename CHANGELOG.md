@@ -5,6 +5,8 @@
 - **Biomes peints librement**, au pinceau rond (rayon en km, son cercle suit la souris), au pot ou à la gomme, sur un calque posé sur l'image : une case peut mêler plusieurs biomes. **Détecter les biomes** lit les couleurs de l'image pixel par pixel. Choisir un biome reprend le pinceau.
 - **Fluide avec une grille fine** (jusqu'à un million de cases) : la grille est dessinée en motif répété, plus case par case. Elle ne figeait plus la fenêtre au zoom.
 - Changer la grille ne touche plus aux biomes peints.
+- **Case entière** : un outil qui remplit toute la case cliquée (ou celles survolées en glissant) avec le biome choisi.
+- **Détection au choix** : par couleur de pixel, ou par **moyenne de couleur de la case** (toute la case prend un seul biome).
 - **Choisir un lieu** : clique n'importe où, puis **Générer un lieu ici** : la carte prend le biome peint à cet endroit (la fenêtre montre la part de chaque biome dans la case). Les lieux générés sont marqués d'un point doré là où tu les as placés.
 - Synchro : biomes fusionnés pixel par pixel. Un atlas fait en 0.2.8 garde son image et sa grille, mais ses biomes sont à refaire (détection ou pinceau).
 
