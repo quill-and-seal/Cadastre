@@ -11,6 +11,9 @@
   - **Taïga enneigée** : épicéas sous la neige, arbustes nains roux, rochers enneigés, chablis.
   - **Désert** : nouveau sol de sable ridé par le vent, gravier ; buissons secs très espacés, herbe sèche, blocs, rares arbres morts.
   - **Savane** : nouveau sol de terre ocre et d'herbe sèche ; acacias en parasol, herbe sèche haute, buissons en bosquets.
+- **Deux canyons** : un fond qui serpente d'un bord à l'autre de la carte entre deux parois à pic (une corniche au soleil, un à-pic dans l'ombre), le plateau au-dessus ; un **mur Foundry au pied de chaque paroi** (on ne l'escalade pas ; il n'est pas dessiné sur la carte).
+  - **Canyon de grès** : plateau de grès rouge lité, parois rouges, fond de sable ; blocs de grès tombés au pied, herbe sèche et buissons secs au fond.
+  - **Canyon rocheux** : plateau d'éboulis, parois grises fracturées, lit de torrent à sec (galets, gravier) ; blocs et éboulis au pied, genévriers et pins rabougris en haut.
 - Nouvelles plantes : herbe haute, fleurs des champs, bruyère, ajonc, genévrier ; et des **rochers** (blocs anguleux, faces éclairées, fissures, lichens) et des **éboulis**.
 - Petits buissons (myrtilles, bruyère, genévrier…) : ils ne virent plus au noir vus de loin (le trait d'encre noyait leurs minuscules feuilles).
 - Atlas, **Rivière** : peinte comme un biome (pinceau fin). Un lieu généré sur une rivière, ou à moins d'un quart de case, est traversé par une rivière qui suit le sens de celle de la carte (méandres, 5 à 10 m de large, courant), entre des rives du biome voisin.

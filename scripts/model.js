@@ -149,7 +149,8 @@ export function normalizeMap(raw) {
   for (const w of Array.isArray(src.walls) ? src.walls : []) {
     const nodes = cleanNodes(w?.nodes);
     if (nodes.length < 2) continue;
-    map.walls.push({ id: uid(w.id, "w"), closed: !!w.closed && nodes.length > 2, nodes });
+    // cliff : pied de falaise (canyon), un mur pour Foundry mais rien de dessiné ; b : posé par un biome.
+    map.walls.push({ id: uid(w.id, "w"), closed: !!w.closed && nodes.length > 2, nodes, ...(w.cliff ? { cliff: true } : {}), ...(w.b ? { b: 1 } : {}) });
   }
   for (const q of Array.isArray(src.paths) ? src.paths : []) {
     const nodes = cleanNodes(q?.nodes);
@@ -331,7 +332,7 @@ function clipWalls(map, rings, { keepInside = false } = {}) {
     const pieces = clipNodes(wall.nodes, wall.closed, rings, keepInside);
     if (pieces === null) { next.push(wall); continue; }
     changed = true;
-    for (const nodes of pieces) next.push({ id: nextId(map, "w"), closed: false, nodes });
+    for (const nodes of pieces) next.push({ id: nextId(map, "w"), closed: false, nodes, ...(wall.cliff ? { cliff: true } : {}), ...(wall.b ? { b: 1 } : {}) });
   }
   if (!changed) return false;
   map.walls = next;

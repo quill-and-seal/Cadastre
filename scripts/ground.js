@@ -415,6 +415,53 @@ export function paintGround(kind, ppc = GROUND_PPC, seed = 1) {
     }, (px, py) => !bare(px, py));
     scatter(area * 1.5, 0.08, (qx, qy, rr) => pebble(qx, qy, 0.015 + rr() * 0.04, rr), bare);
     relief(ppc * 2.4, 73, 0.86, 0.28);
+  } else if (kind === "sandstone") {
+    // Plateau de grès : dalle rouge-orangé lissée par le vent, litée (bandes claires et sombres
+    // qui ondulent), fissures en réseau, cuvettes remplies de sable, lichens noirs.
+    soilBase("#a8522e", "#d8875a", 81, 0.1);
+    {
+      const g = x.getImageData(0, 0, T, T), d = g.data;
+      for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+        const o = (j * T + i) * 4, w = fbm(i, j, ppc * 1.8, 82) * 5;
+        // Lits du grès : bandes fines, ondulées (nombre entier par tuile : raccordées).
+        const band = 0.5 + 0.5 * Math.sin(2 * Math.PI * (2 * i + 7 * j) / T + w * 3);
+        const k = 0.9 + band * 0.15;
+        d[o] *= k; d[o + 1] *= k * 0.98; d[o + 2] *= k * 0.96;
+      }
+      x.putImageData(g, 0, 0);
+    }
+    crumbs(area * 500, ["#8a3e22", "#e8a070", "#6a2e18", "#f0c090"], 0.004);
+    scatter(area * 8, 0.02, (qx, qy, rr) => { x.fillStyle = rgb(jitter(hex(pick(["#2a2420", "#4a4038", "#9a9a7a"], rr)), 0.1, rr), 0.6); x.beginPath(); x.arc(qx, qy, 0.008 * M * (0.6 + rr()), 0, 6.28); x.fill(); });
+    relief(ppc * 2.4, 83, 0.86, 0.28);
+  } else if (/cliff/.test(kind)) {
+    // Paroi de falaise vue d'en haut : roche à pic, blocs et colonnes séparés par des fractures
+    // profondes. « top » : la corniche, au soleil, côté plateau ; sans : l'à-pic, dans l'ombre,
+    // côté fond. Les deux bandes l'une contre l'autre donnent la pente.
+    const red = kind.startsWith("red"), top = kind.endsWith("top");
+    const [lo, hi] = red ? (top ? ["#7a3418", "#c0683c"] : ["#3a160a", "#7a3a20"]) : (top ? ["#5a5650", "#9a958c"] : ["#24221f", "#55514c"]);
+    soilBase(lo, hi, top ? 95 : 91, 0.12);
+    const baseC = mix(hex(lo), hex(hi), 0.55);
+    x.lineJoin = "round"; x.lineCap = "round";
+    scatter(area * 3.5, 1.6, (qx, qy, rr) => {
+      const n = 5 + Math.floor(rr() * 4), R = (0.5 + rr() * 0.9) * M, a0 = rr() * 6.28, pts = [];
+      for (let k = 0; k < n; k++) { const a = a0 + (k / n) * 6.28 + (rr() - 0.5) * 0.6, q = R * (0.6 + rr() * 0.45); pts.push([qx + Math.cos(a) * q, qy + Math.sin(a) * q]); }
+      const path = new Path2D(); pts.forEach(([u, v], k) => (k ? path.lineTo(u, v) : path.moveTo(u, v))); path.closePath();
+      const c = mix(baseC, rr() < 0.5 ? [0, 0, 0] : [255, 230, 200], rr() * 0.18);
+      x.strokeStyle = "rgba(6,4,2,0.55)"; x.lineWidth = Math.max(1, 0.06 * M); x.stroke(path);
+      const g = x.createLinearGradient(qx - R, qy - R, qx + R, qy + R);
+      g.addColorStop(0, rgb(mix(c, [255, 235, 210], top ? 0.22 : 0.12), 0.85)); g.addColorStop(0.6, rgb(c, 0.75)); g.addColorStop(1, rgb(mix(c, [0, 0, 0], 0.4), 0.85));
+      x.fillStyle = g; x.fill(path);
+    });
+    scatter(area * 6, 0.08, (qx, qy, rr) => pebble(qx, qy, 0.02 + rr() * 0.05, rr));
+    relief(ppc * 1.3, top ? 97 : 93, top ? 0.8 : 0.65, top ? 0.35 : 0.5);
+  } else if (kind === "gravel") {
+    // Lit de torrent à sec : galets arrondis serrés, gravier et sable entre eux, laisses de bois.
+    soilBase("#7a705e", "#a89c84", 101, 0.2);
+    crumbs(area * 1200, ["#8a8070", "#b4a890", "#6a6252", "#c8bca2"], 0.006);
+    scatter(area * 60, 0.06, (qx, qy, rr) => pebble(qx, qy, 0.012 + rr() * 0.03, rr));
+    scatter(area * 10, 0.12, (qx, qy, rr) => pebble(qx, qy, 0.04 + rr() * 0.07, rr));
+    scatter(area * 0.4, 0.5, (qx, qy, rr) => twig(qx, qy, 0.2 + rr() * 0.4, jitter(hex("#9a8a70"), 0.15, rr), 2, rr));
+    relief(ppc * 2.2, 103, 0.86, 0.26);
   } else if (kind === "scree") {
     // Montagne : sol de roche et de gravier gris, pierres anguleuses de toutes tailles, dalles
     // fissurées, lichens, et de l'herbe rase en touffes là où un peu de terre tient.

@@ -409,6 +409,8 @@ export function renderProps(map, prefix = "cad", resolve = defaultResolve, { tre
 export function wallPieces(map, mode = "export") {
   const pieces = [];
   for (const wall of map.walls) {
+    // Pied de falaise : un mur pour Foundry seulement, la falaise est déjà peinte.
+    if (wall.cliff) continue;
     const pts = wallPoints(wall);
     const cuts = map.doors
       .filter((d) => d.wall === wall.id && (d.kind === "door" || mode === "editor"))

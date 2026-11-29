@@ -198,6 +198,7 @@ export const TREES = [
   { id: "juniper", w: 2, h: 2, tree: true, proc: "juniper", spin: true, make: (seed) => lobedCanopy(seed, 2, { lobes: [6, 9], palette: { dark: "#1e3a34", mid: "#3a5e54", light: "#7a9a8a" } }) },
   { id: "boulder", w: 2.6, h: 2.6, tree: true, proc: "boulder", spin: true, make: (seed) => capsIcon(seed, 2.6, "#8a857c") },
   { id: "scree", w: 2.2, h: 2.2, tree: true, proc: "scree", spin: true, make: (seed) => capsIcon(seed, 2.2, "#9a948a") },
+  { id: "redboulder", w: 2.6, h: 2.6, tree: true, proc: "redboulder", spin: true, make: (seed) => capsIcon(seed, 2.6, "#c07040") },
   { id: "snowboulder", w: 2.6, h: 2.6, tree: true, proc: "snowboulder", spin: true, make: (seed) => capsIcon(seed, 2.6, "#e8eef2") },
   // Désert, savane, taïga.
   { id: "acacia", w: 9, h: 9, tree: true, proc: "acacia", canopy: true, make: (seed) => lobedCanopy(seed, 9, { lobes: [9, 12], palette: { dark: "#3a4a1c", mid: "#6a7a2c", light: "#a8b458" } }) },

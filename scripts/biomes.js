@@ -169,6 +169,37 @@ export const BIOMES = [
       { kinds: [["drygrass", 1]], density: 0.22, size: [0.7, 1.4], spacing: 0.65, clump: 0.5 },
       { kinds: [["boulder", 1]], density: 0.0008, size: [0.4, 1.0], spacing: 1.5 }
     ]
+  },
+  {
+    // Canyon de grès : un fond de sable qui serpente entre deux parois rouges à pic, le plateau de
+    // grès au-dessus. Blocs effondrés au pied des parois, herbe sèche et buissons secs au fond,
+    // presque rien sur la dalle.
+    id: "canyonsand", soil: BIOME_SOILS.canyonsand, swatch: ["#c06a40", "#d8b47a"],
+    canyon: { floor: [6, 12], wall: [2.5, 4.5], floorSoil: "desert", cliff: "redcliff" },
+    layers: [
+      { kinds: [["redboulder", 1]], zone: "foot", density: 0.04, size: [0.3, 1.2], spacing: 0.8, clump: 0.6 },
+      { kinds: [["dryshrub", 1]], zone: "floor", density: 0.01, size: [0.6, 1.2], spacing: 1, clump: 0.5 },
+      { kinds: [["drygrass", 1]], zone: "floor", density: 0.03, size: [0.6, 1.2], spacing: 0.8, clump: 0.7 },
+      { kinds: [["dryshrub", 1]], zone: "rim", density: 0.003, size: [0.5, 1.0], spacing: 1.2 },
+      { kinds: [["drygrass", 1]], zone: "rim", density: 0.006, size: [0.5, 1.0], spacing: 1, clump: 0.7 },
+      { kinds: [["redboulder", 1]], zone: "rim", density: 0.001, size: [0.4, 1.0], spacing: 1.5 }
+    ]
+  },
+  {
+    // Canyon rocheux : un lit de torrent à sec, galets et graviers, entre deux parois grises
+    // fracturées ; le plateau d'éboulis au-dessus. Blocs et éboulis au pied des parois,
+    // genévriers, touffes d'herbe et pins rabougris là où la terre tient.
+    id: "canyonrock", soil: BIOME_SOILS.canyonrock, swatch: ["#4a4744", "#948a74"],
+    canyon: { floor: [8, 14], wall: [3, 5], floorSoil: "gravel", cliff: "cliff" },
+    layers: [
+      { kinds: [["pine", 1]], canopy: true, zone: "rim", density: 0.002, size: [0.4, 0.75], spacing: 0.6 },
+      { kinds: [["boulder", 1]], zone: "foot", density: 0.05, size: [0.3, 1.3], spacing: 0.8, clump: 0.6 },
+      { kinds: [["scree", 1]], zone: "foot", density: 0.04, size: [0.6, 1.3], spacing: 0.8, clump: 0.7 },
+      { kinds: [["grasstuft", 1]], zone: "floor", density: 0.02, size: [0.5, 1.0], spacing: 0.8, clump: 0.7 },
+      { kinds: [["juniper", 1]], zone: "rim", density: 0.008, size: [0.5, 1.0], spacing: 0.8 },
+      { kinds: [["grasstuft", 1]], zone: "rim", density: 0.05, size: [0.5, 1.1], spacing: 0.7, clump: 0.7 },
+      { kinds: [["boulder", 1]], zone: "rim", density: 0.006, size: [0.3, 1.0], spacing: 0.9, clump: 0.6 }
+    ]
   }
 ];
 export const BIOME_BY_ID = new Map(BIOMES.map((b) => [b.id, b]));
@@ -197,7 +228,7 @@ export function sowBiome(map, rings, biomeId, rand, { density = 1 } = {}) {
 }
 
 /** Sols où rien ne pousse : eau, sols construits, plages et roche. */
-const BARE = ["water", "stone", "wood", "cobble", "sand", "rock"];
+const BARE = ["water", "stone", "wood", "cobble", "sand", "rock", "cliff", "redcliff", "clifftop", "redclifftop"];
 
 /** Là où le biome de la carte peut semer : toute la carte, moins l'eau, les pièces, les chemins, les murs et les sols nus. */
 export function biomeArea(map) {
@@ -249,13 +280,58 @@ export function pruneBiome(map, before = null) {
 export function applyBiome(map, biomeId, rand, { density = 1 } = {}) {
   map.props = map.props.filter((p) => !p.b);
   map.paths = (map.paths ?? []).filter((q) => !q.b);
+  map.walls = (map.walls ?? []).filter((w) => !w.b);
   if (map.waterData) map.waterData.currents = map.waterData.currents.filter((c) => !c.b);
   const biome = BIOME_BY_ID.get(biomeId);
   if (!biome) { map.biome = null; return 0; }
   map.biome = { id: biome.id, density };
+  if (biome.canyon) ZONES.set(map, addCanyon(map, rand, biome.canyon));
   addGrass(map, biomeArea(map), biome, rand);
   addPuddles(map, biomeArea(map), biome, rand, density);
   return sowLayers(map, biomeArea(map), biome, rand, density, true, null);
+}
+
+/** Zones d'un biome en plusieurs parties (canyon : fond, pied des parois, plateau), le temps du semis. */
+const ZONES = new WeakMap();
+
+/**
+ * Canyon : un fond qui traverse la carte en serpentant (largeur floor, en cases), bordé de deux
+ * parois à pic (largeur wall) ; le plateau au-dessus est le sol du biome. Le fond et les parois
+ * ont leurs sols ; un mur suit le pied de chaque paroi (on ne l'escalade pas). Bords irréguliers :
+ * le fond et les parois sont faits de taches le long de l'axe.
+ * @returns {{floor, foot, rim}}  zones de semis (anneaux)
+ */
+function addCanyon(map, rand, c) {
+  const W = map.width, H = map.height;
+  const angle = (rand() < W / (W + H) ? 0 : Math.PI / 2) + (rand() - 0.5) * 0.7, ca = Math.cos(angle), sa = Math.sin(angle);
+  const L = Math.hypot(W, H) / 2 + 6, off = (rand() - 0.5) * Math.min(W, H) * 0.2;
+  const amp = 1 + rand() * 3, freq = 0.06 + rand() * 0.06, ph = rand() * 6.28;
+  const fr = (c.floor[0] + rand() * (c.floor[1] - c.floor[0])) / 2, wr = c.wall[0] + rand() * (c.wall[1] - c.wall[0]);
+  let floor = [], mid = [], outer = [];
+  for (let s = -L; s <= L + 0.01; s += 1.6) {
+    const side = off + amp * Math.sin(s * freq + ph), x = W / 2 + ca * s - sa * side, y = H / 2 + sa * s + ca * side;
+    const f = fr * (0.8 + rand() * 0.4);
+    const w = wr * (0.75 + rand() * 0.5), el = 0.85 + rand() * 0.15;
+    floor = poly.union(floor, [blob(x, y, f, rand, el)]);
+    // Paroi en deux bandes : l'à-pic (dans l'ombre) contre le fond, la corniche (au soleil) au-dessus.
+    mid = poly.union(mid, [blob(x, y, f + w * (0.45 + rand() * 0.15), rand, el)]);
+    outer = poly.union(outer, [blob(x, y, f + w, rand, el)]);
+  }
+  const all = poly.rectRings(0, 0, W, H);
+  const inFloor = poly.intersection(floor, all);
+  M.paintArea(map, poly.intersection(poly.difference(outer, mid), all), `${c.cliff}top`);
+  M.paintArea(map, poly.intersection(poly.difference(mid, floor), all), c.cliff);
+  M.paintArea(map, inFloor, c.floorSoil);
+  // Murs au pied des parois : le contour du fond, sans ce qui sort de la carte.
+  for (const ring of floor) {
+    const pts = poly.ringPoints(ring).filter((_, k) => k % 2 === 0);
+    for (const piece of poly.clipPolyline(pts, true, all, { inside: true })) {
+      if (piece.length < 2) continue;
+      const w = M.addWall(map, piece.map(([x, y]) => ({ x, y })));
+      if (w) { w.b = 1; w.cliff = true; }
+    }
+  }
+  return { floor: inFloor, foot: poly.difference(inFloor, poly.offsetRings(inFloor, -2.5)), rim: poly.difference(all, outer) };
 }
 
 /**
@@ -461,6 +537,9 @@ const HA = 10000 / 2.25;
  * Strates onWater : sur l'eau de la zone ; nearWater : à moins de tant de cases de l'eau.
  */
 function sowLayers(map, rings, biome, rand, density, mark, scope) {
+  // Strates d'une partie du biome (canyon : zone « floor », « foot » ou « rim ») : semées là seulement.
+  const zones = ZONES.get(map);
+  const zoned = (layer) => (layer.zone && zones?.[layer.zone] ? poly.intersection(rings, zones[layer.zone]) : rings);
   let placed = 0, water = null, dist = null;
   // Eau libre : sans les ponts et passerelles posés dessus.
   const waterNow = () => (water ??= openWater(map));
@@ -491,7 +570,7 @@ function sowLayers(map, rings, biome, rand, density, mark, scope) {
   const isCanopy = (l) => l.canopy || (!biome.layers.some((m) => m.canopy) && l === biome.layers.at(-1));
   const trees = biome.layers.filter(isCanopy).sort((p, q) => maxW(q) - maxW(p));
   const rest = biome.layers.filter((l) => !isCanopy(l));
-  for (const layer of trees) placed += sowLayer(map, rings, biome, layer, rand, density, mark, gaps.length ? (x, y) => !inGap(x, y) : null, null, true);
+  for (const layer of trees) placed += sowLayer(map, zoned(layer), biome, layer, rand, density, mark, gaps.length ? (x, y) => !inGap(x, y) : null, null, true);
   // 3. Lumière au sol.
   const light = lightMap(map, b);
   // 4. Le reste.
@@ -516,10 +595,12 @@ function sowLayers(map, rings, biome, rand, density, mark, scope) {
       const d = layer.nearWater;
       placed += sowLayer(map, rings, biome, layer, rand, density, mark, (x, y) => dist.at(x, y) <= d && rand() < pOf(x, y), dist.areaWithin(d) * meanOf(pOf, rings, b, rand, (x, y) => dist.at(x, y) <= d));
     } else {
-      const plain = !layer.light && !clump && !layer.gap;
-      placed += sowLayer(map, rings, biome, layer, rand, density, mark, plain ? null : (x, y) => rand() < pOf(x, y), plain ? null : area * meanOf(pOf, rings, b, rand));
+      const plain = !layer.light && !clump && !layer.gap, R = zoned(layer);
+      if (!R.length) continue;
+      placed += sowLayer(map, R, biome, layer, rand, density, mark, plain ? null : (x, y) => rand() < pOf(x, y), plain ? null : poly.totalArea(R) * meanOf(pOf, R, poly.ringsBounds(R), rand));
     }
   }
+  ZONES.delete(map);
   return placed;
 }
 

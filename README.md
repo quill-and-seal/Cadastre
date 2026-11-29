@@ -176,6 +176,8 @@ L'**outil Biome** (touche B) fait de toute la carte un biome : choisis-le puis *
 | Taïga enneigée | Neige | Épicéas sous la neige, arbustes nains, rochers enneigés, souches et chablis |
 | Désert | Sable du désert (rides du vent, gravier) | Buissons secs très espacés, herbe sèche, blocs et éboulis, rares arbres morts |
 | Savane | Savane (terre ocre, herbe sèche) | Herbe sèche haute partout, acacias en parasol, buissons en bosquets, quelques blocs |
+| Canyon de grès | Grès (plateau), falaise de grès, sable au fond | Un fond qui traverse la carte entre deux parois à pic (mur Foundry au pied) ; blocs de grès tombés, herbe sèche et buissons secs |
+| Canyon rocheux | Éboulis (plateau), falaise grise, lit de galets au fond | Même forme ; blocs et éboulis au pied, touffes d'herbe au fond, genévriers et pins rabougris sur le plateau |
 | Marais | Vase | Chenaux, étangs et îlots, courants lents le long des grands chenaux, nénuphars, joncs, massettes, roseaux, saules têtards, bois mort (chicots, genoux de cyprès, troncs couchés), ponts de planches, lucioles (celles d'Ember s'il est actif) |
 
 Dans la scène, la couronne d'un grand arbre s'efface au-dessus d'un jeton (comme un toit), pour qu'on voie ce qui se passe dessous.

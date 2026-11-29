@@ -197,6 +197,8 @@ export const SPECIES = {
   },
   // Rochers : un gros bloc et ses voisins, gris, fissurés, tachés de lichen. Immobiles.
   boulder: { form: "stones", count: [1, 4], stoneR: [0.35, 0.9], rigid: true, trunkW: 0.1, colors: ["#8a857c", "#7a756c", "#958f84", "#6e6a62"], bark: ["#5a5650", "#8a857c"], leaves: { dark: "#3a3a34", mid: "#6a665e", light: "#a8a296" } },
+  // Bloc de grès tombé de la falaise : rouge-orangé.
+  redboulder: { form: "stones", count: [1, 4], stoneR: [0.3, 0.9], rigid: true, trunkW: 0.1, colors: ["#b8643a", "#c87848", "#a85a34", "#d08a58"], bark: ["#5a3020", "#a86040"], leaves: { dark: "#4a2a1a", mid: "#8a4a2a", light: "#d08a58" } },
   // Rocher enneigé (haute montagne, taïga) : la neige tient sur le dessus.
   snowboulder: { form: "stones", count: [1, 4], stoneR: [0.35, 0.9], snow: true, rigid: true, trunkW: 0.1, colors: ["#6e6a64", "#7a756e", "#5e5a54"], bark: ["#5a5650", "#8a857c"], leaves: { dark: "#3a3a34", mid: "#6a665e", light: "#a8a296" } },
 

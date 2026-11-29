@@ -181,7 +181,8 @@
         "drygrass": "Herbe sèche",
         "dryshrub": "Buisson sec",
         "dwarfshrub": "Arbustes nains",
-        "snowspruce": "Épicéa enneigé"
+        "snowspruce": "Épicéa enneigé",
+        "redboulder": "Bloc de grès"
       },
       "TreeRadius": "Zone semée (rayon)",
       "TreeDensity": "Densité",
@@ -287,7 +288,9 @@
       "highmountain": "Haute montagne enneigée",
       "taiga": "Taïga enneigée",
       "desert": "Désert",
-      "savanna": "Savane"
+      "savanna": "Savane",
+      "canyonsand": "Canyon de grès",
+      "canyonrock": "Canyon rocheux"
     },
     "Terrains": {
       "stone": "Dalles",
@@ -306,7 +309,13 @@
       "scree": "Éboulis de montagne",
       "desert": "Sable du désert",
       "snow": "Neige",
-      "savanna": "Savane (herbe sèche)"
+      "savanna": "Savane (herbe sèche)",
+      "sandstone": "Grès (plateau)",
+      "cliff": "Falaise",
+      "redcliff": "Falaise de grès",
+      "gravel": "Lit de galets",
+      "clifftop": "Corniche de falaise",
+      "redclifftop": "Corniche de falaise de grès"
     },
     "Props": {
       "barrel": "Tonneau",

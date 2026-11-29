@@ -220,6 +220,19 @@ export const TERRAINS = [
   // Savane : terre ocre couverte d'herbe sèche.
   { id: "savanna", soft: true, swatch: "#b89a5c", w: 8, h: 8, base: "#a07a48", ground: "savanna",
     pattern: painted("savanna", 8, "#8a5e36", "#c8ae78", 0.35, 71) + speckles(73, 400, ["#d8c08a", "#7a4e2c", "#e6d4a0"], 0.02, 0.07, 8, 8) },
+  // Canyons : plateau de grès, parois de falaise (grise ou rouge), lit de galets.
+  { id: "sandstone", soft: true, swatch: "#c06a40", w: 8, h: 8, base: "#b85e36", ground: "sandstone",
+    pattern: painted("sandstone", 8, "#a8522e", "#d8875a", 0.3, 81) },
+  { id: "cliff", swatch: "#4a4744", w: 8, h: 8, base: "#3e3c3a", ground: "cliff",
+    pattern: painted("cliff", 8, "#2e2c2a", "#6e6a64", 0.4, 91) + rockCracks() },
+  { id: "redcliff", swatch: "#6a2e18", w: 8, h: 8, base: "#5a2614", ground: "redcliff",
+    pattern: painted("redcliff", 8, "#4a1e10", "#9a4a2a", 0.4, 91) + rockCracks() },
+  { id: "clifftop", swatch: "#7a766e", w: 8, h: 8, base: "#6e6a64", ground: "clifftop",
+    pattern: painted("clifftop", 8, "#5a5650", "#9a958c", 0.4, 95) + rockCracks() },
+  { id: "redclifftop", swatch: "#a0502c", w: 8, h: 8, base: "#8a4424", ground: "redclifftop",
+    pattern: painted("redclifftop", 8, "#7a3418", "#c0683c", 0.4, 95) + rockCracks() },
+  { id: "gravel", soft: true, swatch: "#948a74", w: 8, h: 8, base: "#8a806c", ground: "gravel",
+    pattern: painted("gravel", 8, "#7a705e", "#a89c84", 0.3, 101) + speckles(107, 500, ["#6a6252", "#c8bca2", "#8a8070"], 0.02, 0.06, 8, 8) },
   // Vase de marais : terre gorgée d'eau, luisante, flaques, tiges mortes et algues.
   { id: "mud", soft: true, swatch: "#5a5430", w: 8, h: 8, base: "#4a4428", ground: "mud",
     pattern: painted("mud", 8, "#3a3420", "#6a6236", 0.3, 23) + speckles(61, 260, ["#4a5a32", "#2e2618", "#7a7044"], 0.02, 0.06, 8, 8) }
@@ -259,7 +272,7 @@ function rockCracks() {
 export const TERRAIN_IDS = new Set(TERRAINS.map((t) => t.id));
 
 /** Sol de fond de chaque biome (biomes.js). */
-export const BIOME_SOILS = { broadleaf: "litter", conifer: "needles", marsh: "mud", jungle: "jungle", plains: "grass", heath: "heath", mountain: "scree", desert: "desert", highmountain: "snow", taiga: "snow", savanna: "savanna" };
+export const BIOME_SOILS = { broadleaf: "litter", conifer: "needles", marsh: "mud", jungle: "jungle", plains: "grass", heath: "heath", mountain: "scree", desert: "desert", highmountain: "snow", taiga: "snow", savanna: "savanna", canyonsand: "sandstone", canyonrock: "scree" };
 
 /**
  * Objets : `svg` est dessiné dans un rectangle de `w`×`h` cases (orientation 0).

@@ -181,7 +181,8 @@
         "drygrass": "Dry grass",
         "dryshrub": "Dry shrub",
         "dwarfshrub": "Dwarf shrubs",
-        "snowspruce": "Snowy spruce"
+        "snowspruce": "Snowy spruce",
+        "redboulder": "Sandstone block"
       },
       "TreeRadius": "Scatter area (radius)",
       "TreeDensity": "Density",
@@ -287,7 +288,9 @@
       "highmountain": "Snowy high mountain",
       "taiga": "Snowy taiga",
       "desert": "Desert",
-      "savanna": "Savanna"
+      "savanna": "Savanna",
+      "canyonsand": "Sandstone canyon",
+      "canyonrock": "Rocky canyon"
     },
     "Terrains": {
       "stone": "Flagstones",
@@ -306,7 +309,13 @@
       "scree": "Mountain scree",
       "desert": "Desert sand",
       "snow": "Snow",
-      "savanna": "Savanna (dry grass)"
+      "savanna": "Savanna (dry grass)",
+      "sandstone": "Sandstone (plateau)",
+      "cliff": "Cliff",
+      "redcliff": "Sandstone cliff",
+      "gravel": "Gravel bed",
+      "clifftop": "Cliff ledge",
+      "redclifftop": "Sandstone cliff ledge"
     },
     "Props": {
       "barrel": "Barrel",

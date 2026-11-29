@@ -119,3 +119,26 @@ test("marais : flaques d'eau, nénuphars sur l'eau seulement, roseaux près de l
   assert.equal(map.paths.filter((q) => q.b).length, 0);
   assert.equal(map.waterData.currents.filter((c) => c.b).length, 0, "courants du biome retirés");
 });
+
+test("biomes : canyons — fond, parois en deux bandes, murs invisibles au pied, rien ne pousse sur la paroi", async () => {
+  const B = await import("../scripts/biomes.js");
+  const M = await import("../scripts/model.js");
+  const P = await import("../scripts/poly.js");
+  const { mulberry32 } = await import("../scripts/catalog.js");
+  const { wallPieces } = await import("../scripts/render.js");
+  for (const [id, cliff, floor] of [["canyonsand", "redcliff", "desert"], ["canyonrock", "cliff", "gravel"]]) {
+    const map = M.createMap({ name: "t", width: 40, height: 30 });
+    B.applyBiome(map, id, mulberry32(3));
+    for (const t of [cliff, `${cliff}top`, floor]) assert.ok(P.totalArea(map.terrains[t] ?? []) > 20, `${id} : ${t}`);
+    assert.ok(map.walls.length >= 2 && map.walls.every((w) => w.cliff && w.b), `${id} : murs au pied des parois`);
+    assert.equal(wallPieces(map).length, 0, "pas dessinés sur la carte");
+    const rock = [...map.terrains[cliff], ...map.terrains[`${cliff}top`]];
+    assert.equal(map.props.filter((p) => P.pointInRings(rock, p.x, p.y)).length, 0, "rien sur la paroi");
+    // Relu (sauvegarde) : les murs restent des pieds de falaise.
+    const back = M.normalizeMap(JSON.parse(JSON.stringify(map)));
+    assert.ok(back.walls.every((w) => w.cliff && w.b));
+    // Un autre biome les retire.
+    B.applyBiome(map, "desert", mulberry32(1));
+    assert.equal(map.walls.length, 0);
+  }
+});
