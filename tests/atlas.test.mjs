@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { encodeCells, decodeCells, floodFill, nearestRule, placeSeed, ATLAS_IDS } from "../scripts/atlas.js";
+import { encodeCells, decodeCells, floodFill, nearestRule, placeSeed, ATLAS_IDS , atlasSceneSize } from "../scripts/atlas.js";
 
 test("atlas : cases encodées et relues à l'identique", () => {
   const cells = Uint8Array.from({ length: 70000 }, (_, k) => (k * 7) % 6);
@@ -22,4 +22,17 @@ test("atlas : couleur → biome le plus proche, rien au-delà de la tolérance ;
   assert.equal(nearestRule([255, 0, 255], rules, 70), 0);
   assert.equal(placeSeed("s", 3, 4, 0), placeSeed("s", 3, 4, 0));
   assert.notEqual(placeSeed("s", 3, 4, 0), placeSeed("s", 3, 4, 1));
+});
+
+test("atlas : taille de la scène d'un nouvel atlas à l'échelle (1000 km, cases de 5 km)", () => {
+  const r = atlasSceneSize(8000, 6000, 1000, 5);
+  assert.equal(r.cases, 200);
+  assert.equal(r.size, 40);
+  assert.equal(r.width, 8000);
+  assert.equal(r.height, 6000);
+  const flat = atlasSceneSize(8000, 6000, 1000, 5, true);
+  assert.ok(Math.abs(flat.width - 8000) <= flat.size, "hexagones côté en haut : même largeur, à une case près");
+  const small = atlasSceneSize(2000, 1000, 1000, 5, false, 20);
+  assert.equal(small.size, 20, "jamais sous la taille minimale de Foundry");
+  assert.equal(small.width, 4000); assert.equal(small.height, 2000, "l'image garde ses proportions");
 });

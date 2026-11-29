@@ -410,7 +410,7 @@
     },
     "Atlas": {
       "Title": "Atlas",
-      "OpenHint": "Atlas de la scène affichée : peindre un biome par case de sa grille (hexagones ou carrés), puis générer la carte d'une case.",
+      "OpenHint": "Atlas de la carte monde affichée, ou nouvel atlas à partir d'une image : peindre un biome par case (hexagones ou carrés), puis générer la carte d'une case.",
       "NoScene": "Affiche d'abord la scène de ta carte monde.",
       "NoBackground": "La scène n'a pas d'image de fond.",
       "Water": "Eau (mer, lac)",
@@ -443,7 +443,25 @@
         "select": "Choisir"
       },
       "Key": "Nom partagé",
-      "KeyHint": "Le même dans tous les mondes qui partagent cet atlas : il nomme le fichier du dépôt et donne les graines des cases."
+      "KeyHint": "Le même dans tous les mondes qui partagent cet atlas : il nomme le fichier du dépôt et donne les graines des cases.",
+      "New": {
+        "Button": "Nouvel atlas…",
+        "Title": "Nouvel atlas",
+        "Name": "Nom (le même pour tous les MJ qui le partagent)",
+        "DefaultName": "Carte du monde",
+        "Image": "Image de référence",
+        "Width": "Largeur réelle de la carte (km)",
+        "Case": "Taille d'une case (km)",
+        "Grid": "Grille",
+        "HexRows": "Hexagones, pointe en haut",
+        "HexCols": "Hexagones, côté en haut",
+        "Square": "Carrés",
+        "Create": "Créer et ouvrir",
+        "UseCurrent": "Utiliser la scène affichée",
+        "NoImage": "Choisis l'image de référence.",
+        "BadScale": "La largeur et la taille d'une case doivent être positives.",
+        "BadImage": "Impossible de lire cette image."
+      }
     },
     "Sync": {
       "Button": "Synchroniser",

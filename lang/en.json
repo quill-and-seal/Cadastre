@@ -410,7 +410,7 @@
     },
     "Atlas": {
       "Title": "Atlas",
-      "OpenHint": "Atlas of the current scene: paint a biome per cell of its grid (hexes or squares), then generate a cell's map.",
+      "OpenHint": "Atlas of the world map on display, or a new atlas from an image: paint one biome per cell (hexes or squares), then generate a cell's map.",
       "NoScene": "View your world map scene first.",
       "NoBackground": "The scene has no background image.",
       "Water": "Water (sea, lake)",
@@ -443,7 +443,25 @@
         "select": "Pick"
       },
       "Key": "Shared name",
-      "KeyHint": "The same in every world sharing this atlas: it names the repository file and gives the cells' seeds."
+      "KeyHint": "The same in every world sharing this atlas: it names the repository file and gives the cells' seeds.",
+      "New": {
+        "Button": "New atlas…",
+        "Title": "New atlas",
+        "Name": "Name (the same for every GM sharing it)",
+        "DefaultName": "World map",
+        "Image": "Reference image",
+        "Width": "Real width of the map (km)",
+        "Case": "Cell size (km)",
+        "Grid": "Grid",
+        "HexRows": "Hexes, pointy top",
+        "HexCols": "Hexes, flat top",
+        "Square": "Squares",
+        "Create": "Create and open",
+        "UseCurrent": "Use the displayed scene",
+        "NoImage": "Pick the reference image.",
+        "BadScale": "Width and cell size must be positive.",
+        "BadImage": "Can't read this image."
+      }
     },
     "Sync": {
       "Button": "Sync",

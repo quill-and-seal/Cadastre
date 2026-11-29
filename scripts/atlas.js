@@ -66,6 +66,65 @@ export function placeSeed(key, i, j, n) {
   return h >>> 0;
 }
 
+/**
+ * Taille d'une scène d'atlas : l'image garde ses proportions, et sa largeur fait km / caseKm cases.
+ * flat : hexagones côté en haut (colonnes espacées de 0,866 × la taille de case dans Foundry).
+ */
+export function atlasSceneSize(imgW, imgH, km, caseKm, flat = false, minSize = 20) {
+  const n = Math.max(1, Math.round(km / caseKm)), step = flat ? Math.sqrt(3) / 2 : 1;
+  const size = Math.max(minSize, Math.floor(imgW / (n * step)));
+  const width = Math.round(n * size * step);
+  return { size, width, height: Math.round((width * imgH) / imgW), cases: n };
+}
+
+/** Nouvel atlas : une scène avec l'image de référence et sa grille à l'échelle, ouverte puis éditée. */
+async function newAtlasDialog() {
+  const { DialogV2 } = foundry.applications.api, G = CONST.GRID_TYPES;
+  const FP = foundry.applications.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
+  const useCurrent = canvas.ready && canvas.scene && !canvas.scene.getFlag(MODULE_ID, "atlas");
+  const content = `<div class="cad-atlas-new">
+    <label>${esc(t("CADASTRE.Atlas.New.Name"))} <input type="text" name="name" value="${esc(t("CADASTRE.Atlas.New.DefaultName"))}"></label>
+    <label>${esc(t("CADASTRE.Atlas.New.Image"))} <span class="cad-atlas-pick"><input type="text" name="src" placeholder="worlds/…/carte.webp"><button type="button" data-pick><i class="fa-solid fa-file-image"></i></button></span></label>
+    <label>${esc(t("CADASTRE.Atlas.New.Width"))} <input type="number" name="km" min="1" value="1000"></label>
+    <label>${esc(t("CADASTRE.Atlas.New.Case"))} <input type="number" name="caseKm" min="0.1" step="0.1" value="5"></label>
+    <label>${esc(t("CADASTRE.Atlas.New.Grid"))} <select name="grid">
+      <option value="${G.HEXODDR}">${esc(t("CADASTRE.Atlas.New.HexRows"))}</option>
+      <option value="${G.HEXODDQ}">${esc(t("CADASTRE.Atlas.New.HexCols"))}</option>
+      <option value="${G.SQUARE}">${esc(t("CADASTRE.Atlas.New.Square"))}</option></select></label>
+  </div>`;
+  const buttons = [{ action: "create", label: t("CADASTRE.Atlas.New.Create"), icon: "fa-solid fa-earth-europe", default: true, callback: (e, b) => Object.fromEntries(new FormData(b.form)) }];
+  if (useCurrent) buttons.push({ action: "current", label: t("CADASTRE.Atlas.New.UseCurrent"), icon: "fa-solid fa-map" });
+  const res = await DialogV2.wait({
+    window: { title: t("CADASTRE.Atlas.New.Title"), icon: "fa-solid fa-earth-europe" },
+    position: { width: 460 },
+    content, buttons, rejectClose: false,
+    render: (event, dialog) => {
+      const root = dialog.element ?? dialog;
+      root.querySelector("[data-pick]")?.addEventListener("click", () => {
+        const input = root.querySelector("[name=src]");
+        new FP({ type: "image", current: input.value, callback: (path) => { input.value = path; } }).render(true);
+      });
+    }
+  });
+  if (res === "current") return AtlasApp.openHere();
+  if (!res || typeof res !== "object") return;
+  const src = String(res.src ?? "").trim(), km = Number(res.km), caseKm = Number(res.caseKm), grid = Number(res.grid);
+  if (!src) return ui.notifications.warn(t("CADASTRE.Atlas.New.NoImage"));
+  if (!(km > 0) || !(caseKm > 0)) return ui.notifications.warn(t("CADASTRE.Atlas.New.BadScale"));
+  const img = await new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+  if (!img?.naturalWidth) return ui.notifications.error(t("CADASTRE.Atlas.New.BadImage"));
+  const dim = atlasSceneSize(img.naturalWidth, img.naturalHeight, km, caseKm, grid === G.HEXODDQ || grid === G.HEXEVENQ, CONST.GRID_MIN_SIZE ?? 20);
+  const name = String(res.name ?? "").trim() || t("CADASTRE.Atlas.New.DefaultName");
+  const scene = await Scene.implementation.create({
+    name, width: dim.width, height: dim.height, padding: 0.05, background: { src },
+    grid: { type: grid, size: dim.size, distance: caseKm, units: "km" }, tokenVision: false,
+    flags: { [MODULE_ID]: { atlas: { key: atlasKey(name) } } }
+  });
+  await scene.view();
+  if (canvas.scene?.id !== scene.id) await new Promise((ok) => Hooks.once("canvasReady", ok));
+  AtlasApp.openHere();
+}
+
 /* -------------------------------------------- */
 /*  Atlas d'une scène                           */
 /* -------------------------------------------- */
@@ -246,12 +305,21 @@ export class AtlasApp extends ApplicationV2 {
       detect: AtlasApp.#onDetect,
       undo: AtlasApp.#onUndo,
       generate: AtlasApp.#onGenerate,
+      newAtlas: async function () { await this.close(); return newAtlasDialog(); },
       openPlace: AtlasApp.#onOpenPlace
     }
   };
 
+  /** Atlas de la scène affichée si elle en a un ; sinon, en créer un (image de référence et échelle). */
   static open() {
     if (!game.user.isGM) return ui.notifications.warn(t("CADASTRE.GMOnly"));
+    if (this.instance?.rendered) return this.instance.bringToFront();
+    if (!canvas.ready || !canvas.scene?.getFlag(MODULE_ID, "atlas")) return newAtlasDialog();
+    return this.openHere();
+  }
+
+  /** Atlas sur la scène affichée, telle qu'elle est. */
+  static openHere() {
     if (!canvas.ready || !canvas.scene) return ui.notifications.warn(t("CADASTRE.Atlas.NoScene"));
     if (this.instance?.rendered) return this.instance.bringToFront();
     this.instance = new this();
@@ -350,6 +418,7 @@ export class AtlasApp extends ApplicationV2 {
     const root = document.createElement("div");
     root.className = "cad-atlas";
     root.innerHTML = `
+      <button type="button" data-action="newAtlas"><i class="fa-solid fa-plus"></i> ${esc(t("CADASTRE.Atlas.New.Button"))}</button>
       <label class="cad-atlas-row" title="${esc(t("CADASTRE.Atlas.KeyHint"))}">${esc(t("CADASTRE.Atlas.Key"))} <input type="text" name="key" value="${esc(a.key)}"></label>
       <h3>${esc(t("CADASTRE.Atlas.ToolsTitle"))}</h3>
       <div class="cad-atlas-tools">${tools}<button type="button" data-action="undo">${esc(t("CADASTRE.Atlas.Undo"))}</button></div>

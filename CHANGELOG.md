@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.6
+
+- **Nouvel atlas sans scène préparée** : le bouton Atlas, hors d’une carte monde, demande l’image de référence (choisie ou envoyée depuis ton ordinateur), la largeur réelle de la carte (par exemple 1000 km), la taille d’une case (5 km) et la grille (hexagones pointe ou côté en haut, carrés). Il crée la scène à l’échelle (cases en km dans Foundry), l’affiche et ouvre l’Atlas dessus. « Utiliser la scène affichée » garde l’ancien fonctionnement ; bouton « Nouvel atlas… » en haut de la fenêtre Atlas.
+
 ## 0.2.5
 
 - **Fenêtre de synchronisation** (bouton Synchroniser) : toutes les cartes, ici et sur le serveur, avec leur état (à jour, modifiée ici, modifiée sur le serveur, conflit, retirée, pas partagée). Par carte : envoyer ou recevoir maintenant, garder la sienne ou prendre celle du serveur en cas de conflit, partager ou non, retirer du serveur. Liste des atlas partagés. **Tout synchroniser** fait ce que faisait le bouton avant.
