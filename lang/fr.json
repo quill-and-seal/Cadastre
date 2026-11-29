@@ -413,20 +413,18 @@
       "OpenHint": "Atlas : importer une carte monde, régler sa grille (échelle, cases en km), peindre un biome par case, puis générer la carte d'une case.",
       "Water": "Eau (mer, lac)",
       "None": "Aucun",
-      "WaterCell": "Une case d'eau ne se génère pas.",
-      "NoBiome": "Peins d'abord un biome sur cette case.",
+      "WaterCell": "C'est de l'eau ici : choisis un endroit sur la terre.",
+      "NoBiome": "Peins d'abord un biome à cet endroit.",
       "Deleted": "(scène supprimée)",
-      "PickCell": "Outil « Choisir », puis clique sur une case.",
-      "Neighbors": "Voisins :",
-      "Generate": "Générer cette case",
-      "GenerateMore": "Générer un autre lieu",
+      "PickCell": "Outil « Choisir », puis clique à l'endroit du lieu : il prend le biome peint là.",
+      "Generate": "Générer un lieu ici",
+      "GenerateMore": "Générer un autre lieu ici",
       "Generated": "Carte générée : {name}",
       "ToolsTitle": "Peindre",
       "Undo": "Annuler",
-      "Radius": "Rayon",
       "Opacity": "Opacité",
       "DetectTitle": "Détection des couleurs",
-      "DetectHint": "Chaque couleur de l'image de fond donne un biome. La pipette ajoute la couleur cliquée (pour le biome choisi).",
+      "DetectHint": "Chaque couleur de l'image donne un biome, pixel par pixel. La pipette ajoute la couleur cliquée (pour le biome choisi).",
       "Tolerance": "Tolérance",
       "Detect": "Détecter les biomes",
       "GenTitle": "Génération (pour tout l'atlas)",
@@ -438,7 +436,7 @@
         "fill": "Pot",
         "erase": "Gomme",
         "pick": "Pipette",
-        "select": "Choisir"
+        "select": "Choisir un lieu"
       },
       "Key": "Nom partagé",
       "KeyHint": "Le même dans tous les mondes qui partagent cet atlas : il nomme le fichier du dépôt et donne les graines des cases.",
@@ -479,8 +477,12 @@
         "Now": "1 case = {km} km ({px} px de l'image) · {cols} × {rows} cases",
         "Size": "Taille d'une case (px)",
         "Offset": "Décalage (px)",
-        "Move": "Déplacer la grille à la souris"
-      }
+        "Move": "Déplacer la grille à la souris",
+        "TooMany": "Grille trop fine : {n} cases (un million au plus). Prends des cases plus grandes."
+      },
+      "Brush": "Pinceau",
+      "Here": "ici : {biome}",
+      "InCell": "Dans la case :"
     },
     "Sync": {
       "Button": "Synchroniser",

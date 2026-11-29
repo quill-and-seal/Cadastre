@@ -413,20 +413,18 @@
       "OpenHint": "Atlas: import a world map, set its grid (scale, cells in km), paint one biome per cell, then generate a cell's map.",
       "Water": "Water (sea, lake)",
       "None": "None",
-      "WaterCell": "A water cell can't be generated.",
-      "NoBiome": "Paint a biome on this cell first.",
+      "WaterCell": "This is water: pick a spot on land.",
+      "NoBiome": "Paint a biome here first.",
       "Deleted": "(scene deleted)",
-      "PickCell": "\"Pick\" tool, then click a cell.",
-      "Neighbors": "Neighbours:",
-      "Generate": "Generate this cell",
-      "GenerateMore": "Generate another place",
+      "PickCell": "“Pick a place” tool, then click where the place is: it takes the biome painted there.",
+      "Generate": "Generate a place here",
+      "GenerateMore": "Generate another place here",
       "Generated": "Map generated: {name}",
       "ToolsTitle": "Paint",
       "Undo": "Undo",
-      "Radius": "Radius",
       "Opacity": "Opacity",
       "DetectTitle": "Colour detection",
-      "DetectHint": "Each colour of the background image gives a biome. The eyedropper adds the clicked colour (for the chosen biome).",
+      "DetectHint": "Each colour of the image gives a biome, pixel by pixel. The picker adds the clicked colour (for the chosen biome).",
       "Tolerance": "Tolerance",
       "Detect": "Detect biomes",
       "GenTitle": "Generation (whole atlas)",
@@ -438,7 +436,7 @@
         "fill": "Fill",
         "erase": "Eraser",
         "pick": "Eyedropper",
-        "select": "Pick"
+        "select": "Pick a place"
       },
       "Key": "Shared name",
       "KeyHint": "The same in every world sharing this atlas: it names the repository file and gives the cells' seeds.",
@@ -479,8 +477,12 @@
         "Now": "1 cell = {km} km ({px} image px) · {cols} × {rows} cells",
         "Size": "Cell size (px)",
         "Offset": "Offset (px)",
-        "Move": "Move the grid with the mouse"
-      }
+        "Move": "Move the grid with the mouse",
+        "TooMany": "Grid too fine: {n} cells (one million at most). Use larger cells."
+      },
+      "Brush": "Brush",
+      "Here": "here: {biome}",
+      "InCell": "In the cell:"
     },
     "Sync": {
       "Button": "Sync",

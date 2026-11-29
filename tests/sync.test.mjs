@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { toB64, fromB64, mapContent, realign, mergeCells, mergePlaces, hashText, mapState } from "../scripts/sync.js";
+import { toB64, fromB64, mapContent, mergeCells, mergePlaces, hashText, mapState } from "../scripts/sync.js";
 import { encodeCells, ATLAS_IDS } from "../scripts/atlas.js";
 
 test("synchro : texte en base64 (accents compris), carte partagée sans son lien de scène", () => {
@@ -10,16 +10,6 @@ test("synchro : texte en base64 (accents compris), carte partagée sans son lien
   const shared = JSON.parse(mapContent(JSON.stringify({ name: "a", sceneId: "xyz", width: 4 })));
   assert.equal(shared.sceneId, undefined);
   assert.equal(hashText(mapContent('{"a":1,"sceneId":"x"}')), hashText(mapContent('{"a":1,"sceneId":"y"}')), "le lien de scène ne compte pas");
-});
-
-test("synchro : atlas d'une autre géométrie et d'un autre ordre de biomes, remis en place", () => {
-  // Distant : 2 × 2 cases en (i0, j0) = (5, 5), biomes dans un ordre différent.
-  const ids = [null, "marsh", "water"], data = { i0: 5, j0: 5, rows: 2, cols: 2, ids, cells: encodeCells(Uint8Array.from([1, 2, 0, 1])) };
-  const geom = { i0: 4, j0: 4, rows: 3, cols: 3 };
-  const out = realign(data, geom);
-  assert.equal(out[1 * 3 + 1], ATLAS_IDS.indexOf("marsh"));
-  assert.equal(out[1 * 3 + 2], ATLAS_IDS.indexOf("water"));
-  assert.equal(out[0], 0);
 });
 
 test("synchro : fusion case par case — chacun garde ce qu'il a peint, reçoit le reste", () => {

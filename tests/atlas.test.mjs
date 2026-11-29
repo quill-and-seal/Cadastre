@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { encodeCells, decodeCells, floodFill, nearestRule, placeSeed, ATLAS_IDS , cellAt, cellCenter, cellNeighbors, cellVertices, gridBounds, gridPeriod, sizeFromMeasure, Atlas } from "../scripts/atlas.js";
+import { encodeCells, decodeCells, floodFill, nearestRule, placeSeed, ATLAS_IDS , cellAt, cellCenter, cellNeighbors, cellVertices, gridBounds, gridPeriod, sizeFromMeasure, Atlas, encodeLayer, decodeLayer, paintDisc, floodLayer, layerSize } from "../scripts/atlas.js";
 
 test("atlas : cases encodées et relues à l'identique", () => {
   const cells = Uint8Array.from({ length: 70000 }, (_, k) => (k * 7) % 6);
@@ -46,21 +46,32 @@ test("atlas : échelle mesurée (barre de 100 km sur 400 px, cases de 5 km = 20 
   assert.equal(sizeFromMeasure(400, 100, 5), 20);
 });
 
-test("atlas : changer la grille garde les biomes peints (chaque case prend celui sous son centre)", () => {
+test("atlas : calque des biomes — plages compressées, disque, pot", () => {
+  const [w, h] = layerSize(3000, 2000);
+  assert.deepEqual([w, h], [1536, 1024]);
+  const px = new Uint8Array(w * h);
+  const box = paintDisc(px, w, h, 100, 100, 20, 2);
+  assert.equal(px[100 * w + 100], 2); assert.equal(px[100 * w + 125], 0);
+  assert.deepEqual(box, [80, 80, 120, 120]);
+  floodLayer(px, w, h, 0, 0, 1);
+  assert.equal(px[0], 1); assert.equal(px[100 * w + 100], 2, "le pot s'arrête au bord de la tache");
+  const rle = encodeLayer(px);
+  assert.ok(rle.length < 20000, `compressé : ${rle.length} octets pour ${px.length} pixels`);
+  assert.deepEqual(decodeLayer(rle, px.length), px);
+});
+
+test("atlas : la grille change, les biomes peints restent sur l'image ; relu tel quel", () => {
   const flags = {};
   const doc = { name: "Monde", getFlag: (m, k) => flags[k], update: async () => {} };
   flags.atlas = { key: "monde", img: [600, 400], grid: { type: "hexr", size: 40, x: 0, y: 0 } };
   const a = new Atlas(doc);
-  const b = gridBounds(a.grid, 600, 400);
-  assert.equal(a.cells.length, b.rows * b.cols);
-  // La moitié gauche en forêt.
-  for (let k = 0; k < a.cells.length; k++) { const { i, j } = a.offset(k); if (cellCenter(a.grid, i, j)[0] < 300) a.cells[k] = 2; }
+  paintDisc(a.layer, a.lw, a.lh, 100, 100, 30, 3);
+  assert.equal(a.biomeAt(100, 100), 3);
   a.regrid({ ...a.grid, size: 20, x: 5 });
-  const at = (x, y) => a.cells[a.at(x, y)];
-  assert.equal(at(100, 200), 2); assert.equal(at(500, 200), 0);
+  assert.equal(a.biomeAt(100, 100), 3);
   assert.ok(a.grid.x >= 0 && a.grid.x < 20, "décalage ramené dans une période");
-  // Enregistré puis relu : mêmes cases.
   Object.assign(flags.atlas, a.data());
   const back = new Atlas(doc);
-  assert.deepEqual([...back.cells], [...a.cells]);
+  assert.deepEqual(back.layer, a.layer);
+  assert.deepEqual(back.grid, a.grid);
 });

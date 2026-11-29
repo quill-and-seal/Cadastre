@@ -11,7 +11,7 @@
  */
 import { MODULE_ID, log } from "./constants.js";
 import { createMapEntry, saveMap, readMap, isMapEntry } from "./storage.js";
-import { encodeCells, decodeCells, ATLAS_IDS, isAtlasEntry, createAtlasEntry } from "./atlas.js";
+import { encodeCells, decodeCells, ATLAS_IDS, isAtlasEntry, createAtlasEntry, encodeLayer, decodeLayer } from "./atlas.js";
 
 const t = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 
@@ -35,24 +35,7 @@ export function mapContent(json) {
   return JSON.stringify(map);
 }
 
-/**
- * Cases d'un atlas (données du fichier ou du drapeau) remises dans une autre géométrie
- * (i0, j0, rows, cols) et dans l'ordre actuel des biomes.
- */
-export function realign(data, geom) {
-  const out = new Uint8Array(geom.rows * geom.cols);
-  if (!data?.cells) return out;
-  const src = decodeCells(data.cells, data.rows * data.cols);
-  const remap = (data.ids ?? ATLAS_IDS).map((id) => Math.max(0, ATLAS_IDS.indexOf(id)));
-  for (let r = 0; r < data.rows; r++) for (let c = 0; c < data.cols; c++) {
-    const rr = data.i0 + r - geom.i0, cc = data.j0 + c - geom.j0;
-    if (rr < 0 || cc < 0 || rr >= geom.rows || cc >= geom.cols) continue;
-    out[rr * geom.cols + cc] = remap[src[r * data.cols + c]] ?? 0;
-  }
-  return out;
-}
-
-/** Fusion à trois : une case changée ici depuis la dernière synchro garde la valeur d'ici. */
+/** Fusion à trois : un pixel (ou une case) changé ici depuis la dernière synchro garde la valeur d'ici. */
 export function mergeCells(base, local, remote) {
   return local.map((v, k) => (v !== base[k] ? v : remote[k]));
 }
@@ -62,7 +45,7 @@ export function mergePlaces(local, remote) {
   const out = structuredClone(local);
   for (const [key, places] of Object.entries(remote ?? {})) {
     const list = (out[key] ??= []);
-    for (const p of places) if (p.map && !list.some((q) => q.map === p.map)) list.push({ map: p.map });
+    for (const p of places) if (p.map && !list.some((q) => q.map === p.map)) list.push(p.x === undefined ? { map: p.map } : { map: p.map, x: p.x, y: p.y });
   }
   return out;
 }
@@ -171,7 +154,7 @@ export async function synchronize() {
     const key = f.name.replace(/\.json$/, "");
     if (!f.name.endsWith(".json") || here.has(key)) continue;
     const d = JSON.parse((await getFile(cfg, f.path)).text);
-    await createAtlasEntry(d.name ?? key, { key, src: d.src ?? "", img: d.img, grid: d.grid, caseKm: d.caseKm, rows: d.rows, cols: d.cols, i0: d.i0, j0: d.j0, ids: d.ids, cells: d.cells, rules: d.rules, tol: d.tol });
+    await createAtlasEntry(d.name ?? key, { key, src: d.src ?? "", img: d.img, grid: d.grid, caseKm: d.caseKm, ids: d.ids, layer: d.layer, rules: d.rules, tol: d.tol });
   }
   // Atlas : fusion case par case, puis envoi.
   for (const doc of game.journal.filter(isAtlasEntry)) await syncAtlas(cfg, doc, version, report);
@@ -242,12 +225,18 @@ export async function removeRemote(id) {
 
 async function syncAtlas(cfg, doc, version, report) {
   const local = doc.getFlag(MODULE_ID, "atlas"), meta = doc.getFlag(MODULE_ID, "atlasSync") ?? {};
-  const path = `${cfg.root}/atlas/${local.key}.json`, geom = { i0: local.i0, j0: local.j0, rows: local.rows, cols: local.cols };
+  const path = `${cfg.root}/atlas/${local.key}.json`, L = local.layer ?? { w: 1, h: 1, rle: "" }, n = L.w * L.h;
   const remote = await getFile(cfg, path), remoteData = remote ? JSON.parse(remote.text) : null;
-  let cells = realign(local, geom), gen = local.gen ?? {};
+  // Biomes de l'autre liste de codes : remis dans l'ordre actuel.
+  const remap = (ids) => (ids ?? ATLAS_IDS).map((id) => Math.max(0, ATLAS_IDS.indexOf(id)));
+  const read = (layer, ids) => { const m = remap(ids); return decodeLayer(layer?.rle, n).map((c) => m[c] ?? 0); };
+  let px = read(L, local.ids), gen = local.gen ?? {};
   if (remoteData && remote.sha !== meta.sha) {
-    const base = meta.base ? decodeCells(meta.base, geom.rows * geom.cols) : new Uint8Array(cells.length);
-    cells = mergeCells(base, cells, realign(remoteData, geom));
+    // Fusion pixel par pixel : ce qui a été peint ici depuis la dernière synchro reste, le reste vient d'ailleurs.
+    if (remoteData.layer?.w === L.w && remoteData.layer?.h === L.h) {
+      const base = meta.base ? decodeLayer(meta.base, n) : new Uint8Array(n);
+      px = mergeCells(base, px, read(remoteData.layer, remoteData.ids));
+    }
     gen = mergePlaces(gen, remoteData.gen);
     report.received++;
   }
@@ -259,14 +248,18 @@ async function syncAtlas(cfg, doc, version, report) {
     if (e) { p.entry = e.id; p.scene = readMap(e).sceneId ?? p.scene ?? null; }
   }
   // La grille et l'image voyagent aussi (l'image elle-même reste dans chaque monde, au même chemin).
-  const shared = { version, key: local.key, name: doc.name, src: local.src, img: local.img, grid: local.grid, caseKm: local.caseKm, ...geom, ids: ATLAS_IDS, cells: encodeCells(cells), rules: local.rules, tol: local.tol, gen: Object.fromEntries(Object.entries(gen).map(([k, ps]) => [k, ps.filter((p) => p.map).map((p) => ({ map: p.map }))])) };
+  const layer = { w: L.w, h: L.h, rle: encodeLayer(px) };
+  const shared = {
+    version, key: local.key, name: doc.name, src: local.src, img: local.img, grid: local.grid, caseKm: local.caseKm, ids: ATLAS_IDS, layer, rules: local.rules, tol: local.tol,
+    gen: Object.fromEntries(Object.entries(gen).map(([k, ps]) => [k, ps.filter((p) => p.map).map((p) => (p.x === undefined ? { map: p.map } : { map: p.map, x: p.x, y: p.y }))]))
+  };
   const text = JSON.stringify(shared);
   let sha = remote?.sha;
   if (!remoteData || text !== JSON.stringify({ ...remoteData, version })) {
     sha = await putFile(cfg, path, text, remote?.sha);
     report.sent++;
   }
-  await doc.update({ [`flags.${MODULE_ID}.atlas`]: { ...local, cells: shared.cells, ids: ATLAS_IDS, gen }, [`flags.${MODULE_ID}.atlasSync`]: { sha, base: shared.cells } });
+  await doc.update({ [`flags.${MODULE_ID}.atlas`]: { ...local, layer, ids: ATLAS_IDS, gen }, [`flags.${MODULE_ID}.atlasSync`]: { sha, base: layer.rle } });
 }
 
 export function registerSync() {
