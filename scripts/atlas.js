@@ -2,8 +2,9 @@
  * Atlas : sur une scène de carte monde (grille hexagonale ou carrée réglée dans Foundry), on peint
  * un biome par case, à la main ou d'après les couleurs de l'image, puis on génère la carte Cadastre
  * (et sa scène) d'une case. Données : drapeau « atlas » de la scène monde.
- *   { v, rows, cols, i0, j0, ids: [biome par code], cells: base64 (un octet par case),
- *     rules: [[couleur, code]], tol, gen: { "i,j": [{ scene, entry }] } }
+ *   { v, key, rows, cols, i0, j0, ids: [biome par code], cells: base64 (un octet par case),
+ *     rules: [[couleur, code]], tol, gen: { "i,j": [{ map, scene, entry }] } }
+ * key : nom de l'atlas, le même dans tous les mondes qui le partagent (synchro, graines).
  */
 import { MODULE_ID } from "./constants.js";
 import { BIOMES, applyBiome } from "./biomes.js";
@@ -55,10 +56,13 @@ export function nearestRule(rgb, rules, tol) {
   return best;
 }
 
-/** Graine stable d'un lieu d'une case. */
-export function placeSeed(sceneId, i, j, n) {
+/** Nom d'atlas : lettres, chiffres et tirets (nom de fichier dans le dépôt partagé). */
+export const atlasKey = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "atlas";
+
+/** Graine stable d'un lieu d'une case : la même dans tous les mondes qui partagent l'atlas. */
+export function placeSeed(key, i, j, n) {
   let h = 2166136261;
-  for (const ch of `${sceneId}:${i},${j}:${n}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  for (const ch of `${key}:${i},${j}:${n}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   return h >>> 0;
 }
 
@@ -83,6 +87,7 @@ class Atlas {
     // Codes enregistrés avec une autre liste de biomes : remis dans l'ordre actuel.
     const remap = (f.ids ?? ATLAS_IDS).map((id) => Math.max(0, ATLAS_IDS.indexOf(id)));
     this.cells = same ? decodeCells(f.cells, this.rows * this.cols).map((c) => remap[c] ?? 0) : new Uint8Array(this.rows * this.cols);
+    this.key = f.key ?? atlasKey(scene.name);
     this.rules = f.rules ?? DEFAULT_RULES.map((r) => [...r]);
     this.tol = f.tol ?? 70;
     this.gen = f.gen ?? {};
@@ -118,7 +123,7 @@ class Atlas {
 
   save() {
     return this.scene.setFlag(MODULE_ID, "atlas", {
-      v: 1, rows: this.rows, cols: this.cols, i0: this.i0, j0: this.j0, ids: ATLAS_IDS,
+      v: 1, key: this.key, rows: this.rows, cols: this.cols, i0: this.i0, j0: this.j0, ids: ATLAS_IDS,
       cells: encodeCells(this.cells), rules: this.rules, tol: this.tol, gen: this.gen
     });
   }
@@ -160,7 +165,7 @@ class Atlas {
       width: game.settings.get(MODULE_ID, "atlasMapWidth"),
       height: game.settings.get(MODULE_ID, "atlasMapHeight")
     });
-    if (code) applyBiome(map, ATLAS_IDS[code], mulberry32(placeSeed(this.scene.id, i, j, n)));
+    if (code) applyBiome(map, ATLAS_IDS[code], mulberry32(placeSeed(this.key, i, j, n)));
     if (isEmpty(map)) throw new Error(t("CADASTRE.Atlas.NoBiome"));
     const entry = await createMapEntry(map);
     const { scene } = await exportMap(map, { sourceId: entry.id });
@@ -336,12 +341,13 @@ export class AtlasApp extends ApplicationV2 {
       for (const n of a.neighbors(k)) { const name = biomeName(a.cells[n]); around[name] = (around[name] ?? 0) + 1; }
       cell = `<p><b>${i}·${j}</b> — ${esc(biomeName(a.cells[k]))}</p>
         <p class="cad-note">${esc(t("CADASTRE.Atlas.Neighbors"))} ${esc(Object.entries(around).map(([nm, c]) => `${nm} ×${c}`).join(", "))}</p>
-        ${places.map((pl, n) => `<button type="button" data-action="openPlace" data-scene="${esc(pl.scene)}"><i class="fa-solid fa-map"></i> ${esc(game.scenes.get(pl.scene)?.name ?? t("CADASTRE.Atlas.Deleted"))}</button>`).join("")}
+        ${places.map((pl, n) => `<button type="button" data-action="openPlace" data-key="${i},${j}" data-n="${n}"><i class="fa-solid fa-map"></i> ${esc(game.scenes.get(pl.scene)?.name ?? game.journal.get(pl.entry)?.name ?? t("CADASTRE.Atlas.Deleted"))}</button>`).join("")}
         ${!places.length || multi ? `<button type="button" data-action="generate" class="cad-atlas-go" ${this.busy ? "disabled" : ""}><i class="fa-solid fa-wand-magic-sparkles"></i> ${esc(t(places.length ? "CADASTRE.Atlas.GenerateMore" : "CADASTRE.Atlas.Generate"))}</button>` : ""}`;
     }
     const root = document.createElement("div");
     root.className = "cad-atlas";
     root.innerHTML = `
+      <label class="cad-atlas-row" title="${esc(t("CADASTRE.Atlas.KeyHint"))}">${esc(t("CADASTRE.Atlas.Key"))} <input type="text" name="key" value="${esc(a.key)}"></label>
       <h3>${esc(t("CADASTRE.Atlas.ToolsTitle"))}</h3>
       <div class="cad-atlas-tools">${tools}<button type="button" data-action="undo">${esc(t("CADASTRE.Atlas.Undo"))}</button></div>
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Radius"))} <input type="range" name="radius" min="0" max="8" value="${this.radius}"></label>
@@ -373,12 +379,13 @@ export class AtlasApp extends ApplicationV2 {
     if (el.name === "radius") this.radius = Number(el.value);
     else if (el.name === "alpha") { this.overlay.alpha = Number(el.value) / 100; this.overlay.draw(); }
     else if (el.name === "tol") a.tol = Number(el.value);
+    else if (el.name === "key") { a.key = atlasKey(el.value); el.value = a.key; }
     else if (el.name === "ruleColor") a.rules[n][0] = el.value;
     else if (el.name === "ruleBiome") a.rules[n][1] = Number(el.value);
     else if (el.name === "mapW") await game.settings.set(MODULE_ID, "atlasMapWidth", Number(el.value));
     else if (el.name === "mapH") await game.settings.set(MODULE_ID, "atlasMapHeight", Number(el.value));
     else if (el.name === "multi") { await game.settings.set(MODULE_ID, "atlasMultiPlaces", el.checked); this.render(); }
-    if (["tol", "ruleColor", "ruleBiome"].includes(el.name)) this.#save();
+    if (["tol", "ruleColor", "ruleBiome", "key"].includes(el.name)) this.#save();
   }
 
   static #onTool(event, target) { this.tool = target.dataset.tool; this.render(); }
@@ -419,8 +426,20 @@ export class AtlasApp extends ApplicationV2 {
     }
   }
 
-  static #onOpenPlace(event, target) {
-    game.scenes.get(target.dataset.scene)?.view();
+  /** Ouvre la scène d'un lieu ; un lieu reçu d'un autre monde n'a que sa carte : on l'exporte d'abord. */
+  static async #onOpenPlace(event, target) {
+    const place = this.atlas.gen[target.dataset.key]?.[Number(target.dataset.n)];
+    let scene = game.scenes.get(place?.scene);
+    const entry = game.journal.get(place?.entry);
+    if (!scene && entry) {
+      const map = readMap(entry);
+      ({ scene } = await exportMap(map, { sourceId: entry.id }));
+      map.sceneId = scene.id;
+      await saveMap(entry, map);
+      place.scene = scene.id;
+      await this.atlas.save();
+    }
+    scene?.view();
   }
 }
 

@@ -50,6 +50,7 @@ Un seul modèle de carte vectoriel pour toutes les échelles : monde, région, v
 - 0.1.38 : ombre portée par chaque branche, qui bouge avec elle.
 - 0.2.0 : biome Marais (chenaux, plantes d'eau, bois mort, ponts de planches, lucioles), plantes écartées par les jetons.
 - 0.2.1 : courants calculés comme un fluide, courants du marais.
+- 0.2.4 : synchronisation entre mondes par un dépôt GitHub (atlas fusionné case par case, cartes).
 - 0.2.3 : Atlas (biomes peints ou détectés par case d'une carte monde, génération des cartes).
 - 0.2.2 : bouton « Générer les courants » ; biome Jungle ; arbres à taille réelle et densités réelles (lumière, trouées, taches) ; couronnes qui s'effacent au-dessus des jetons.
 

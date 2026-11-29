@@ -441,7 +441,26 @@
         "erase": "Eraser",
         "pick": "Eyedropper",
         "select": "Pick"
-      }
+      },
+      "Key": "Shared name",
+      "KeyHint": "The same in every world sharing this atlas: it names the repository file and gives the cells' seeds."
+    },
+    "Sync": {
+      "Button": "Sync",
+      "ButtonHint": "Receives then sends the atlases and maps of the shared GitHub repository (module settings).",
+      "NotConfigured": "Sync: set the repository (owner/name) and your GitHub token in the module settings.",
+      "HttpError": "GitHub answered {status} for {path}.",
+      "Done": "Synced: {received} received, {sent} sent.",
+      "Conflicts": "Changed here and elsewhere since the last sync, kept as they are here: {names}. Duplicate them before syncing again to get the other version.",
+      "OtherVersion": "Some data comes from Cadastre {version}: the same seed can give a different map from one version to another.",
+      "syncRepo": "Sync: GitHub repository",
+      "syncRepoHint": "owner/name of the repository shared by the GMs.",
+      "syncBranch": "Sync: branch",
+      "syncBranchHint": "Repository branch (main by default).",
+      "syncPath": "Sync: folder",
+      "syncPathHint": "Repository folder holding the atlases and maps.",
+      "syncToken": "Sync: your GitHub token",
+      "syncTokenHint": "Personal token (Contents read and write on the repository). Kept in this browser only."
     }
   }
 }

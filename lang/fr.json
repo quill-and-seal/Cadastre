@@ -441,7 +441,26 @@
         "erase": "Gomme",
         "pick": "Pipette",
         "select": "Choisir"
-      }
+      },
+      "Key": "Nom partagé",
+      "KeyHint": "Le même dans tous les mondes qui partagent cet atlas : il nomme le fichier du dépôt et donne les graines des cases."
+    },
+    "Sync": {
+      "Button": "Synchroniser",
+      "ButtonHint": "Reçoit puis envoie les atlas et les cartes du dépôt GitHub partagé (réglages du module).",
+      "NotConfigured": "Synchronisation : renseigne le dépôt (propriétaire/nom) et ton jeton GitHub dans les réglages du module.",
+      "HttpError": "GitHub a répondu {status} pour {path}.",
+      "Done": "Synchronisé : {received} reçu(s), {sent} envoyé(s).",
+      "Conflicts": "Modifiées ici et ailleurs depuis la dernière synchro, gardées telles quelles ici : {names}. Duplique-les avant de resynchroniser si tu veux récupérer l'autre version.",
+      "OtherVersion": "Des données viennent de Cadastre {version} : la même graine peut donner une carte différente d'une version à l'autre.",
+      "syncRepo": "Synchronisation : dépôt GitHub",
+      "syncRepoHint": "propriétaire/nom du dépôt partagé par les MJ (par exemple quill-and-seal/monde-cartes).",
+      "syncBranch": "Synchronisation : branche",
+      "syncBranchHint": "Branche du dépôt (main par défaut).",
+      "syncPath": "Synchronisation : dossier",
+      "syncPathHint": "Dossier du dépôt où sont rangés les atlas et les cartes.",
+      "syncToken": "Synchronisation : ton jeton GitHub",
+      "syncTokenHint": "Jeton personnel (droit Contents en lecture et écriture sur le dépôt). Gardé dans ce navigateur seulement."
     }
   }
 }

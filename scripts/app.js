@@ -8,6 +8,7 @@ import { listMapEntries, readMap, createMapEntry, saveMap } from "./storage.js";
 import { exportMap } from "./export.js";
 import { getLibrary, CadastreLibraryApp, LIBRARY_HOOK } from "./library-app.js";
 import { AtlasApp } from "./atlas.js";
+import { synchronize } from "./sync.js";
 
 const { ApplicationV2, DialogV2 } = foundry.applications.api;
 
@@ -178,7 +179,8 @@ export class CadastreManagerApp extends ApplicationV2 {
       duplicateMap: CadastreManagerApp.#onDuplicate,
       deleteMap: CadastreManagerApp.#onDelete,
       openLibrary: () => CadastreLibraryApp.open(),
-      openAtlas: () => AtlasApp.open()
+      openAtlas: () => AtlasApp.open(),
+      sync: CadastreManagerApp.#onSync
     }
   };
 
@@ -219,6 +221,7 @@ export class CadastreManagerApp extends ApplicationV2 {
         <button type="button" data-action="newMap"><i class="fa-solid fa-plus"></i> ${esc(t("CADASTRE.Manager.New"))}</button>
         <button type="button" data-action="openLibrary"><i class="fa-solid fa-book-atlas"></i> ${esc(t("CADASTRE.Panel.Library"))}</button>
         <button type="button" data-action="openAtlas" title="${esc(t("CADASTRE.Atlas.OpenHint"))}"><i class="fa-solid fa-earth-europe"></i> ${esc(t("CADASTRE.Atlas.Title"))}</button>
+        <button type="button" data-action="sync" title="${esc(t("CADASTRE.Sync.ButtonHint"))}"><i class="fa-solid fa-arrows-rotate"></i> ${esc(t("CADASTRE.Sync.Button"))}</button>
       </div>
       ${items ? `<ul class="cad-list">${items}</ul>` : `<p class="cad-empty">${esc(t("CADASTRE.Manager.Empty"))}</p>`}`;
     return root;
@@ -226,6 +229,24 @@ export class CadastreManagerApp extends ApplicationV2 {
 
   _replaceHTML(result, content) {
     content.replaceChildren(result);
+  }
+
+  /** Reçoit puis envoie atlas et cartes ; l'atlas ouvert est rechargé avec les cases reçues. */
+  static async #onSync(event, target) {
+    target.disabled = true;
+    try {
+      const atlasOpen = AtlasApp.instance?.rendered;
+      if (atlasOpen) await AtlasApp.instance.close();
+      const r = await synchronize();
+      ui.notifications.info(t("CADASTRE.Sync.Done", { received: r.received, sent: r.sent }));
+      if (r.conflicts.length) ui.notifications.warn(t("CADASTRE.Sync.Conflicts", { names: r.conflicts.join(", ") }), { permanent: true });
+      if (r.otherVersion) ui.notifications.warn(t("CADASTRE.Sync.OtherVersion", { version: r.otherVersion }));
+      if (atlasOpen) AtlasApp.open();
+    } catch (error) {
+      ui.notifications.error(error.message);
+    } finally {
+      target.disabled = false;
+    }
   }
 
   static #entryOf(target) {

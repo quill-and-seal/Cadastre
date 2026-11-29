@@ -1,0 +1,184 @@
+/**
+ * Synchronisation entre mondes Foundry par un dépôt GitHub : plusieurs MJ travaillent sur le même
+ * atlas et les mêmes cartes, chacun dans son monde. Seules les données légères voyagent (atlas,
+ * cartes en JSON) ; chaque MJ refait les scènes chez lui (la génération est déterministe).
+ *
+ * Dans le dépôt (réglages « Synchronisation ») :
+ *   <dossier>/maps/<id>.json    une carte (sans son lien de scène, propre à chaque monde)
+ *   <dossier>/atlas/<nom>.json  un atlas : cases, règles, lieux générés (par id de carte)
+ * Cartes : la dernière version gagne, sauf si les deux côtés ont changé (conflit : rien n'est
+ * écrasé, signalé). Atlas : fusion case par case ; les lieux s'additionnent.
+ */
+import { MODULE_ID, log } from "./constants.js";
+import { createMapEntry, saveMap, readMap, isMapEntry } from "./storage.js";
+import { encodeCells, decodeCells, ATLAS_IDS } from "./atlas.js";
+
+const t = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
+
+/* -------------------------------------------- */
+/*  Pur (testé)                                 */
+/* -------------------------------------------- */
+
+export const toB64 = (s) => encodeCells(new TextEncoder().encode(s));
+export const fromB64 = (b64) => { const raw = atob(b64.replace(/\s/g, "")); return new TextDecoder().decode(Uint8Array.from(raw, (c) => c.charCodeAt(0))); };
+
+export function hashText(s) {
+  let h = 2166136261;
+  for (let k = 0; k < s.length; k++) h = Math.imul(h ^ s.charCodeAt(k), 16777619);
+  return (h >>> 0).toString(36);
+}
+
+/** Contenu partagé d'une carte : sans son lien de scène, propre à chaque monde. */
+export function mapContent(json) {
+  const map = JSON.parse(json);
+  delete map.sceneId;
+  return JSON.stringify(map);
+}
+
+/**
+ * Cases d'un atlas (données du fichier ou du drapeau) remises dans une autre géométrie
+ * (i0, j0, rows, cols) et dans l'ordre actuel des biomes.
+ */
+export function realign(data, geom) {
+  const out = new Uint8Array(geom.rows * geom.cols);
+  if (!data?.cells) return out;
+  const src = decodeCells(data.cells, data.rows * data.cols);
+  const remap = (data.ids ?? ATLAS_IDS).map((id) => Math.max(0, ATLAS_IDS.indexOf(id)));
+  for (let r = 0; r < data.rows; r++) for (let c = 0; c < data.cols; c++) {
+    const rr = data.i0 + r - geom.i0, cc = data.j0 + c - geom.j0;
+    if (rr < 0 || cc < 0 || rr >= geom.rows || cc >= geom.cols) continue;
+    out[rr * geom.cols + cc] = remap[src[r * data.cols + c]] ?? 0;
+  }
+  return out;
+}
+
+/** Fusion à trois : une case changée ici depuis la dernière synchro garde la valeur d'ici. */
+export function mergeCells(base, local, remote) {
+  return local.map((v, k) => (v !== base[k] ? v : remote[k]));
+}
+
+/** Lieux générés : union par case et par id de carte. */
+export function mergePlaces(local, remote) {
+  const out = structuredClone(local);
+  for (const [key, places] of Object.entries(remote ?? {})) {
+    const list = (out[key] ??= []);
+    for (const p of places) if (p.map && !list.some((q) => q.map === p.map)) list.push({ map: p.map });
+  }
+  return out;
+}
+
+/* -------------------------------------------- */
+/*  GitHub                                      */
+/* -------------------------------------------- */
+
+function config() {
+  const repo = game.settings.get(MODULE_ID, "syncRepo").trim(), token = game.settings.get(MODULE_ID, "syncToken").trim();
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token) throw new Error(t("CADASTRE.Sync.NotConfigured"));
+  return { repo, token, branch: game.settings.get(MODULE_ID, "syncBranch").trim() || "main", root: game.settings.get(MODULE_ID, "syncPath").trim().replace(/^\/|\/$/g, "") || "cadastre" };
+}
+
+async function gh(cfg, path, { method = "GET", body } = {}) {
+  const url = `https://api.github.com/repos/${cfg.repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}${method === "GET" ? `?ref=${encodeURIComponent(cfg.branch)}` : ""}`;
+  const res = await fetch(url, {
+    method, headers: { Authorization: `Bearer ${cfg.token}`, Accept: "application/vnd.github+json" },
+    body: body && JSON.stringify({ ...body, branch: cfg.branch })
+  });
+  if (method === "GET" && res.status === 404) return null;
+  if (!res.ok) throw new Error(t("CADASTRE.Sync.HttpError", { status: res.status, path }));
+  return res.json();
+}
+
+const getFile = async (cfg, path) => { const f = await gh(cfg, path); return f && !Array.isArray(f) ? { sha: f.sha, text: fromB64(f.content) } : null; };
+const listDir = async (cfg, path) => (await gh(cfg, path)) ?? [];
+const putFile = async (cfg, path, text, sha) => (await gh(cfg, path, { method: "PUT", body: { message: `Cadastre : ${path}`, content: toB64(text), ...(sha ? { sha } : {}) } })).content.sha;
+
+/* -------------------------------------------- */
+/*  Synchroniser                                */
+/* -------------------------------------------- */
+
+const syncOf = (entry) => entry.getFlag(MODULE_ID, "sync") ?? null;
+
+/** Recevoir puis envoyer : cartes d'abord (les lieux de l'atlas renvoient à leurs ids). */
+export async function synchronize() {
+  const cfg = config(), report = { received: 0, sent: 0, conflicts: [] };
+  const version = game.modules.get(MODULE_ID)?.version;
+  // Cartes reçues.
+  for (const f of await listDir(cfg, `${cfg.root}/maps`)) {
+    if (!f.name.endsWith(".json")) continue;
+    const id = f.name.slice(0, -5), entry = game.journal.find((e) => isMapEntry(e) && syncOf(e)?.id === id);
+    if (entry && syncOf(entry).sha === f.sha) continue;
+    const remote = await getFile(cfg, f.path);
+    const data = JSON.parse(remote.text);
+    if (data.version && data.version !== version) report.otherVersion = data.version;
+    const content = JSON.stringify(data.map);
+    if (!entry) {
+      const created = await createMapEntry({ ...data.map, sceneId: null });
+      await created.setFlag(MODULE_ID, "sync", { id, sha: remote.sha, hash: hashText(content) });
+      report.received++;
+      continue;
+    }
+    const s = syncOf(entry), local = mapContent(entry.flags[MODULE_ID].map);
+    if (hashText(local) !== s.hash) { report.conflicts.push(entry.name); continue; }
+    await saveMap(entry, { ...data.map, sceneId: readMap(entry).sceneId });
+    await entry.setFlag(MODULE_ID, "sync", { id, sha: remote.sha, hash: hashText(content) });
+    report.received++;
+  }
+  // Cartes envoyées (nouvelles ou changées ici).
+  for (const entry of game.journal.filter(isMapEntry)) {
+    const s = syncOf(entry), content = mapContent(entry.flags[MODULE_ID].map), hash = hashText(content);
+    if (s && s.hash === hash) continue;
+    if (s && report.conflicts.includes(entry.name)) continue;
+    const id = s?.id ?? foundry.utils.randomID(16), path = `${cfg.root}/maps/${id}.json`;
+    const text = JSON.stringify({ version, map: JSON.parse(content) });
+    try {
+      const sha = await putFile(cfg, path, text, s?.sha);
+      await entry.setFlag(MODULE_ID, "sync", { id, sha, hash });
+      report.sent++;
+    } catch (error) {
+      // Changée là-bas entre-temps : sera reçue à la prochaine synchro, rien n'est écrasé.
+      log(`Carte non envoyée : ${entry.name}`, error);
+      report.conflicts.push(entry.name);
+    }
+  }
+  // Atlas : fusion case par case, puis envoi.
+  for (const scene of game.scenes.filter((s) => s.getFlag(MODULE_ID, "atlas")?.key)) await syncAtlas(cfg, scene, version, report);
+  return report;
+}
+
+async function syncAtlas(cfg, scene, version, report) {
+  const local = scene.getFlag(MODULE_ID, "atlas"), meta = scene.getFlag(MODULE_ID, "atlasSync") ?? {};
+  const path = `${cfg.root}/atlas/${local.key}.json`, geom = { i0: local.i0, j0: local.j0, rows: local.rows, cols: local.cols };
+  const remote = await getFile(cfg, path), remoteData = remote ? JSON.parse(remote.text) : null;
+  let cells = realign(local, geom), gen = local.gen ?? {};
+  if (remoteData && remote.sha !== meta.sha) {
+    const base = meta.base ? decodeCells(meta.base, geom.rows * geom.cols) : new Uint8Array(cells.length);
+    cells = mergeCells(base, cells, realign(remoteData, geom));
+    gen = mergePlaces(gen, remoteData.gen);
+    report.received++;
+  }
+  // Lieux : chacun relié à sa carte d'ici par l'id de synchro.
+  const byId = new Map(game.journal.filter(isMapEntry).map((e) => [syncOf(e)?.id, e]));
+  for (const places of Object.values(gen)) for (const p of places) {
+    if (!p.map && p.entry) p.map = syncOf(game.journal.get(p.entry) ?? {})?.id;
+    const e = p.map && byId.get(p.map);
+    if (e) { p.entry = e.id; p.scene = readMap(e).sceneId ?? p.scene ?? null; }
+  }
+  const shared = { version, key: local.key, ...geom, ids: ATLAS_IDS, cells: encodeCells(cells), rules: local.rules, tol: local.tol, gen: Object.fromEntries(Object.entries(gen).map(([k, ps]) => [k, ps.filter((p) => p.map).map((p) => ({ map: p.map }))])) };
+  const text = JSON.stringify(shared);
+  let sha = remote?.sha;
+  if (!remoteData || text !== JSON.stringify({ ...remoteData, version })) {
+    sha = await putFile(cfg, path, text, remote?.sha);
+    report.sent++;
+  }
+  await scene.setFlag(MODULE_ID, "atlas", { ...local, cells: shared.cells, ids: ATLAS_IDS, gen });
+  await scene.setFlag(MODULE_ID, "atlasSync", { sha, base: shared.cells });
+}
+
+export function registerSync() {
+  const reg = (key, data) => game.settings.register(MODULE_ID, key, { name: `CADASTRE.Sync.${key}`, hint: `CADASTRE.Sync.${key}Hint`, config: true, type: String, ...data });
+  reg("syncRepo", { scope: "world", default: "" });
+  reg("syncBranch", { scope: "world", default: "main" });
+  reg("syncPath", { scope: "world", default: "cadastre" });
+  // Jeton propre à chaque MJ, gardé dans son navigateur.
+  reg("syncToken", { scope: "client", default: "" });
+}
