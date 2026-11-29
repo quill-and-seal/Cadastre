@@ -155,7 +155,7 @@ test("biomes : paysages agricoles — parcelles, rangs, chemins, haies", async (
   assert.ok(parcels.every((p) => F.polyArea(p.pts) < 300 * 1.5));
   // Rangs : parallèles, à l'intérieur, espacés comme demandé.
   const rows = F.rowSegments([[0, 0], [20, 0], [20, 10], [0, 10]], 0, 2, 1);
-  assert.equal(rows.length, 4);
+  assert.equal(rows.length, 5, "rangs à 1, 3, 5, 7 et 9");
   assert.ok(rows.every(([a, b]) => a[1] === b[1] && a[0] >= 1 - 1e-9 && b[0] <= 19 + 1e-9));
   for (const [id, crop] of [["vineyard", "vine"], ["lavender", "lavender"], ["orchard", "appletree"]]) {
     const map = M.createMap({ name: "t", width: 40, height: 30 });
