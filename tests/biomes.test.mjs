@@ -142,3 +142,32 @@ test("biomes : canyons — fond, parois en deux bandes, murs invisibles au pied,
     assert.equal(map.walls.length, 0);
   }
 });
+
+test("biomes : paysages agricoles — parcelles, rangs, chemins, haies", async () => {
+  const B = await import("../scripts/biomes.js");
+  const M = await import("../scripts/model.js");
+  const F = await import("../scripts/farm.js");
+  const { mulberry32 } = await import("../scripts/catalog.js");
+  // Parcellaire : couvre toute la carte, parcelles convexes de la taille voulue.
+  const { parcels } = F.parcels(40, 30, mulberry32(2), 300);
+  const total = parcels.reduce((s, p) => s + F.polyArea(p.pts), 0);
+  assert.ok(Math.abs(total - 1200) < 0.5, `surface ${total}`);
+  assert.ok(parcels.every((p) => F.polyArea(p.pts) < 300 * 1.5));
+  // Rangs : parallèles, à l'intérieur, espacés comme demandé.
+  const rows = F.rowSegments([[0, 0], [20, 0], [20, 10], [0, 10]], 0, 2, 1);
+  assert.equal(rows.length, 4);
+  assert.ok(rows.every(([a, b]) => a[1] === b[1] && a[0] >= 1 - 1e-9 && b[0] <= 19 + 1e-9));
+  for (const [id, crop] of [["vineyard", "vine"], ["lavender", "lavender"], ["orchard", "appletree"]]) {
+    const map = M.createMap({ name: "t", width: 40, height: 30 });
+    B.applyBiome(map, id, mulberry32(4));
+    const n = map.props.filter((p) => p.type === `tree-${crop}`);
+    assert.ok(n.length > 20, `${id} : ${n.length} pieds`);
+    assert.ok(new Set(n.map((p) => p.s)).size <= 12, `${id} : quelques variantes seulement`);
+  }
+  const wheat = M.createMap({ name: "t", width: 40, height: 30 });
+  B.applyBiome(wheat, "wheatfields", mulberry32(4));
+  assert.ok(wheat.terrains.wheat?.length, "du blé peint dans les parcelles");
+  const bocage = M.createMap({ name: "t", width: 40, height: 30 });
+  B.applyBiome(bocage, "bocage", mulberry32(4));
+  assert.ok(bocage.props.filter((p) => p.type === "tree-bush").length > 80, "des haies");
+});

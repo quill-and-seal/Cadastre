@@ -178,6 +178,11 @@ L'**outil Biome** (touche B) fait de toute la carte un biome : choisis-le puis *
 | Savane | Savane (terre ocre, herbe sèche) | Herbe sèche haute partout, acacias en parasol, buissons en bosquets, quelques blocs |
 | Canyon de grès | Grès (plateau), falaise de grès, sable au fond | Un fond qui traverse la carte entre deux parois à pic (mur Foundry au pied) ; blocs de grès tombés, herbe sèche et buissons secs |
 | Canyon rocheux | Éboulis (plateau), falaise grise, lit de galets au fond | Même forme ; blocs et éboulis au pied, touffes d'herbe au fond, genévriers et pins rabougris sur le plateau |
+| Vignoble | Herbe, chemins de terre | Rangs de vigne par parcelles (chacune dans son sens), coquelicots et herbes folles au bord |
+| Champs de lavande | Lit de galets (terre claire et caillouteuse) | Rangs de lavande par parcelles, chemins de terre, quelques chênes |
+| Champs de blé | Herbe (bordures), blé mûr (parcelles) | Chemins de terre, coquelicots, bleuets, un arbre isolé |
+| Verger | Herbe | Pommiers en quinconce par parcelles, fleurs, chemins |
+| Bocage | Herbe, blé | Prés et champs enclos de haies (buissons, chênes), chemins creux entre deux haies |
 | Marais | Vase | Chenaux, étangs et îlots, courants lents le long des grands chenaux, nénuphars, joncs, massettes, roseaux, saules têtards, bois mort (chicots, genoux de cyprès, troncs couchés), ponts de planches, lucioles (celles d'Ember s'il est actif) |
 
 Dans la scène, la couronne d'un grand arbre s'efface au-dessus d'un jeton (comme un toit), pour qu'on voie ce qui se passe dessous.

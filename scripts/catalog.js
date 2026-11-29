@@ -275,7 +275,7 @@ function rockCracks() {
 export const TERRAIN_IDS = new Set(TERRAINS.map((t) => t.id));
 
 /** Sol de fond de chaque biome (biomes.js). */
-export const BIOME_SOILS = { broadleaf: "litter", conifer: "needles", marsh: "mud", jungle: "jungle", plains: "grass", heath: "heath", mountain: "scree", desert: "desert", highmountain: "snow", taiga: "snow", savanna: "savanna", canyonsand: "sandstone", canyonrock: "scree", vineyard: "dirt", lavender: "dirt", wheatfields: "grass", orchard: "grass", bocage: "grass" };
+export const BIOME_SOILS = { broadleaf: "litter", conifer: "needles", marsh: "mud", jungle: "jungle", plains: "grass", heath: "heath", mountain: "scree", desert: "desert", highmountain: "snow", taiga: "snow", savanna: "savanna", canyonsand: "sandstone", canyonrock: "scree", vineyard: "grass", lavender: "gravel", wheatfields: "grass", orchard: "grass", bocage: "grass" };
 
 /**
  * Objets : `svg` est dessiné dans un rectangle de `w`×`h` cases (orientation 0).

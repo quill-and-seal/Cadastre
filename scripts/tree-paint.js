@@ -508,7 +508,8 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
       const c = hex(l.color), ca = Math.cos(l.ang), sa = Math.sin(l.ang), r = Math.max(0.8, Lp * 0.16);
       const x1 = x + ca * Lp * 0.45, y1 = y + sa * Lp * 0.45;
       ctx.lineCap = "round";
-      ctx.strokeStyle = INK; ctx.lineWidth = r * 2 + Math.max(1, r * 0.4);
+      // Épi minuscule à l'écran (lavande vue de loin) : un bord de sa couleur, pas d'encre.
+      ctx.strokeStyle = r < 1.5 ? rgb(mix(c, [0, 0, 0], 0.35)) : INK; ctx.lineWidth = r * 2 + Math.max(1, r * 0.4);
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x1, y1); ctx.stroke();
       ctx.strokeStyle = rgb(c); ctx.lineWidth = r * 2;
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x1, y1); ctx.stroke();

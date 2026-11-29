@@ -14,6 +14,12 @@
 - **Deux canyons** : un fond qui serpente d'un bord à l'autre de la carte entre deux parois à pic (une corniche au soleil, un à-pic dans l'ombre), le plateau au-dessus ; un **mur Foundry au pied de chaque paroi** (on ne l'escalade pas ; il n'est pas dessiné sur la carte).
   - **Canyon de grès** : plateau de grès rouge lité, parois rouges, fond de sable ; blocs de grès tombés au pied, herbe sèche et buissons secs au fond.
   - **Canyon rocheux** : plateau d'éboulis, parois grises fracturées, lit de torrent à sec (galets, gravier) ; blocs et éboulis au pied, genévriers et pins rabougris en haut.
+- **Cinq paysages agricoles** : la carte découpée en parcelles (de biais, comme un vrai parcellaire), chacune cultivée dans son propre sens, séparées par des chemins de terre.
+  - **Vignoble** : rangs de vigne (2,2 m entre les rangs, un pied par mètre), herbe entre les rangs, coquelicots au bord.
+  - **Champs de lavande** : rangs de boules violettes sur une terre claire et caillouteuse.
+  - **Champs de blé** : blé mûr dans les parcelles, bordures d'herbe avec coquelicots et bleuets.
+  - **Verger** : pommiers en quinconce dans l'herbe.
+  - **Bocage** : prés et champs enclos de haies vives (buissons serrés, un chêne de loin en loin), chemins creux entre deux haies.
 - Nouvelles plantes : herbe haute, fleurs des champs, bruyère, ajonc, genévrier ; et des **rochers** (blocs anguleux, faces éclairées, fissures, lichens) et des **éboulis**.
 - Petits buissons (myrtilles, bruyère, genévrier…) : ils ne virent plus au noir vus de loin (le trait d'encre noyait leurs minuscules feuilles).
 - Atlas, **Rivière** : peinte comme un biome (pinceau fin). Un lieu généré sur une rivière, ou à moins d'un quart de case, est traversé par une rivière qui suit le sens de celle de la carte (méandres, 5 à 10 m de large, courant), entre des rives du biome voisin.

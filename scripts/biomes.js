@@ -172,9 +172,9 @@ export const BIOMES = [
     ]
   },
   {
-    // Vignoble : parcelles de vigne en rangs (2,2 m entre les rangs, un pied tous les mètres),
-    // chemins de terre entre elles, tournières enherbées avec coquelicots et herbes folles.
-    id: "vineyard", soil: BIOME_SOILS.vineyard, swatch: ["#8a6a4a", "#4e7a2c"],
+    // Vignoble : parcelles de vigne en rangs (2,2 m entre les rangs, un pied tous les mètres), herbe
+    // entre les rangs, chemins de terre entre les parcelles, coquelicots et herbes folles au bord.
+    id: "vineyard", soil: BIOME_SOILS.vineyard, swatch: ["#4f7e2e", "#2a4a1c"], grass: 1,
     farm: { size: 320, tracks: 0.7, trackW: 2, inset: 1.2, crop: { kind: "vine", gap: 1.5, step: 0.65, size: [0.75, 1.05], jitter: 0.08 } },
     layers: [
       { kinds: [["grasstuft", 1]], zone: "edge", density: 0.12, size: [0.5, 1.0], spacing: 0.6, clump: 0.5 },
@@ -184,8 +184,8 @@ export const BIOMES = [
   },
   {
     // Champs de lavande : rangs serrés de boules violettes (1,6 m entre les rangs), terre claire et
-    // caillouteuse, chemins blancs, quelques chênes verts isolés.
-    id: "lavender", soil: BIOME_SOILS.lavender, swatch: ["#c8b490", "#8a68b8"],
+    // caillouteuse, chemins de terre, quelques chênes isolés.
+    id: "lavender", soil: BIOME_SOILS.lavender, swatch: ["#a89c84", "#8a68b8"],
     farm: { size: 300, tracks: 0.6, trackW: 2, inset: 1, crop: { kind: "lavender", gap: 1.05, step: 0.6, size: [0.8, 1.15], jitter: 0.06 } },
     layers: [
       { kinds: [["oak", 1]], canopy: true, zone: "edge", density: 0.0015, size: [0.6, 0.9], spacing: 0.6 },
@@ -220,7 +220,7 @@ export const BIOMES = [
     // Bocage : prés et champs enclos de haies vives (buissons serrés, un chêne tous les 10 à 15 m),
     // chemins creux entre les haies.
     id: "bocage", soil: BIOME_SOILS.bocage, swatch: ["#4f7e2e", "#1e4a1e"], grass: 1,
-    farm: { size: 550, tracks: 0.3, trackW: 2, inset: 1.6, fieldSoils: [null, null, "wheat"], hedges: { kind: "bush", tree: "oak", every: 8 } },
+    farm: { size: 280, tracks: 0.3, trackW: 2, inset: 2, fieldSoils: [null, null, "wheat"], hedges: { kind: "bush", tree: "oak", every: 8 } },
     layers: [
       { kinds: [["wildflowers", 1]], zone: "field", density: 0.03, size: [0.6, 1.1], spacing: 0.6, light: "sun", clump: 0.9 },
       { kinds: [["grasstuft", 1]], zone: "edge", density: 0.15, size: [0.5, 1.0], spacing: 0.6, clump: 0.5 },

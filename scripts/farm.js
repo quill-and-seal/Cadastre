@@ -136,9 +136,15 @@ export function addFarm(map, rand, farm) {
       const q = M.addPath(map, [{ x: a[0], y: a[1] }, { x: b[0], y: b[1] }], { width: farm.trackW ?? 2, terrain: "dirt" });
       if (q) q.b = 1;
       tracks = poly.union(tracks, poly.strokeRings([a, b], (farm.trackW ?? 2) / 2 + 0.3));
+      // Bocage : le chemin est creux, entre deux haies.
+      if (farm.hedges) {
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]), o = (farm.trackW ?? 2) / 2 + 0.9, nx = -(b[1] - a[1]) / L * o, ny = (b[0] - a[0]) / L * o;
+        hedgeLines.push([[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny]], [[a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny]]);
+      }
     } else if (farm.hedges) hedgeLines.push([a, b]);
   }
-  if (farm.hedges) hedgeLines.push([[0, 0], [W, 0]], [[W, 0], [W, H]], [[W, H], [0, H]], [[0, H], [0, 0]]);
+  // Et au bord de la carte, un peu en dedans.
+  if (farm.hedges) { const m = 0.8; hedgeLines.push([[m, m], [W - m, m]], [[W - m, m], [W - m, H - m]], [[W - m, H - m], [m, H - m]], [[m, H - m], [m, m]]); }
   let field = [];
   for (const { pts, angle } of list) {
     const ring = [poly.pointsRing(pts)], inner = poly.difference(poly.offsetRings(ring, -(farm.inset ?? 1)), tracks);
