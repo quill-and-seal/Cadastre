@@ -64,6 +64,113 @@ export function spriteLayout(built, ppc, sun = 1) {
  *   pied du tronc en (half, half).
  * @returns {{color?, pieces?, shadow, half:number, shadowW:number, shadowH:number}}
  */
+/**
+ * Grain : un fin bruit de matière (taches claires et sombres à trois échelles, de l'ordre du
+ * centimètre au décimètre) posé sur tout ce qui est dessiné — feuilles, bois, fleurs — pour
+ * casser les aplats. Une texture par finesse de dessin, gardée.
+ */
+const GRAIN = new Map();
+function grainPattern(ctx, S) {
+  const cm = S / 150; // pixels pour un centimètre (une case = 1,5 m)
+  const key = Math.max(1, Math.round(cm * 4));
+  if (!GRAIN.has(key)) {
+    const n = 256, c = makeCanvas(n, n), g = c.getContext("2d"), img = g.createImageData(n, n), rand = mulberry32(key * 7919);
+    // Bruit de valeur sur une grille qui boucle (la texture se répète sans couture).
+    const layer = (cell) => {
+      const m = Math.max(2, Math.round(n / cell)), v = Float32Array.from({ length: m * m }, () => rand());
+      return (x, y) => {
+        const u = (x / n) * m, w = (y / n) * m, i = Math.floor(u), j = Math.floor(w), fx = u - i, fy = w - j;
+        const at = (a, b) => v[((b % m) + m) % m * m + ((a % m) + m) % m];
+        const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+        return at(i, j) * (1 - sx) * (1 - sy) + at(i + 1, j) * sx * (1 - sy) + at(i, j + 1) * (1 - sx) * sy + at(i + 1, j + 1) * sx * sy;
+      };
+    };
+    const fine = layer(Math.max(1, key / 4)), mid = layer(Math.max(2, key)), big = layer(Math.max(4, key * 4));
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const v = (fine(x, y) - 0.5) * 0.28 + (mid(x, y) - 0.5) * 0.4 + (big(x, y) - 0.5) * 0.45, o = (y * n + x) * 4;
+      const c0 = v > 0 ? 255 : 0;
+      img.data[o] = v > 0 ? 220 : 0; img.data[o + 1] = v > 0 ? 225 : 8; img.data[o + 2] = v > 0 ? 190 : 0;
+      img.data[o + 3] = Math.min(255, Math.abs(v) * 2 * 255 * (v > 0 ? 0.16 : 0.26));
+    }
+    g.putImageData(img, 0, 0);
+    GRAIN.set(key, c);
+  }
+  return ctx.createPattern(GRAIN.get(key), "repeat");
+}
+
+function applyGrain(ctx, S, seed) {
+  const pat = grainPattern(ctx, S);
+  if (!pat) return;
+  ctx.save();
+  ctx.globalCompositeOperation = "source-atop";
+  // Décalage propre à chaque plante : deux voisines n'ont pas le même grain.
+  const ox = ((seed * 9301) % 256), oy = ((seed * 49297) % 256);
+  ctx.translate(-ox, -oy);
+  ctx.fillStyle = pat;
+  ctx.fillRect(ox, oy, ctx.canvas.width, ctx.canvas.height);
+  ctx.restore();
+}
+
+/**
+ * Feuille de monstera adulte, dans le repère de la feuille (u le long de la nervure, de la base
+ * vers la pointe ; v en travers, en longueurs de feuille) : cœur large à deux oreillettes qui
+ * débordent derrière le pétiole, fendu de chaque côté en lanières presque jusqu'à la nervure
+ * (fentes qui suivent les nervures, vers la pointe), et trous allongés près de la nervure.
+ * Une jeune feuille (petite) n'a que peu de fentes, une toute jeune n'en a pas.
+ * @returns {{top:number[][], bot:number[][], veins:number[][], holes:number[][]}}
+ */
+function monsteraLeaf(l, Lp) {
+  const lr = mulberry32(((l.seed * 4294967296) ^ 0x6d2b) >>> 0);
+  const wide = ((l.W ?? 0.6) / 0.6) * 1.08 / Math.max(0.85, l.f ?? 1);
+  // Bord (moitié haute, v positif ici), de l'échancrure de la base à la pointe : courbe lissée.
+  const ctrl = [[0.09, 0], [0.0, 0.07], [-0.1, 0.19], [-0.09, 0.35], [0.05, 0.48], [0.28, 0.54], [0.53, 0.49], [0.75, 0.35], [0.91, 0.17], [1.0, 0]];
+  const cr = (p0, p1, p2, p3, t) => { const t2 = t * t, t3 = t2 * t; return [0, 1].map((k) => 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)); };
+  const curve = [];
+  for (let i = 0; i < ctrl.length - 1; i++) {
+    const p0 = ctrl[Math.max(0, i - 1)], p1 = ctrl[i], p2 = ctrl[i + 1], p3 = ctrl[Math.min(ctrl.length - 1, i + 2)];
+    for (let k = 0; k < 8; k++) curve.push(cr(p0, p1, p2, p3, k / 8));
+  }
+  curve.push(ctrl.at(-1));
+  // Longueur le long du bord, pour placer les fentes.
+  const acc = [0];
+  for (let i = 1; i < curve.length; i++) acc.push(acc[i - 1] + Math.hypot(curve[i][0] - curve[i - 1][0], curve[i][1] - curve[i - 1][1]));
+  const total = acc.at(-1);
+  const at = (s) => { const d = s * total; let i = 1; while (i < acc.length - 1 && acc[i] < d) i++; const t = (d - acc[i - 1]) / Math.max(1e-9, acc[i] - acc[i - 1]); return [curve[i - 1][0] + (curve[i][0] - curve[i - 1][0]) * t, curve[i - 1][1] + (curve[i][1] - curve[i - 1][1]) * t]; };
+  const mature = Lp < 18 ? 0 : Math.min(1, 0.35 + l.L * 1.2);
+  const veins = [], holes = [];
+  const side = (sgn) => {
+    const n = Math.round(mature * (3 + lr() * 4));
+    const cuts = [];
+    for (let k = 0; k < n; k++) cuts.push(0.32 + (k + 0.5) / n * 0.56 + (lr() - 0.5) * (0.3 / Math.max(1, n)));
+    const pts = [];
+    let s = 0;
+    const push = (u, v) => pts.push([u, sgn * v * wide]);
+    for (const c of cuts) {
+      const gap = 0.022 + lr() * 0.016;
+      // Bord jusqu'à la fente.
+      for (; s < c - gap; s += 0.02) { const [u, v] = at(s); push(u, v); }
+      const [mu0, mv0] = at(c - gap), [mu1, mv1] = at(c + gap);
+      // Fond de la fente : près de la nervure, un peu plus près de la base que le bord.
+      const depth = 0.55 + lr() * 0.3, iu = (mu0 + mu1) / 2 - 0.06, iv = ((mv0 + mv1) / 2) * (1 - depth);
+      push(mu0, mv0); push(iu, iv); push(mu1, mv1);
+      s = c + gap;
+    }
+    for (; s <= 1; s += 0.02) { const [u, v] = at(s); push(u, v); }
+    push(1, 0);
+    // Nervures : une par lanière ; trous entre les fentes, près de la nervure.
+    const bounds = [0.12, ...cuts, 0.97];
+    for (let k = 0; k < bounds.length - 1; k++) {
+      const mid = (bounds[k] + bounds[k + 1]) / 2, [eu, ev] = at(mid);
+      veins.push([Math.max(0.05, eu - 0.12), eu, sgn * ev * wide * 0.9]);
+      if (mature > 0.5 && k > 0 && lr() < 0.45) holes.push([eu - 0.12 + lr() * 0.04, sgn * ev * wide * (0.18 + lr() * 0.08), 0.03 + lr() * 0.025, 0.012 + lr() * 0.008, sgn * 0.6]);
+    }
+    return pts;
+  };
+  // La moitié « haute » du peintre a v négatif.
+  const top = side(-1), bot = side(1);
+  return { top, bot, veins, holes };
+}
+
 const PAL_CACHE = new Map();
 /** Palette [sombre, moyen, clair] d'une feuille (liste de trois couleurs), à la teinte de l'arbre. */
 function palOf(pal, tone) {
@@ -211,12 +318,76 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
     if (it.g) { if (it.g.twig) batch.push(it.g); continue; }
     flushWood();
     const l = it.l, x = X(l.p), y = Y(l.p), Lp = l.L * S, h = l.p[2] / zmax;
+    if (l.knee) {
+      // Genou de cyprès : bosse de bois conique, côtes d'écorce, sommet arrondi plus clair,
+      // cerne d'eau calme au pied.
+      const lr = mulberry32((l.seed * 4294967296) >>> 0), c = hex(l.color), rr = Math.max(1, Lp / 2);
+      const blob = (k, dx = 0, dy = 0) => { const p = new Path2D(); for (let i = 0; i <= 14; i++) { const a = (i / 14) * Math.PI * 2, q = rr * k * (1 + 0.14 * Math.sin(a * 3 + l.seed * 20) + 0.07 * Math.sin(a * 5 + l.seed * 7)); const px = x + dx + Math.cos(a) * q, py = y + dy + Math.sin(a) * q; i ? p.lineTo(px, py) : p.moveTo(px, py); } p.closePath(); return p; };
+      ctx.strokeStyle = "rgba(200,220,210,0.18)"; ctx.lineWidth = Math.max(0.6, rr * 0.08); ctx.stroke(blob(1.35));
+      ctx.fillStyle = INK; ctx.fill(blob(1.08));
+      ctx.fillStyle = rgb(mix(c, [0, 0, 0], 0.35)); ctx.fill(blob(1));
+      const g = ctx.createRadialGradient(x - rr * 0.3, y - rr * 0.35, rr * 0.05, x, y, rr);
+      g.addColorStop(0, rgb(mix(c, [230, 210, 180], 0.45))); g.addColorStop(0.6, rgb(c)); g.addColorStop(1, rgb(mix(c, [0, 0, 0], 0.3)));
+      ctx.fillStyle = g; ctx.fill(blob(0.82, -rr * 0.06, -rr * 0.08));
+      ctx.strokeStyle = rgb(mix(c, [0, 0, 0], 0.45), 0.6); ctx.lineWidth = Math.max(0.5, rr * 0.06);
+      for (let k = 0; k < 6; k++) { const a = lr() * Math.PI * 2; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * rr * 0.3, y + Math.sin(a) * rr * 0.3); ctx.lineTo(x + Math.cos(a + 0.15) * rr * 0.95, y + Math.sin(a + 0.15) * rr * 0.95); ctx.stroke(); }
+      continue;
+    }
+    if (l.cap && l.funnel) {
+      // Girolle : entonnoir jaune d'or au bord ondulé, plis qui descendent du cœur creux.
+      const c = hex(l.color), rr = Math.max(0.8, Lp / 2);
+      const edge = new Path2D();
+      for (let i = 0; i <= 20; i++) { const a = (i / 20) * Math.PI * 2, q = rr * (1 + 0.12 * Math.sin(a * 5 + l.seed * 30)); const px = x + Math.cos(a) * q, py = y + Math.sin(a) * q; i ? edge.lineTo(px, py) : edge.moveTo(px, py); }
+      edge.closePath();
+      ctx.fillStyle = INK; ctx.save(); ctx.lineWidth = Math.max(0.6, rr * 0.15); ctx.strokeStyle = INK; ctx.stroke(edge); ctx.restore();
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rr);
+      g.addColorStop(0, rgb(mix(c, [80, 40, 0], 0.45))); g.addColorStop(0.45, rgb(c)); g.addColorStop(1, rgb(mix(c, [255, 240, 180], 0.35)));
+      ctx.fillStyle = g; ctx.fill(edge);
+      ctx.strokeStyle = rgb(mix(c, [90, 50, 0], 0.4), 0.5); ctx.lineWidth = Math.max(0.4, rr * 0.05);
+      for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2 + l.seed; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * rr * 0.2, y + Math.sin(a) * rr * 0.2); ctx.lineTo(x + Math.cos(a) * rr * 0.85, y + Math.sin(a) * rr * 0.85); ctx.stroke(); }
+      continue;
+    }
+    if (l.endcut) {
+      // Bout de tronc cassé : bois clair, cernes, éclats.
+      const r = Math.max(1, (trunkW * l.w) / 2), [w0, w1] = (sp.wood ?? ["#8a7050", "#b09670"]).map(hex);
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, r * 1.05, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = rgb(w0); ctx.beginPath(); ctx.arc(x, y, r * 0.92, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = rgb(w1, 0.6); ctx.beginPath(); ctx.arc(x - r * 0.08, y - r * 0.08, r * 0.6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = rgb(mix(w0, [50, 30, 10], 0.5), 0.55); ctx.lineWidth = Math.max(0.5, r * 0.04);
+      for (let k = 0.2; k < 0.9; k += 0.17) { ctx.beginPath(); ctx.arc(x, y, r * k, 0, Math.PI * 2); ctx.stroke(); }
+      continue;
+    }
+    if (l.moss) {
+      // Coussin de mousse : petits points serrés, plus clairs au sommet.
+      const lr = mulberry32((l.seed * 4294967296) >>> 0), rr = Math.max(1, Lp / 2);
+      for (let k = 0; k < 18; k++) {
+        const a = lr() * Math.PI * 2, d = rr * Math.sqrt(lr());
+        ctx.fillStyle = rgb(mix(hex(["#2a5a1c", "#4a8a2c", "#7ab446"][Math.floor(lr() * 3)]), [0, 0, 0], d / rr * 0.3), 0.9);
+        ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, Math.max(0.5, rr * (0.12 + lr() * 0.12)), 0, Math.PI * 2); ctx.fill();
+      }
+      continue;
+    }
+    if (l.bracket) {
+      // Champignon en console : demi-disque collé au flanc, zones concentriques.
+      const c = hex(l.color), rr = Math.max(1, Lp / 2), a0 = l.ang - Math.PI / 2;
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, rr * 1.1, a0, a0 + Math.PI); ctx.closePath(); ctx.fill();
+      for (const [k, t] of [[1, 0], [0.72, 0.25], [0.45, 0.5]]) {
+        ctx.fillStyle = rgb(mix(c, [60, 40, 20], t)); ctx.beginPath(); ctx.arc(x, y, rr * k, a0, a0 + Math.PI); ctx.closePath(); ctx.fill();
+      }
+      continue;
+    }
     if (l.fruit || l.cap) {
       // Baie ou chapeau de champignon : disque encré, ombré du côté opposé à la lumière.
       const rr = Math.max(0.6, Lp / 2), c = hex(l.color);
       ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, rr + Math.max(0.5, rr * 0.12), 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = rgb(mix(c, [0, 0, 0], 0.25)); ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = rgb(c); ctx.beginPath(); ctx.arc(x - rr * 0.12, y - rr * 0.15, rr * 0.82, 0, Math.PI * 2); ctx.fill();
+      if (l.cap) {
+        // Chapeau : bord plus pâle, bosse au centre.
+        ctx.strokeStyle = rgb(mix(c, [240, 225, 195], 0.4), 0.7); ctx.lineWidth = Math.max(0.5, rr * 0.1);
+        ctx.beginPath(); ctx.arc(x, y, rr * 0.9, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = rgb(mix(c, [0, 0, 0], 0.15), 0.6); ctx.beginPath(); ctx.arc(x, y, rr * 0.3, 0, Math.PI * 2); ctx.fill();
+      }
       if (l.cap && l.dots) {
         const lr = mulberry32((l.seed * 4294967296) >>> 0);
         ctx.fillStyle = "rgba(245,238,225,0.95)";
@@ -244,8 +415,9 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
     }
     if (l.spike) {
       // Épi de massette : cigare brun velouté, et sa pointe fine.
+      // Vu d'en haut, l'épi est presque debout : on n'en voit qu'un court cigare penché.
       const c = hex(l.color), ca = Math.cos(l.ang), sa = Math.sin(l.ang), r = Math.max(0.8, Lp * 0.16);
-      const x1 = x + ca * Lp, y1 = y + sa * Lp;
+      const x1 = x + ca * Lp * 0.45, y1 = y + sa * Lp * 0.45;
       ctx.lineCap = "round";
       ctx.strokeStyle = INK; ctx.lineWidth = r * 2 + Math.max(1, r * 0.4);
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x1, y1); ctx.stroke();
@@ -254,7 +426,7 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
       ctx.strokeStyle = rgb(mix(c, [255, 230, 200], 0.25)); ctx.lineWidth = r * 0.8;
       ctx.beginPath(); ctx.moveTo(x - sa * r * 0.4, y + ca * r * 0.4); ctx.lineTo(x1 - sa * r * 0.4, y1 + ca * r * 0.4); ctx.stroke();
       ctx.strokeStyle = rgb([120, 110, 70]); ctx.lineWidth = Math.max(0.5, r * 0.25);
-      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 + ca * Lp * 0.35, y1 + sa * Lp * 0.35); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 + ca * Lp * 0.2, y1 + sa * Lp * 0.2); ctx.stroke();
       continue;
     }
     if (l.tuft) {
@@ -285,21 +457,60 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
       ctx.stroke();
       continue;
     }
+    if (l.cigar) {
+      // Jeune feuille de bananier roulée en cigare, dressée : vue d'en haut, un cornet vert clair.
+      const rr = Math.max(1.2, Lp / 2), g = ctx.createRadialGradient(x - rr * 0.3, y - rr * 0.3, rr * 0.1, x, y, rr);
+      g.addColorStop(0, "#d8ee9a"); g.addColorStop(1, "#6aa03a");
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, rr * 1.1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(60,90,30,0.7)"; ctx.lineWidth = Math.max(0.6, rr * 0.12);
+      ctx.beginPath(); for (let k = 0; k <= 16; k++) { const t = k / 16, a = l.ang + t * Math.PI * 3.5, r = rr * (1 - t * 0.85); const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py); } ctx.stroke();
+      continue;
+    }
+    if (l.bloom && l.bud) {
+      // Bouton d'hibiscus : pétales encore vrillés dans les sépales verts.
+      const rr = Math.max(1, Lp / 2), c1 = hex(l.color), ca = Math.cos(l.ang), sa = Math.sin(l.ang);
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(x, y, rr * 1.15, rr * 0.7, l.ang, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = rgb(c1); ctx.beginPath(); ctx.ellipse(x + ca * rr * 0.2, y + sa * rr * 0.2, rr * 0.9, rr * 0.5, l.ang, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = rgb(mix(c1, [0, 0, 0], 0.35)); ctx.lineWidth = Math.max(0.5, rr * 0.1);
+      ctx.beginPath(); ctx.moveTo(x - ca * rr * 0.4, y - sa * rr * 0.4); ctx.lineTo(x + ca * rr, y + sa * rr); ctx.stroke();
+      ctx.fillStyle = "#3a7a2a"; ctx.beginPath(); ctx.ellipse(x - ca * rr * 0.45, y - sa * rr * 0.45, rr * 0.45, rr * 0.55, l.ang, 0, Math.PI * 2); ctx.fill();
+      continue;
+    }
     if (l.bloom) {
-      // Fleur d'hibiscus : cinq larges pétales arrondis, cœur sombre, pistil saillant.
-      const lr = mulberry32((l.seed * 4294967296) >>> 0), c1 = hex(l.color), c2 = hex(l.color2 ?? l.color), rr = Math.max(1.2, Lp / 2);
+      // Fleur d'hibiscus : cinq grands pétales obovales qui se chevauchent en hélice, veinés,
+      // l'œil sombre au cœur, et la longue colonne d'étamines qui dépasse (pollen jaune, cinq
+      // stigmates rouges).
+      const lr = mulberry32((l.seed * 4294967296) >>> 0), c1 = hex(l.color), c2 = hex(l.color2 ?? l.color), rr = Math.max(1.6, Lp / 2);
+      const eye = mix(c1, [70, 0, 10], 0.65);
+      const petal = (a) => {
+        const p = new Path2D(), ca = Math.cos(a), sa = Math.sin(a), nx = -sa, ny = ca, L = rr * (0.95 + lr() * 0.1), Wd = rr * 0.55;
+        p.moveTo(x + ca * rr * 0.08, y + sa * rr * 0.08);
+        p.bezierCurveTo(x + ca * L * 0.3 + nx * Wd * 0.9, y + sa * L * 0.3 + ny * Wd * 0.9, x + ca * L * 1.05 + nx * Wd * 0.75, y + sa * L * 1.05 + ny * Wd * 0.75, x + ca * L, y + sa * L);
+        p.bezierCurveTo(x + ca * L * 1.05 - nx * Wd * 0.55, y + sa * L * 1.05 - ny * Wd * 0.55, x + ca * L * 0.35 - nx * Wd * 0.5, y + sa * L * 0.35 - ny * Wd * 0.5, x + ca * rr * 0.08, y + sa * rr * 0.08);
+        return p;
+      };
       for (let k = 0; k < 5; k++) {
-        const a = l.ang + (k / 5) * Math.PI * 2, px = x + Math.cos(a) * rr * 0.5, py = y + Math.sin(a) * rr * 0.5;
-        ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(px, py, rr * 0.55 + Math.max(0.5, rr * 0.06), 0, Math.PI * 2); ctx.fill();
+        const a = l.ang + (k / 5) * Math.PI * 2, p = petal(a);
+        ctx.strokeStyle = INK_A; ctx.lineWidth = Math.max(0.7, rr * 0.07); ctx.stroke(p);
+        const g = ctx.createRadialGradient(x, y, rr * 0.05, x, y, rr * 1.05);
+        g.addColorStop(0, rgb(eye)); g.addColorStop(0.28, rgb(mix(c1, eye, 0.3))); g.addColorStop(0.6, rgb(c1)); g.addColorStop(1, rgb(mix(c2, [255, 255, 255], 0.1)));
+        ctx.fillStyle = g; ctx.fill(p);
+        // Veines du pétale et ombre de celui qui le recouvre.
+        ctx.save(); ctx.clip(p);
+        ctx.strokeStyle = rgb(mix(c1, [60, 0, 10], 0.4), 0.35); ctx.lineWidth = Math.max(0.35, rr * 0.025);
+        ctx.beginPath(); for (let v = -2; v <= 2; v++) { const b = a + v * 0.16; ctx.moveTo(x + Math.cos(a) * rr * 0.25, y + Math.sin(a) * rr * 0.25); ctx.lineTo(x + Math.cos(b) * rr * 0.95, y + Math.sin(b) * rr * 0.95); } ctx.stroke();
+        ctx.fillStyle = "rgba(40,0,10,0.18)"; ctx.beginPath(); ctx.arc(x + Math.cos(a - 0.9) * rr * 0.5, y + Math.sin(a - 0.9) * rr * 0.5, rr * 0.45, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
       }
-      for (let k = 0; k < 5; k++) {
-        const a = l.ang + (k / 5) * Math.PI * 2, px = x + Math.cos(a) * rr * 0.5, py = y + Math.sin(a) * rr * 0.5;
-        const g = ctx.createRadialGradient(x, y, rr * 0.1, px, py, rr * 0.6);
-        g.addColorStop(0, rgb(mix(c1, [60, 0, 10], 0.35))); g.addColorStop(1, rgb(mix(c2, [255, 255, 255], lr() * 0.15)));
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, rr * 0.55, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.strokeStyle = "#f4d46a"; ctx.lineWidth = Math.max(0.6, rr * 0.08); ctx.beginPath(); ctx.moveTo(x, y);
-      ctx.lineTo(x + Math.cos(l.ang + 0.6) * rr * 0.6, y + Math.sin(l.ang + 0.6) * rr * 0.6); ctx.stroke();
+      // Colonne d'étamines.
+      const ca = Math.cos(l.ang + 0.5), sa = Math.sin(l.ang + 0.5), ex = x + ca * rr * 0.95, ey = y + sa * rr * 0.95;
+      ctx.strokeStyle = rgb(mix(c1, [255, 230, 200], 0.2)); ctx.lineWidth = Math.max(0.7, rr * 0.07); ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.fillStyle = "#f2cc3a";
+      for (let k = 0; k < 7; k++) { const t = 0.55 + lr() * 0.35, o = (lr() - 0.5) * rr * 0.16; ctx.beginPath(); ctx.arc(x + ca * rr * t - sa * o, y + sa * rr * t + ca * o, Math.max(0.4, rr * 0.05), 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = "#b01020";
+      for (let k = 0; k < 5; k++) { const a = l.ang + k * 1.256; ctx.beginPath(); ctx.arc(ex + Math.cos(a) * rr * 0.08, ey + Math.sin(a) * rr * 0.08, Math.max(0.4, rr * 0.045), 0, Math.PI * 2); ctx.fill(); }
       continue;
     }
     if (l.bract) {
@@ -370,7 +581,9 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
     const ca = Math.cos(l.ang), sa = Math.sin(l.ang);
     const off = l.off ?? 0.14;
     const W = (u, v) => [x + ((u + off) * ca - v * l.f * sa) * Lp, y + ((u + off) * sa + v * l.f * ca) * Lp];
-    const { top, bot } = leafShape(l, l.shape ?? sp.leaf, l.shape === "fern" ? (Lp < 10 ? 12 : 24) : Lp < 10 ? 8 : Lp < 22 ? 16 : 36);
+    const isMonstera = (l.shape ?? sp.leaf) === "monstera";
+    const mon = isMonstera ? monsteraLeaf(l, Lp) : null;
+    const { top, bot } = mon ?? leafShape(l, l.shape ?? sp.leaf, l.shape === "fern" ? (Lp < 10 ? 12 : 24) : Lp < 10 ? 8 : Lp < 22 ? 16 : 36);
     // Palette propre à la feuille (liane) ou celle de l'arbre.
     const [cD, cM, cL] = l.pal ? palOf(l.pal, tone) : [cDark, cMid, cLight];
     let base = mix(cD, cM, Math.min(1, 0.05 + h));
@@ -388,10 +601,71 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
     half(bot, litTop ? mix(base, cD, 0.2) : mix(base, cL, 0.3));
     // Grande feuille vernie : un reflet le long de la nervure, côté lumière.
     if (big && (l.shape ?? sp.leaf) === "glossy") { const g0 = W(0.15, litTop ? -0.08 : 0.08), g1 = W(0.7, litTop ? -0.05 : 0.05); ctx.strokeStyle = "rgba(255,255,255,0.22)"; ctx.lineWidth = Math.max(0.6, Lp * 0.05); ctx.beginPath(); ctx.moveTo(g0[0], g0[1]); ctx.lineTo(g1[0], g1[1]); ctx.stroke(); }
+    // Grandes feuilles tropicales, vues de près : bande claire le long de la nervure, nervures
+    // secondaires, bords secs (bananier), trous (monstera).
+    const kindL = l.shape ?? sp.leaf;
+    if (Lp >= 14 && (kindL === "paddle" || kindL === "lance" || kindL === "monstera" || kindL === "glossy" || kindL === "heart")) {
+      const lr = mulberry32((l.seed * 4294967296) >>> 0);
+      const widthAt = (t, side) => { const arr = side < 0 ? top : bot, i = Math.min(arr.length - 1, Math.max(0, Math.round(t * (arr.length - 1)))); return Math.abs(arr[i][1]); };
+      ctx.save(); ctx.clip(outline);
+      // Marbrures : taches plus claires et plus sombres, comme sur une vraie feuille.
+      for (let k = 0; k < 7; k++) {
+        const [mx, my] = W(0.1 + lr() * 0.8, (lr() - 0.5) * l.W * 1.6), mr = Lp * (0.06 + lr() * 0.12);
+        const g = ctx.createRadialGradient(mx, my, 0, mx, my, mr), light = lr() < 0.5;
+        g.addColorStop(0, light ? "rgba(200,230,150,0.08)" : "rgba(10,25,5,0.14)"); g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g; ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
+      }
+      // Bande claire et vernie le long de la nervure.
+      const g0 = W(0.02, 0), g1 = W(0.95, 0);
+      ctx.strokeStyle = rgb(mix(base, cL, 0.7), 0.22); ctx.lineWidth = Lp * l.W * l.f * 0.55; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(g0[0], g0[1]); ctx.lineTo(g1[0], g1[1]); ctx.stroke();
+      // Nervures : fines et serrées, presque droites (bananier, héliconia) ; peu nombreuses et
+      // courbes (monstera, feuilles vernies).
+      const parallel = kindL === "paddle" || kindL === "lance";
+      if (mon) {
+        // Monstera : une nervure claire au milieu de chaque lanière, et les trous le long de la
+        // nervure centrale, entre les fentes.
+        ctx.strokeStyle = rgb(mix(base, cL, 0.6), 0.5); ctx.lineWidth = Math.max(0.5, Lp * 0.008);
+        ctx.beginPath();
+        for (const [u0, u1, v1] of mon.veins) { const p0 = W(u0, 0), p1 = W(u1, v1), pm = W((u0 + u1) / 2 + 0.02, v1 * 0.45); ctx.moveTo(p0[0], p0[1]); ctx.quadraticCurveTo(pm[0], pm[1], p1[0], p1[1]); }
+        ctx.stroke();
+        for (const [hu, hv, hl, hw, ha] of mon.holes) {
+          const [hx, hy] = W(hu, hv);
+          ctx.fillStyle = "rgba(14,12,8,0.95)"; ctx.beginPath(); ctx.ellipse(hx, hy, hl * Lp, hw * Lp, l.ang + ha, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      const step = parallel ? (kindL === "paddle" ? 0.022 : 0.04) : kindL === "monstera" ? 0.11 : 0.13;
+      ctx.strokeStyle = rgb(mix(base, cL, 0.55), parallel ? 0.28 : 0.4);
+      ctx.lineWidth = Math.max(0.4, Lp * (parallel ? 0.004 : 0.008));
+      ctx.beginPath();
+      for (let t = 0.06; !mon && t < 0.95; t += step) {
+        for (const side of [-1, 1]) {
+          const tt = parallel ? t : t + step * 0.4, w = widthAt(Math.min(1, tt + (parallel ? 0.05 : 0.12)), side);
+          const p0 = W(tt, 0), p2 = W(Math.min(1, tt + (parallel ? 0.05 : 0.12)), side * w * 0.96);
+          if (parallel) { ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p2[0], p2[1]); }
+          else { const p1 = W(tt + 0.02, side * w * 0.55); ctx.moveTo(p0[0], p0[1]); ctx.quadraticCurveTo(p1[0], p1[1], p2[0], p2[1]); }
+        }
+      }
+      ctx.stroke();
+      // Bord séché du bananier (vieilles feuilles surtout).
+      if (kindL === "paddle" && (l.pal || lr() < 0.6)) {
+        ctx.strokeStyle = l.pal ? "rgba(96,64,26,0.75)" : "rgba(140,110,50,0.55)"; ctx.lineWidth = Math.max(0.8, Lp * (l.pal ? 0.03 : 0.014)); ctx.stroke(outline);
+      }
+      // Monstera : rangées de trous ovales près de la nervure.
+      if (kindL === "monstera" && !mon) {
+        const ang = Math.atan2(sa * l.f, ca);
+        for (let k = 0; k < 8; k++) {
+          const t = 0.2 + k * 0.08 + (lr() - 0.5) * 0.03, side = k % 2 ? 1 : -1, w = widthAt(t, side), [hx, hy] = W(t, side * w * (0.28 + lr() * 0.12));
+          ctx.fillStyle = "rgba(16,12,8,0.92)"; ctx.beginPath(); ctx.ellipse(hx, hy, Lp * (0.03 + lr() * 0.02), Lp * 0.016, l.ang, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
     if (big) { const m0 = W(0.02, 0), m1 = W(0.88, 0); ctx.strokeStyle = rgb(mix(base, cL, 0.6), 0.6); ctx.lineWidth = Math.max(0.5, Lp * 0.025); ctx.beginPath(); ctx.moveTo(m0[0], m0[1]); ctx.lineTo(m1[0], m1[1]); ctx.stroke(); }
   }
   flushWood();
   if (stump && tree.stumpR) paintStumpTop(ctx, cx + OX, cy + OY, tree.stumpR * S, sp, seed);
+  applyGrain(ctx, S, seed);
   }
 
   const out = { shadow, half: L.half, shadowW: L.shadow.w, shadowH: L.shadow.h };
@@ -451,6 +725,85 @@ function paintStumpTop(ctx, x, y, r, sp, seed) {
   const [b0, b1] = sp.bark.map(hex), [w0, w1] = sp.wood.map(hex);
   // Contour un peu irrégulier.
   const ring = (k) => { const p = new Path2D(); for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2, rr = r * k * (1 + 0.05 * Math.sin(a * 3 + seed) + 0.03 * Math.sin(a * 7)); i ? p.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : p.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } p.closePath(); return p; };
+  if (sp.broken) {
+    // Chicot : tronc cassé par le vent, pas coupé. Vu d'en haut : la cassure, bois gris délavé
+    // hérissé d'échardes, plus haute d'un côté (là où le tronc s'est arraché) avec de longues
+    // lames qui dépassent ; cœur pourri, creux et sombre ; écorce qui part par plaques.
+    const side = rand() * Math.PI * 2;
+    const brk = new Path2D(), n = 26;
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * Math.PI * 2, toward = Math.cos(a - side);
+      let q = r * (0.78 + rand() * 0.14);
+      if (rand() < 0.3) q *= 0.75 + rand() * 0.15; // éclat arraché
+      const px = x + Math.cos(a) * q, py = y + Math.sin(a) * q;
+      i ? brk.lineTo(px, py) : brk.moveTo(px, py);
+      void toward;
+    }
+    brk.closePath();
+    // Écorce : anneau irrégulier, avec des plaques décollées (bois gris visible).
+    ctx.fillStyle = INK; ctx.fill(ring(1.08));
+    ctx.fillStyle = rgb(b0); ctx.fill(ring(1));
+    for (let i = 0; i < 5; i++) {
+      const a = rand() * Math.PI * 2, da = 0.25 + rand() * 0.4;
+      ctx.fillStyle = rgb(mix(w0, [60, 56, 48], 0.3));
+      ctx.beginPath(); ctx.arc(x, y, r * 0.99, a, a + da); ctx.arc(x, y, r * 0.8, a + da, a, true); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = rgb(mix(b1, b0, 0.5), 0.6); ctx.beginPath(); ctx.arc(x - r * 0.05, y - r * 0.06, r * 0.97, Math.PI * 0.9, Math.PI * 1.6); ctx.arc(x, y, r * 0.84, Math.PI * 1.6, Math.PI * 0.9, true); ctx.fill();
+    // Cassure : bois clair, fibres en long dans le sens du tronc tombé.
+    ctx.save(); ctx.lineWidth = Math.max(1, r * 0.05); ctx.strokeStyle = INK; ctx.stroke(brk); ctx.restore();
+    const g = ctx.createLinearGradient(x - Math.cos(side) * r, y - Math.sin(side) * r, x + Math.cos(side) * r, y + Math.sin(side) * r);
+    g.addColorStop(0, rgb(mix(w0, [40, 36, 30], 0.25))); g.addColorStop(1, rgb(w1));
+    ctx.fillStyle = g; ctx.fill(brk);
+    ctx.save(); ctx.clip(brk);
+    ctx.strokeStyle = rgb(mix(w0, [30, 26, 20], 0.55), 0.55); ctx.lineWidth = Math.max(0.5, r * 0.025);
+    const ca = Math.cos(side), sa = Math.sin(side);
+    for (let i = 0; i < 16; i++) {
+      const o = (rand() - 0.5) * 2 * r, l0 = -r * (0.3 + rand() * 0.7), l1 = r * (0.2 + rand() * 0.8);
+      ctx.beginPath(); ctx.moveTo(x + ca * l0 - sa * o, y + sa * l0 + ca * o); ctx.lineTo(x + ca * l1 - sa * (o + (rand() - 0.5) * r * 0.1), y + sa * l1 + ca * (o + (rand() - 0.5) * r * 0.1)); ctx.stroke();
+    }
+    // Ombre des échardes hautes sur la cassure.
+    ctx.fillStyle = "rgba(10,8,6,0.22)";
+    ctx.beginPath(); ctx.ellipse(x - ca * r * 0.35, y - sa * r * 0.35, r * 0.6, r * 0.9, side, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    // Crête : le bois resté debout du côté de l'arrachement, plus haut, plus clair, au bord
+    // intérieur déchiqueté ; il porte son ombre sur la cassure plus basse.
+    const crest = new Path2D(), a0 = side - 1.1 - rand() * 0.4, a1 = side + 1.1 + rand() * 0.4, m = 14;
+    for (let i = 0; i <= m; i++) { const a = a0 + (a1 - a0) * (i / m); crest.lineTo(x + Math.cos(a) * r * 0.88, y + Math.sin(a) * r * 0.88); }
+    for (let i = m; i >= 0; i--) { const a = a0 + (a1 - a0) * (i / m), q = r * (0.35 + rand() * 0.3) * (0.6 + 0.4 * Math.abs(i / m - 0.5) * 2); crest.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
+    crest.closePath();
+    ctx.save(); ctx.clip(brk);
+    ctx.fillStyle = "rgba(12,10,8,0.3)"; ctx.save(); ctx.translate(-Math.cos(side) * r * 0.12, -Math.sin(side) * r * 0.12); ctx.fill(crest); ctx.restore();
+    ctx.lineWidth = Math.max(0.8, r * 0.03); ctx.strokeStyle = INK_A; ctx.stroke(crest);
+    ctx.fillStyle = rgb(mix(w1, [255, 250, 236], 0.12)); ctx.fill(crest);
+    ctx.strokeStyle = rgb(mix(w0, [30, 26, 20], 0.5), 0.45); ctx.lineWidth = Math.max(0.5, r * 0.02);
+    ctx.save(); ctx.clip(crest);
+    for (let i = 0; i < 12; i++) { const a = a0 + (a1 - a0) * rand(); ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3); ctx.lineTo(x + Math.cos(a + 0.05) * r * 0.9, y + Math.sin(a + 0.05) * r * 0.9); ctx.stroke(); }
+    ctx.restore();
+    ctx.restore();
+    // Cœur pourri (pas toujours) : petit creux sombre dans la partie basse.
+    if (rand() < 0.5) {
+      const hx = x - Math.cos(side) * r * 0.3, hy = y - Math.sin(side) * r * 0.3, hole = new Path2D();
+      for (let i = 0; i <= 12; i++) { const a = (i / 12) * Math.PI * 2, q = r * (0.1 + rand() * 0.07); const px = hx + Math.cos(a) * q, py = hy + Math.sin(a) * q; i ? hole.lineTo(px, py) : hole.moveTo(px, py); }
+      hole.closePath();
+      ctx.fillStyle = rgb([58, 40, 26]); ctx.fill(hole);
+      ctx.save(); ctx.translate(r * 0.025, r * 0.025); ctx.fillStyle = rgb([24, 16, 10]); ctx.fill(hole); ctx.restore();
+    }
+    // Lichens gris-vert sur l'écorce.
+    for (let i = 0; i < 14; i++) { const a = rand() * Math.PI * 2, d = r * (0.9 + rand() * 0.12); ctx.fillStyle = rgb(hex(["#7a8a5a", "#9aa478", "#5e6e44"][Math.floor(rand() * 3)]), 0.7); ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, r * (0.03 + rand() * 0.04), 0, Math.PI * 2); ctx.fill(); }
+    // Échardes : lames de bois gris dressées le long du bord, plus nombreuses et plus longues
+    // du côté de l'arrachement ; vues d'en haut, de courts éclats pointus.
+    for (let i = 0; i < 8 + Math.floor(rand() * 6); i++) {
+      const a = side + (rand() - 0.5) * 2.2, near = Math.cos(a - side), b0r = r * (0.6 + rand() * 0.28);
+      const len = r * (0.12 + rand() * 0.22) * (0.6 + 0.6 * Math.max(0, near)), w = r * (0.025 + rand() * 0.035);
+      const dir = a + (rand() - 0.5) * 1.2 + (rand() < 0.35 ? Math.PI : 0);
+      const bx = x + Math.cos(a) * b0r, by = y + Math.sin(a) * b0r, tx = bx + Math.cos(dir) * len, ty = by + Math.sin(dir) * len;
+      const nx = -Math.sin(dir) * w, ny = Math.cos(dir) * w;
+      const sp2 = new Path2D(); sp2.moveTo(bx + nx, by + ny); sp2.lineTo(tx, ty); sp2.lineTo(bx - nx, by - ny); sp2.closePath();
+      ctx.save(); ctx.lineWidth = Math.max(0.6, r * 0.02); ctx.strokeStyle = INK_A; ctx.stroke(sp2); ctx.restore();
+      ctx.fillStyle = rgb(mix(mix(w0, w1, rand()), [40, 36, 30], rand() * 0.25)); ctx.fill(sp2);
+    }
+    return;
+  }
   ctx.fillStyle = INK; ctx.fill(ring(1.08));
   ctx.fillStyle = rgb(b0); ctx.fill(ring(1));
   ctx.fillStyle = rgb(b1, 0.5); ctx.save(); ctx.translate(-r * 0.05, -r * 0.06); ctx.fill(ring(0.97)); ctx.restore();

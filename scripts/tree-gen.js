@@ -31,7 +31,8 @@ export const SPECIES = {
   bush: {
     form: "broad", single: true, depth: 4, fork: 2.8, spread: 0.95, lai: 4, leaf: "birch", leafM: 0.05, perTwig: 12,
     trunkH: 0.15, gnarl: 0.1, rise: 0.2, taper: 0.75, laterals: 2.5, rootL: 0, trunkW: 0.08,
-    bark: ["#3b2a1d", "#634733"], leaves: { dark: "#1d4a22", mid: "#3a7d38", light: "#7fbb55" }
+    bark: ["#3b2a1d", "#634733"], leaves: { dark: "#1a4420", mid: "#3e8538", light: "#8cc860" },
+    fruit: { colors: ["#b8241c", "#d23a24", "#8e1a14"], m: 0.011, prob: 0.07, cluster: [2, 5] }
   },
   pine: {
     form: "conifer", depth: 3, fork: 2.4, spread: 0.5, lai: 1.2, leaf: "needle", leafM: 0.08,
@@ -52,23 +53,28 @@ export const SPECIES = {
   },
   // Myrtille : touffe basse de tiges fines, petites feuilles, baies bleues.
   bilberry: {
-    form: "broad", single: true, depth: 3, fork: 2.4, spread: 1.0, lai: 3, leaf: "birch", leafM: 0.025, perTwig: 8,
+    form: "broad", single: true, depth: 3, fork: 2.4, spread: 1.0, lai: 2.2, leaf: "birch", leafM: 0.045, perTwig: 6,
     trunkH: 0.04, gnarl: 0.12, rise: 0.15, taper: 0.8, laterals: 2, rootL: 0, trunkW: 0.05, limbs: 9,
-    bark: ["#3d5a2c", "#6f8f4a"], leaves: { dark: "#24521f", mid: "#3f8236", light: "#8fc45d" },
-    fruit: { colors: ["#2c3a7a", "#3b4c9a", "#22305f"], m: 0.008, prob: 0.5, cluster: [1, 3] }
+    bark: ["#4a6a30", "#86a456"], leaves: { dark: "#3a7a2a", mid: "#5aae44", light: "#b4e070" },
+    fruit: { colors: ["#2c3a7a", "#3b4c9a", "#4a5aa8"], m: 0.013, prob: 0.18, cluster: [1, 3] }
   },
   // Fougère : frondes en arceau partant du centre, folioles alternées.
-  fern: { form: "fern", single: true, fronds: [8, 14], pinnaM: 0.12, trunkW: 0.02, bark: ["#3c5a24", "#6c8c3c"], leaves: { dark: "#1e5222", mid: "#3d8a32", light: "#93cc5a" } },
+  // Fougère aigle / fougère mâle : couronne de frondes arquées, folioles très découpées,
+  // quelques crosses au cœur.
+  fern: {
+    form: "rosette", single: true, fronds: [9, 14], frondL: [0.7, 1], rise: 0.55, droop: 0.45, crownZ: 0.02, pinnae: 22, pinnaShape: "fern", pinnaM: 0.13, pinnaW: 0.27,
+    fiddle: 0.5, rachis: 0.5, trunkW: 0.02, bark: ["#3c5a24", "#6c8c3c"], leaves: { dark: "#1c5020", mid: "#3c8e30", light: "#9ad25e" }
+  },
   // Souche : bois coupé, cernes, racines, un peu de mousse. Ne bouge pas au vent.
   stump: { form: "stump", trunkW: 0.32, rigid: true, bark: ["#3a2a1c", "#6a4c32"], wood: ["#b58a5c", "#d8b483"], leaves: { dark: "#2f5a22", mid: "#4f8a34", light: "#8cbf55" } },
   // Champignons : quelques chapeaux en grappe (cèpes bruns ou amanites rouges à points blancs).
   // Bois mort du marais. Chicot : souche grise, cassée, aux longues racines nues, étalées.
-  snag: { form: "stump", roots: [6, 9], rootL: [0.5, 0.9], trunkW: 0.3, rigid: true, bark: ["#2e2820", "#5e5444"], wood: ["#6a5c46", "#8c7c60"], leaves: { dark: "#2f5a22", mid: "#4f8a34", light: "#8cbf55" } },
+  snag: { form: "stump", broken: true, topR: 0.3, roots: [5, 8], rootL: [0.1, 0.32], rootW: 0.85, trunkW: 0.42, rigid: true, bark: ["#2e2a24", "#5a5448"], wood: ["#7a7466", "#a49c88"], leaves: { dark: "#2f5a22", mid: "#4f8a34", light: "#8cbf55" } },
   // Pneumatophores (« genoux » de cyprès) : bosses de bois qui sortent de l'eau.
-  knees: { form: "caps", count: [6, 12], capM: [0.16, 0.34], capColors: ["#4a3c2c", "#5e4c36", "#3c3024", "#6a5a44"], rigid: true, trunkW: 0.1, bark: ["#3a2c1e", "#6a5640"], leaves: { dark: "#3a2c1e", mid: "#5e4a34", light: "#8a7556" } },
+  knees: { form: "caps", knees: true, count: [6, 12], capM: [0.16, 0.34], capColors: ["#4a3c2c", "#5e4c36", "#3c3024", "#6a5a44"], rigid: true, trunkW: 0.1, bark: ["#3a2c1e", "#6a5640"], leaves: { dark: "#3a2c1e", mid: "#5e4a34", light: "#8a7556" } },
   // Tronc couché : bois gris, moussu, souche de racines à un bout, moignons de branches.
   log: { form: "log", trunkW: 0.3, rigid: true, bark: ["#2c261e", "#665a48"], wood: ["#7a6a50", "#a08c6a"], leaves: { dark: "#2f5a22", mid: "#4f8a34", light: "#8cbf55" } },
-  mushrooms: { form: "caps", rigid: true, trunkW: 0.1, bark: ["#5a4632", "#8a7050"], leaves: { dark: "#5a3a1c", mid: "#8a5a2c", light: "#c89a5c" } },
+  mushrooms: { form: "caps", count: [5, 11], rigid: true, trunkW: 0.1, bark: ["#5a4632", "#8a7050"], leaves: { dark: "#5a3a1c", mid: "#8a5a2c", light: "#c89a5c" } },
 
   /* Marais. Touffes (form « clump ») : tiges dressées, vues d'en haut, et feuilles en lanières. */
   // Roseau commun (Phragmites) : tiges de 2 à 3 m, feuilles grises-vertes qui partent de la tige,
@@ -80,14 +86,14 @@ export const SPECIES = {
   },
   // Massette (quenouille) : longues feuilles en lames qui retombent du pied, épis bruns en cigare.
   cattail: {
-    form: "clump", stems: [8, 14], height: 1.4, lean: 0.14, blades: [0, 0], bladeM: 1.0, bladeW: 0.02, basal: [14, 22],
+    form: "clump", stems: [10, 18], height: 1.4, lean: 0.14, blades: [0, 0], bladeM: 1.0, bladeW: 0.022, basal: [20, 30],
     flower: { kind: "spike", m: 0.26, colors: ["#4a2e1a", "#5a3820", "#3e2616"], prob: 0.9 }, trunkW: 0.012,
     bark: ["#5f7a3e", "#9cb06a"], leaves: { dark: "#2f5a2c", mid: "#5a8a3e", light: "#a2c46c" }
   },
   // Jonc : touffe serrée de tiges fines, vert sombre, qui s'ouvre en gerbe ; petites grappes brunes.
   rush: {
     form: "clump", stems: [0, 0], height: 0.7, lean: 0.4, blades: [0, 0], bladeM: 0.6, bladeW: 0.012, basal: [60, 90], gerbe: true,
-    flower: { kind: "tuft", m: 0.03, colors: ["#6a4a26", "#7c5a30", "#5a3c1e"], prob: 0.25 }, trunkW: 0.01,
+    flower: { kind: "tuft", m: 0.035, colors: ["#6a4a26", "#7c5a30", "#5a3c1e"], prob: 0.45 }, trunkW: 0.01,
     bark: ["#3a5a2a", "#6a8a44"], leaves: { dark: "#1f4a24", mid: "#3c7032", light: "#7aa852" }
   },
   // Nénuphar : feuilles rondes fendues posées sur l'eau, quelques fleurs blanches ou roses. Immobile.
@@ -125,25 +131,26 @@ export const SPECIES = {
   // Bananier : pseudo-tronc, quelques immenses feuilles en pagaie, déchirées par le vent.
   banana: {
     form: "rosette", fronds: [6, 9], frondL: [0.85, 1], rise: 0.5, droop: 0.3, crownZ: 1.1, pinnae: 0, blade: "paddle", bladeW: 0.2,
+    old: 0.25, oldPal: ["#5a4a1e", "#8a7634", "#c2a85a"], cigar: true,
     trunkW: 0.12, rachis: 1.2, bark: ["#5a6a2c", "#a2b05a"], leaves: { dark: "#2e5e1c", mid: "#5a9a2e", light: "#b6dc6a" }
   },
   // Héliconia : feuilles en pagaie dressées, inflorescences en zigzag de bractées rouges à pointe jaune.
   heliconia: {
-    form: "rosette", fronds: [7, 11], frondL: [0.7, 1], rise: 0.7, droop: 0.2, crownZ: 0.15, pinnae: 0, blade: "paddle", bladeW: 0.17,
+    form: "rosette", fronds: [7, 11], frondL: [0.7, 1], rise: 0.7, droop: 0.2, crownZ: 0.15, pinnae: 0, blade: "lance", bladeW: 0.15,
     bracts: { count: [2, 4], m: 0.5, colors: [["#d42a1c", "#f2c230"], ["#e0461c", "#f6d84a"], ["#c21e3a", "#f0b42a"]] },
     trunkW: 0.05, rachis: 0.7, bark: ["#3a6a2a", "#7aa04a"], leaves: { dark: "#1c4e22", mid: "#3a8030", light: "#8cc460" }
   },
   // Monstera et autres aracées du sous-bois : grandes feuilles en cœur, fendues, sur de longs pétioles.
   monstera: {
-    form: "rosette", fronds: [4, 7], frondL: [0.75, 1], rise: 0.4, droop: 0.25, crownZ: 0.05, pinnae: 0, blade: "monstera", bladeW: 0.62, bladeAt: 0.3,
-    trunkW: 0.04, rachis: 0.6, bark: ["#2e5a24", "#5a8a3a"], leaves: { dark: "#0e3a1a", mid: "#1e6a2a", light: "#5aa04a" }
+    form: "rosette", fronds: [5, 8], frondL: [0.55, 1], rise: 0.55, droop: 0.3, crownZ: 0.05, pinnae: 0, blade: "monstera", bladeW: 0.6, bladeAt: 0.22, jitter: 1.3,
+    trunkW: 0.04, rachis: 0.6, bark: ["#2e5a24", "#5a8a3a"], leaves: { dark: "#082a12", mid: "#17521f", light: "#4a8a3c" }
   },
   // Hibiscus et arbustes en fleurs : buisson de feuilles vernies, grandes fleurs rouges ou orangées.
   hibiscus: {
-    form: "broad", single: true, depth: 4, fork: 2.6, spread: 0.95, lai: 4, leaf: "glossy", leafM: 0.09, perTwig: 10,
+    form: "broad", single: true, depth: 4, fork: 2.6, spread: 0.95, lai: 4.5, leaf: "glossy", leafM: 0.11, perTwig: 10,
     trunkH: 0.12, gnarl: 0.1, rise: 0.2, taper: 0.75, laterals: 2.5, rootL: 0, trunkW: 0.07,
     bark: ["#3b2a1d", "#634733"], leaves: { dark: "#123e1c", mid: "#2a6e2a", light: "#6aa84a" },
-    bloom: { colors: [["#d81e2a", "#f25a4a"], ["#f06a1c", "#f8a04a"], ["#e83a7a", "#f68ab0"]], m: 0.13, prob: 0.3 }
+    bloom: { colors: [["#c8141e", "#f04a3a"], ["#e0501a", "#f8a04a"], ["#d82a6a", "#f68ab0"], ["#e8b41a", "#fae08a"]], m: 0.17, prob: 0.13 }
   },
   // Saule têtard : tronc court et trapu taillé en tête, gerbe de longues pousses droites, feuilles
   // étroites vert argenté.
@@ -313,7 +320,7 @@ function growFern(rand, sp) {
   const pieces = [{ id: 0, at: null }];
   const [f0, f1] = sp.fronds, n = f0 + Math.floor(rand() * (f1 - f0 + 1)), az0 = rand() * Math.PI * 2;
   for (let i = 0; i < n; i++) {
-    const az = az0 + (i / n) * Math.PI * 2 + (rand() - 0.5) * 0.5;
+    const az = az0 + (i / n) * Math.PI * 2 + (rand() - 0.5) * (sp.jitter ?? 0.5);
     const Lf = 0.7 + rand() * 0.3, rise = 0.35 + rand() * 0.2, bend = (rand() - 0.5) * 0.25, tp = rand();
     const pt = (t) => {
       const a = az + bend * t * t, d = Lf * t;
@@ -390,18 +397,25 @@ function growRosette(rand, sp) {
     } else {
       // Une seule grande feuille au bout du pétiole (taille relative : elle suit la couronne).
       const t0 = sp.bladeAt ?? 0.1, p = pt(t0), q = pt(Math.min(1, t0 + 0.05));
-      leaves.push({ p: [p[0], p[1], p[2] + 0.004], ang: Math.atan2(q[1] - p[1], q[0] - p[0]) + (rand() - 0.5) * 0.12, L: Lf * (1 - t0) * 1.02, rel: true, W: sp.bladeW * (0.85 + rand() * 0.3), f: 0.85 + rand() * 0.15, shape: sp.blade, off: 0.02, shade: rand(), seed: rand(), tp, piece });
+      // Vieilles feuilles (bananier) : jaunies, brunies, retombantes.
+      const old = sp.old && rand() < sp.old;
+      leaves.push({ p: [p[0], p[1], p[2] + 0.004 - (old ? Lf * 0.2 : 0)], ang: Math.atan2(q[1] - p[1], q[0] - p[0]) + (rand() - 0.5) * (sp.jitter ? 0.5 : 0.12), L: Lf * (1 - t0) * (old ? 0.9 : 1.02), rel: true, W: sp.bladeW * (old ? 0.7 : 0.85 + rand() * 0.3), f: 0.85 + rand() * 0.15, shape: sp.blade, off: 0.02, shade: rand(), seed: rand(), tp, piece, ...(old ? { pal: sp.oldPal } : {}) });
     }
   }
   // Cœur (crosses, inflorescences) : son propre morceau, dessiné par-dessus les frondes.
   const heart = pieces.length;
-  if (sp.fiddle || sp.bracts) pieces.push({ id: heart, at: top });
+  if (sp.fiddle || sp.bracts || sp.cigar) pieces.push({ id: heart, at: top });
   // Crosses (fougère) : jeunes frondes enroulées au cœur.
-  if (sp.fiddle) {
-    for (let k = 0; k < 3 + Math.floor(rand() * 3); k++) {
+  if (sp.fiddle && rand() < (sp.fiddle === true ? 1 : sp.fiddle)) {
+    for (let k = 0; k < 2 + Math.floor(rand() * 3); k++) {
       const a = rand() * Math.PI * 2, d = 0.05 + rand() * 0.06;
       leaves.push({ fiddle: true, p: [top[0] + Math.cos(a) * d, top[1] + Math.sin(a) * d, top[2] + 0.12], L: 0.06 + rand() * 0.04, rel: true, ang: a, shade: rand(), seed: rand(), tp: 0, piece: heart });
     }
+  }
+  // Jeune feuille encore roulée en cigare, dressée au cœur (bananier).
+  if (sp.cigar) {
+    if (!pieces.some((q) => q.id === heart)) pieces.push({ id: heart, at: top });
+    leaves.push({ cigar: true, p: [top[0], top[1], top[2] + 0.6], L: 0.09, rel: true, ang: rand() * Math.PI * 2, shade: rand(), seed: rand(), tp: 0, piece: heart });
   }
   // Inflorescences (héliconia) : au cœur, dressées, penchées vers l'extérieur.
   if (sp.bracts) {
@@ -502,7 +516,7 @@ function growLily(rand, sp) {
   for (let i = 0; i < nf && placed.length; i++) {
     const host = placed[Math.floor(rand() * placed.length)];
     const c = sp.flowerColors[rand() < 0.75 ? 0 : 1];
-    leaves.push({ flower: true, p: [host.p[0] + (rand() - 0.5) * host.L * 0.3, host.p[1] + (rand() - 0.5) * host.L * 0.3, 0.02], L: (0.09 + rand() * 0.04) / CASE_M, ang: rand() * Math.PI * 2, color: c[0], color2: c[1], shade: rand(), seed: rand(), tp: 0 });
+    leaves.push({ flower: true, p: [host.p[0] + (rand() - 0.5) * host.L * 0.3, host.p[1] + (rand() - 0.5) * host.L * 0.3, 0.02], L: (0.13 + rand() * 0.06) / CASE_M, ang: rand() * Math.PI * 2, color: c[0], color2: c[1], shade: rand(), seed: rand(), tp: 0 });
   }
   return { segs: [], tips, leaves };
 }
@@ -514,17 +528,18 @@ function growStump(rand, sp) {
   const nr = r0 + Math.floor(rand() * (r1 - r0 + 1)), ar = rand() * Math.PI * 2;
   for (let i = 0; i < nr; i++) {
     const a = ar + (i / nr) * Math.PI * 2 + (rand() - 0.5) * 0.6, L = l0 + rand() * (l1 - l0);
-    let prev = [Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0.25], wa = 1.1;
+    const rw = sp.rootW ?? 1.1;
+    let prev = [Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0.25], wa = rw;
     for (let k = 1; k <= 4; k++) {
       const t = k / 4, ab = a + (rand() - 0.5) * 0.3;
       const q = [Math.cos(ab) * (0.2 + L * t), Math.sin(ab) * (0.2 + L * t), 0.25 * (1 - t)];
-      const wb = 1.1 - 0.75 * t;
+      const wb = rw * (1 - 0.8 * Math.sqrt(t));
       segs.push({ a: prev, b: q, w: wa, w2: wb, d: 1, root: true });
       prev = q; wa = wb;
     }
     tips.push({ p: prev, dir: [Math.cos(a), Math.sin(a), 0], d: 1, len: L });
   }
-  return { segs, tips, stumpR: 0.36 + rand() * 0.06 };
+  return { segs, tips, stumpR: (sp.topR ?? 0.36) + rand() * 0.06 };
 }
 
 /**
@@ -541,6 +556,18 @@ function growLog(rand) {
     prev = q;
   }
   tips.push({ p: prev, dir: [1, 0, 0], d: 1, len: 0 });
+  const leaves = [];
+  // Bout cassé net : bois clair et cernes.
+  leaves.push({ endcut: true, w: 0.7, p: [prev[0], prev[1], z + 0.02], ang: 0, L: 0, shade: 0, seed: rand(), tp: 0 });
+  // Mousse en coussins sur le dessus, champignons en console sur les flancs.
+  for (let k = 0; k < 14; k++) {
+    const t = 0.1 + rand() * 0.8, q = at(t), w = 1 - 0.3 * t, o = (rand() - 0.5) * 0.12 * w;
+    leaves.push({ moss: true, p: [q[0], q[1] + o, z * 2.2], L: 0.05 + rand() * 0.08, rel: true, ang: rand() * Math.PI * 2, shade: rand(), seed: rand(), tp: 0 });
+  }
+  for (let k = 0; k < 2 + Math.floor(rand() * 4); k++) {
+    const t = 0.2 + rand() * 0.7, q = at(t), w = 1 - 0.3 * t, side = rand() < 0.5 ? -1 : 1;
+    leaves.push({ bracket: true, p: [q[0], q[1] + side * 0.14 * w, z * 1.5], L: (0.08 + rand() * 0.08) / CASE_M, ang: side > 0 ? Math.PI / 2 : -Math.PI / 2, color: ["#c8a46a", "#a88250", "#d8c090"][Math.floor(rand() * 3)], shade: rand(), seed: rand(), tp: 0 });
+  }
   // Racines au pied : en éventail, du côté de la souche.
   const nr = 5 + Math.floor(rand() * 4);
   for (let i = 0; i < nr; i++) {
@@ -563,20 +590,29 @@ function growLog(rand) {
     segs.push({ a: base, b: q, w: 0.35, w2: 0.18, d: 1 });
     tips.push({ p: q, dir: [Math.cos(a), Math.sin(a), 0], d: 1, len: L });
   }
-  return { segs, tips, leaves: [] };
+  return { segs, tips, leaves };
 }
 
 /** Champignons : quelques chapeaux serrés, une même espèce par grappe. */
 function growCaps(rand, sp) {
   const tips = [], leaves = [];
-  const [c0, c1] = sp.count ?? [3, 8], [m0, m1] = sp.capM ?? [0.04, 0.11];
-  const red = !sp.capColors && rand() < 0.35, n = c0 + Math.floor(rand() * (c1 - c0 + 1));
-  const colors = sp.capColors ?? (red ? ["#b8281c", "#c93a22", "#a51f18"] : ["#6e4422", "#8a5a2e", "#5c3a1e"]);
+  // Genoux de cyprès : bosses de bois. Champignons : une espèce par touffe.
+  const KINDS = {
+    bolete: { m: [0.1, 0.22], colors: ["#6e4422", "#8a5a2e", "#5c3a1e", "#7a4e28"] },
+    agaric: { m: [0.1, 0.2], colors: ["#b8281c", "#c93a22", "#a51f18"], dots: true },
+    chanterelle: { m: [0.05, 0.1], colors: ["#e09a28", "#eaa83a", "#d48a1e"], funnel: true, more: 2 },
+    white: { m: [0.03, 0.06], colors: ["#e8e2d4", "#d8d0c0", "#cfc6b2"], more: 3 }
+  };
+  const kind = sp.knees ? null : ["bolete", "agaric", "chanterelle", "white"][Math.floor(rand() * 4)];
+  const K = kind ? KINDS[kind] : null;
+  const [c0, c1] = sp.count ?? [3, 8], [m0, m1] = K ? K.m : sp.capM ?? [0.04, 0.11];
+  const n = Math.round((c0 + Math.floor(rand() * (c1 - c0 + 1))) * (K?.more ?? 1));
+  const colors = K ? K.colors : sp.capColors;
   for (let i = 0; i < n; i++) {
     const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * 0.8;
     const size = (m0 + rand() * (m1 - m0)) / CASE_M;
     const p = [Math.cos(a) * d, Math.sin(a) * d, size * (0.5 + rand())];
-    leaves.push({ cap: true, p, L: size, ang: rand() * Math.PI * 2, color: colors[Math.floor(rand() * colors.length)], dots: red, shade: rand(), seed: rand(), tp: 0 });
+    leaves.push({ cap: true, p, L: size, ang: rand() * Math.PI * 2, color: colors[Math.floor(rand() * colors.length)], dots: !!K?.dots, funnel: !!K?.funnel, knee: !!sp.knees, shade: rand(), seed: rand(), tp: 0 });
     tips.push({ p: [p[0], p[1], 0], dir: [1, 0, 0], d: 1, len: 0 });
   }
   return { segs: [], tips, leaves };
@@ -677,7 +713,8 @@ function foliage(tree, rand, sp, detail = 1) {
       // Fleurs (hibiscus) : une grande fleur au bout de certains rameaux.
       if (sp.bloom && rand() < sp.bloom.prob) {
         const c = bloomC;
-        leaves.push({ bloom: true, p: [a[0] + dir[0] * L, a[1] + dir[1] * L, a[2] + dir[2] * L + 0.012], L: (sp.bloom.m / CASE_M) * (0.85 + rand() * 0.3), ang: rand() * Math.PI * 2, color: c[0], color2: c[1], shade: rand(), seed: rand(), tp, piece: g.piece ?? 0 });
+        const bud = rand() < 0.3;
+        leaves.push({ bloom: true, bud, p: [a[0] + dir[0] * L, a[1] + dir[1] * L, a[2] + dir[2] * L + 0.012], L: (sp.bloom.m / CASE_M) * (bud ? 0.35 : 0.85 + rand() * 0.3), ang: rand() * Math.PI * 2, color: c[0], color2: c[1], shade: rand(), seed: rand(), tp, piece: g.piece ?? 0 });
       }
       // Fruits : une petite grappe au bout de certains rameaux.
       if (sp.fruit && rand() < sp.fruit.prob) {
@@ -718,10 +755,15 @@ export function leafShape(l, kind, N = 36) {
     } else if (kind === "paddle" || kind === "monstera") {
       // Bananier : pagaie à bout arrondi, déchirée jusqu'à la nervure par endroits.
       // Monstera : cœur pointu, découpé de profondes fentes des deux côtés.
-      const heart = kind === "monstera";
+      const heart = kind === "monstera", sm = (e, x) => { const k = Math.min(1, Math.max(0, x / e)); return k * k * (3 - 2 * k); };
       w = heart
-        ? l.W * Math.pow(Math.sin(Math.PI * (0.2 + 0.8 * t)), 0.65)
-        : l.W * Math.min(1, t * 9) * Math.sqrt(Math.max(0, 1 - Math.pow(t, 5)));
+        // Cœur : base large et arrondie (oreillettes), plus large au tiers, pointe courte.
+        ? l.W * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.62)), 0.7)
+        // Pagaie : s'élargit doucement depuis le pétiole, bords presque parallèles, bout arrondi.
+        : l.W * sm(0.16, t) * Math.sqrt(Math.max(0, 1 - Math.pow(t, 6)));
+    } else if (kind === "lance") {
+      // Héliconia, gingembre : lame lancéolée, entière, pointue.
+      w = l.W * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 0.85);
     } else if (kind === "heart") {
       // Feuille de liane : cœur pointu.
       w = l.W * Math.pow(Math.max(0, 1 - t), 0.8) * Math.min(1, 0.5 + t * 4);
@@ -736,14 +778,25 @@ export function leafShape(l, kind, N = 36) {
     }
     let wt = w, wb = w * (0.92 + 0.08 * Math.sin(t * 9));
     if (kind === "paddle" || kind === "monstera") {
-      // Fentes : la feuille s'ouvre presque jusqu'à la nervure sur de courtes bandes.
+      // Bananier : déchirures irrégulières (nombre, place et profondeur au hasard), fines, qui
+      // descendent perpendiculaires à la nervure. Monstera : profondes entailles en V, plus
+      // larges au bord, régulières.
       const cut = (side) => {
-        const r = l.seed * 9301 + side * 49297, n = kind === "monstera" ? 5 : 3 + Math.floor(((r * 7.3) % 1) * 4);
-        for (let c = 0; c < n; c++) {
-          const tc = kind === "monstera" ? 0.15 + c * 0.13 : (((r * (c + 1) * 0.6180339) % 1) * 0.8 + 0.12);
-          if (Math.abs(t - tc) < (kind === "monstera" ? 0.016 : 0.018)) return kind === "monstera" ? 0.45 : 0.08;
+        const lr = mulberry32(((l.seed * 4294967296) ^ (side ? 0x9e37 : 0x51ed)) >>> 0);
+        let f = 1;
+        if (kind === "monstera") {
+          for (let c = 0; c < 6; c++) {
+            const tc = 0.2 + c * 0.12 + (lr() - 0.5) * 0.03, hw = 0.022 + lr() * 0.01, d = Math.abs(t - tc);
+            if (d < hw) f = Math.min(f, 0.3 + 0.7 * Math.pow(d / hw, 0.9));
+          }
+        } else {
+          const n = 3 + Math.floor(lr() * 10);
+          for (let c = 0; c < n; c++) {
+            const tc = 0.12 + lr() * 0.82, hw = 0.004 + lr() * 0.007, depth = 0.05 + lr() * 0.75, d = Math.abs(t - tc);
+            if (d < hw) f = Math.min(f, depth + (1 - depth) * (d / hw));
+          }
         }
-        return 1;
+        return f;
       };
       wt *= cut(0); wb *= cut(1);
     }
@@ -876,7 +929,7 @@ export function cullHidden(leaves, layers = 2) {
   const keep = new Uint8Array(leaves.length);
   for (const i of order) {
     const l = leaves[i], ca = Math.cos(l.ang), sa = Math.sin(l.ang);
-    if (l.fruit || l.cap || l.bloom || l.bract || l.fiddle) { keep[i] = 1; continue; }
+    if (l.fruit || l.cap || l.bloom || l.bract || l.fiddle || l.endcut || l.moss || l.bracket || l.cigar) { keep[i] = 1; continue; }
     const W = l.needle ? 0.25 : l.W * (l.f ?? 1);
     const at = (u, v) => [l.p[0] + ((u + 0.14) * ca - v * sa) * l.L, l.p[1] + ((u + 0.14) * sa + v * ca) * l.L];
     // Surface de la feuille : quelques points jusqu'au bord.

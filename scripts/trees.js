@@ -172,13 +172,13 @@ export const TREES = [
   { id: "bilberry", w: 0.7, h: 0.7, tree: true, proc: "bilberry", spin: true, make: (seed) => lobedCanopy(seed, 0.7, { lobes: [6, 8], palette: { dark: "#2a5a24", mid: "#3f8236", light: "#7fb455" } }) },
   { id: "fern", w: 1.2, h: 1.2, tree: true, proc: "fern", spin: true, make: (seed) => fernIcon(seed, 1.2) },
   { id: "stump", w: 1, h: 1, tree: true, proc: "stump", spin: true, make: (seed) => stumpIcon(seed, 1) },
-  { id: "mushrooms", w: 0.3, h: 0.3, tree: true, proc: "mushrooms", spin: true, make: (seed) => capsIcon(seed, 0.3) },
+  { id: "mushrooms", w: 0.5, h: 0.5, tree: true, proc: "mushrooms", spin: true, make: (seed) => capsIcon(seed, 0.5) },
   // Marais. water : pousse sur l'eau (nénuphar), et nulle part ailleurs.
   { id: "reed", w: 2, h: 2, tree: true, proc: "reed", spin: true, make: (seed) => clumpIcon(seed, 2, { n: 26, color: "#6a8a4a", tip: "#8c6a62" }) },
   { id: "cattail", w: 1.7, h: 1.7, tree: true, proc: "cattail", spin: true, make: (seed) => clumpIcon(seed, 1.7, { n: 16, color: "#4f7e3a", tip: "#4a2e1a", spike: true }) },
   { id: "rush", w: 1, h: 1, tree: true, proc: "rush", spin: true, make: (seed) => clumpIcon(seed, 1, { n: 30, color: "#2f5e2c" }) },
   { id: "lily", w: 1.4, h: 1.4, tree: true, proc: "lily", spin: true, water: true, make: (seed) => lilyIcon(seed, 1.4) },
-  { id: "snag", w: 1.8, h: 1.8, tree: true, proc: "snag", spin: true, make: (seed) => stumpIcon(seed, 1.8, { bark: "#3e362a", wood: "#7a6a50", roots: 8 }) },
+  { id: "snag", w: 1.2, h: 1.2, tree: true, proc: "snag", spin: true, make: (seed) => stumpIcon(seed, 1.2, { bark: "#3e362a", wood: "#7a6a50", roots: 8 }) },
   { id: "knees", w: 1.2, h: 1.2, tree: true, proc: "knees", spin: true, water: true, make: (seed) => capsIcon(seed, 1.2, "#5e4c36") },
   { id: "log", w: 7, h: 7, tree: true, proc: "log", spin: true, make: (seed) => logIcon(seed, 7) },
   { id: "willow", w: 4.5, h: 4.5, tree: true, proc: "willow", canopy: true, make: (seed) => lobedCanopy(seed, 4.5, { lobes: [12, 16], palette: { dark: "#3a563c", mid: "#6a8a60", light: "#bccfa6" } }) },
@@ -193,7 +193,7 @@ export const TREES = [
 ];
 
 /** Diamètres d'avant les tailles réelles (cartes enregistrées avant la 0.2.2). */
-export const OLD_TREE_W = { oak: 4, birch: 3, pine: 3, bush: 1.4, palm: 3.4, beech: 4.4, spruce: 3, log: 3, willow: 4 };
+export const OLD_TREE_W = { oak: 4, birch: 3, pine: 3, bush: 1.4, palm: 3.4, beech: 4.4, spruce: 3, log: 3, willow: 4, snag: 1.8, mushrooms: 0.3 };
 
 /** Icônes simples (palette, silhouette le temps du calcul). */
 function clumpIcon(seed, size, { n, color, tip = null, spike = false }) {
