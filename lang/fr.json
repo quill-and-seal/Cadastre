@@ -468,7 +468,7 @@
       "Undo": "Annuler",
       "Opacity": "Opacité",
       "DetectTitle": "Détection des couleurs",
-      "DetectHint": "Chaque couleur de l'image donne un biome. Les couleurs de départ sont celles de l'Atlas : prends plutôt celles de ta carte à la pipette (choisis d'abord le biome), et mets « Aucun » pour ce qui n'est pas un biome (plaines, montagnes, routes).",
+      "DetectHint": "Chaque couleur de l'image donne un biome. Les couleurs de départ sont celles de l'Atlas : prends plutôt celles de ta carte à la pipette (choisis d'abord le biome) ou avec « Couleur », et mets « Aucun » pour ce qui n'est pas un biome (routes, villes, texte).",
       "Tolerance": "Tolérance",
       "Detect": "Détecter les biomes",
       "GenTitle": "Génération (pour tout l'atlas)",
@@ -537,7 +537,12 @@
       "SmoothHint": "Une carte dessinée est texturée (arbres, ombres, grain) : la détection regarde la couleur moyenne sur ce rayon, puis retire les points isolés. 0 : pixel par pixel, sans lissage.",
       "Clear": "Tout effacer",
       "River": "Rivière",
-      "RiverHint": "Peins les rivières avec le biome « Rivière » (pinceau fin) : un lieu généré dessus, ou à moins d'un quart de case, est traversé par une rivière dans le même sens, entre les rives du biome voisin."
+      "RiverHint": "Peins les rivières avec le biome « Rivière » (pinceau fin) : un lieu généré dessus, ou à moins d'un quart de case, est traversé par une rivière dans le même sens, entre les rives du biome voisin.",
+      "AddRule": "Couleur",
+      "AddRuleHint": "Ajoute une règle pour le biome choisi ; clique sa pastille pour choisir la couleur de ta carte.",
+      "DefaultRules": "Couleurs de départ",
+      "DefaultRulesHint": "Ajoute les couleurs de départ des biomes qui n'ont encore aucune règle (les tiennes restent).",
+      "DefaultRulesAdded": "{n} règle(s) ajoutée(s)."
     },
     "Sync": {
       "Button": "Synchroniser",

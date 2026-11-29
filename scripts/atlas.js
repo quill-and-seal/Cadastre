@@ -550,6 +550,8 @@ export class AtlasApp extends ApplicationV2 {
       tool: AtlasApp.#onTool,
       biome: AtlasApp.#onBiome,
       delRule: AtlasApp.#onDelRule,
+      addRule: AtlasApp.#onAddRule,
+      defaultRules: AtlasApp.#onDefaultRules,
       detect: AtlasApp.#onDetect,
       undo: AtlasApp.#onUndo,
       clear: AtlasApp.#onClear,
@@ -1015,6 +1017,10 @@ export class AtlasApp extends ApplicationV2 {
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.DetectMode"))} <select name="detectMode">${["pixel", "cell"].map((m) => `<option value="${m}" ${m === a.detectMode ? "selected" : ""}>${esc(t(`CADASTRE.Atlas.DetectModes.${m}`))}</option>`).join("")}</select></label>
       ${a.detectMode === "pixel" ? `<label class="cad-atlas-row" title="${esc(t("CADASTRE.Atlas.SmoothHint"))}">${esc(t("CADASTRE.Atlas.Smooth"))} ${num("smoothKm", a.smoothKm)} km</label>` : ""}
       ${rules}
+      <div class="cad-atlas-tools cad-atlas-2">
+        ${btn("addRule", t("CADASTRE.Atlas.AddRule"), { icon: "fa-plus", data: `title="${esc(t("CADASTRE.Atlas.AddRuleHint"))}"` })}
+        ${btn("defaultRules", t("CADASTRE.Atlas.DefaultRules"), { icon: "fa-palette", data: `title="${esc(t("CADASTRE.Atlas.DefaultRulesHint"))}"` })}
+      </div>
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Tolerance"))} <input type="range" name="tol" min="10" max="160" value="${a.tol}"></label>
       ${btn("detect", t("CADASTRE.Atlas.Detect"), { cls: "cad-atlas-go" })}
 
@@ -1079,6 +1085,21 @@ export class AtlasApp extends ApplicationV2 {
     this.render();
   }
   static #onDelRule(event, target) { this.atlas.rules.splice(Number(target.dataset.n), 1); this.#changed(); this.render(); }
+
+  /** Une règle de plus pour le biome choisi, à sa couleur de l'Atlas (à changer ensuite). */
+  static #onAddRule() {
+    this.atlas.rules.push([COLORS[ATLAS_IDS[this.paint]] ?? "#888888", this.paint]);
+    this.#changed(); this.render();
+  }
+
+  /** Couleurs de départ des biomes qui n'ont encore aucune règle (les règles existantes restent). */
+  static #onDefaultRules() {
+    const a = this.atlas, have = new Set(a.rules.map(([, code]) => code));
+    const add = DEFAULT_RULES.filter(([, code]) => !have.has(code));
+    a.rules.push(...add.map((r) => [...r]));
+    ui.notifications.info(t("CADASTRE.Atlas.DefaultRulesAdded", { n: add.length }));
+    this.#changed(); this.render();
+  }
 
   /** Échelle : la distance mesurée fait scaleKm ; une case fait caseKm. */
   static #onApplyScale() {

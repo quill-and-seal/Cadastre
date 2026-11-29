@@ -468,7 +468,7 @@
       "Undo": "Undo",
       "Opacity": "Opacity",
       "DetectTitle": "Colour detection",
-      "DetectHint": "Each colour of the image gives a biome. The starting colours are the Atlas's: pick your map's own colours with the picker instead (choose the biome first), and set “None” for what isn't a biome (plains, mountains, roads).",
+      "DetectHint": "Each colour of the image gives a biome. The starting colours are the Atlas's: pick your map's own with the picker (choose the biome first) or with “Colour”, and set “None” for what isn't a biome (roads, towns, lettering).",
       "Tolerance": "Tolerance",
       "Detect": "Detect biomes",
       "GenTitle": "Generation (whole atlas)",
@@ -537,7 +537,12 @@
       "SmoothHint": "A drawn map is textured (trees, shading, grain): detection looks at the average colour over this radius, then removes isolated specks. 0: pixel by pixel, no smoothing.",
       "Clear": "Clear all",
       "River": "River",
-      "RiverHint": "Paint rivers with the “River” biome (thin brush): a place generated on one, or within a quarter of a cell, is crossed by a river running the same way, between banks of the neighbouring biome."
+      "RiverHint": "Paint rivers with the “River” biome (thin brush): a place generated on one, or within a quarter of a cell, is crossed by a river running the same way, between banks of the neighbouring biome.",
+      "AddRule": "Colour",
+      "AddRuleHint": "Adds a rule for the chosen biome; click its swatch to pick your map's colour.",
+      "DefaultRules": "Starting colours",
+      "DefaultRulesHint": "Adds the starting colours of biomes that have no rule yet (yours stay).",
+      "DefaultRulesAdded": "{n} rule(s) added."
     },
     "Sync": {
       "Button": "Sync",

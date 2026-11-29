@@ -24,6 +24,7 @@
 - Petits buissons (myrtilles, bruyère, genévrier…) : ils ne virent plus au noir vus de loin (le trait d'encre noyait leurs minuscules feuilles).
 - Atlas, **Rivière** : peinte comme un biome (pinceau fin). Un lieu généré sur une rivière, ou à moins d'un quart de case, est traversé par une rivière qui suit le sens de celle de la carte (méandres, 5 à 10 m de large, courant), entre des rives du biome voisin.
 - Atlas : couleurs de départ des nouveaux biomes ; les règles de couleur gardent leur biome quand la liste des biomes change.
+- Atlas, règles de couleur : bouton **Couleur** (une règle de plus pour le biome choisi) et **Couleurs de départ** (ajoute celles des biomes qui n'ont encore aucune règle, par exemple les nouveaux, sans toucher aux tiennes).
 - Atlas, **Case entière** : un outil qui remplit toute la case cliquée (ou celles survolées en glissant) avec le biome choisi.
 - Atlas, **détection au choix** : par couleur de pixel, ou par **moyenne de couleur de la case** (toute la case prend un seul biome).
 - Atlas, **détection lissée** : une carte dessinée est texturée (arbres, ombres, grain), la détection par pixel donnait une bouillie de points. Elle regarde maintenant la couleur moyenne sur un rayon réglable (**Lissage**, en km, une demi-case par défaut) puis retire les points isolés : des zones nettes.
