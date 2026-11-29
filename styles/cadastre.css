@@ -392,17 +392,25 @@
 .cad-map-options label.cad-check { flex-direction: row; align-items: center; gap: 6px; }
 .cad-map-options label.cad-check input { margin: 0; }
 
-/* Atlas */
+/* Atlas : la carte monde à gauche, le panneau à droite (comme l'éditeur). */
+.application.cadastre-atlas .window-content { padding: 0; overflow: hidden; display: flex; }
+.cadastre-atlas .cad-atlas-root { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.cadastre-atlas .cad-atlas-view { position: relative; flex: 1; min-width: 0; background: #1b1a17; overflow: hidden; }
+.cadastre-atlas .cad-atlas-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+.cadastre-atlas .cad-atlas-msg:not(:empty) { position: absolute; top: 40%; left: 0; right: 0; text-align: center; color: #e8dcc0; font-size: 15px; pointer-events: none; }
+.cadastre-atlas .cad-atlas-help { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: #e8dcc0; opacity: 0.7; pointer-events: none; text-shadow: 0 1px 2px #000; }
+.cadastre-atlas .cad-atlas-side { width: 320px; flex: none; padding: 10px; border-left: 1px solid var(--color-border, #7a7971); }
 .cadastre-atlas .cad-atlas { display: flex; flex-direction: column; gap: 6px; overflow: auto; }
 .cadastre-atlas h3 { margin: 10px 0 2px; font-size: 13px; border: 0; }
 .cadastre-atlas .cad-atlas-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.cadastre-atlas .cad-atlas-tools.cad-atlas-2 { grid-template-columns: 1fr 1fr; }
 .cadastre-atlas button.active { border-color: #d6a84a; box-shadow: 0 0 0 1px #d6a84a inset; }
 .cadastre-atlas .cad-atlas-biomes { display: grid; gap: 3px; }
 .cadastre-atlas .cad-atlas-bio { display: flex; align-items: center; gap: 8px; justify-content: flex-start; }
 .cadastre-atlas .cad-atlas-bio span { width: 16px; height: 16px; border-radius: 3px; flex: none; }
 .cadastre-atlas .cad-atlas-row { display: flex; align-items: center; gap: 6px; }
-.cadastre-atlas .cad-atlas-row input[type=range] { flex: 1; }
-.cadastre-atlas .cad-atlas-row input[type=number] { width: 60px; }
+.cadastre-atlas .cad-atlas-row input[type=range], .cadastre-atlas .cad-atlas-row select, .cadastre-atlas .cad-atlas-row input[type=text] { flex: 1; }
+.cadastre-atlas .cad-atlas-row input[type=number] { width: 70px; }
 .cadastre-atlas .cad-atlas-rule { display: grid; grid-template-columns: 30px 1fr 28px; gap: 4px; align-items: center; }
 .cadastre-atlas .cad-atlas-go { background: #d6a84a; color: #1b1608; font-weight: 700; }
 .cadastre-atlas .cad-atlas-cell { display: flex; flex-direction: column; gap: 4px; }

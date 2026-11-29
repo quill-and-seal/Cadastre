@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.8
+
+- **L'Atlas devient une grande fenêtre**, comme l'éditeur de cartes : on y voit la carte monde avant tout. **Nouvel atlas** : un nom, l'image (choisie ou envoyée depuis ton ordinateur), la forme de la grille. Dans la fenêtre : zoom à la molette, vue déplacée au clic droit ou à la molette enfoncée.
+- **Grille réglée sur l'image** : mesurer une distance connue (barre d'échelle, deux villes) et dire combien de km elle fait ; taille d'une case en km ou en px ; décalage au clavier ou **à la souris**. Changer la grille garde les biomes peints (chaque case prend celui sous son centre).
+- Peindre, pot, gomme, pipette, détection des couleurs, choisir une case et générer sa carte : comme avant, dans la fenêtre.
+- La carte monde ne devient une scène Foundry que sur demande (**Créer la scène**, même image et même grille, pour la montrer aux joueurs).
+- Les atlas sont rangés dans le dossier Cadastre (journal), plus dans une scène. Synchro : un atlas reçu d'un autre MJ est créé avec sa grille ; l'image doit être au même chemin dans ton monde, sinon « Changer l'image ». Les atlas faits sur une scène avec les versions précédentes ne sont pas repris.
+
 ## 0.2.7
 
 - **Échelle réglée à la main** : un nouvel atlas ne demande plus que l’image, le nom et la grille. Dans la fenêtre Atlas, on clique les deux bouts d’une distance connue sur l’image (barre d’échelle, deux villes), on dit combien de km elle fait et la taille d’une case (par exemple 5 km) : la grille de la scène est refaite à cette échelle, en km.

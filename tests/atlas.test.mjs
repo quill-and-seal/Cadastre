@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { encodeCells, decodeCells, floodFill, nearestRule, placeSeed, ATLAS_IDS , gridFromMeasure } from "../scripts/atlas.js";
+import { encodeCells, decodeCells, floodFill, nearestRule, placeSeed, ATLAS_IDS , cellAt, cellCenter, cellNeighbors, cellVertices, gridBounds, gridPeriod, sizeFromMeasure, Atlas } from "../scripts/atlas.js";
 
 test("atlas : cases encodées et relues à l'identique", () => {
   const cells = Uint8Array.from({ length: 70000 }, (_, k) => (k * 7) % 6);
@@ -24,10 +24,43 @@ test("atlas : couleur → biome le plus proche, rien au-delà de la tolérance ;
   assert.notEqual(placeSeed("s", 3, 4, 0), placeSeed("s", 3, 4, 1));
 });
 
-test("atlas : grille d'après une distance mesurée (barre de 100 km sur 400 px, cases de 5 km)", () => {
-  assert.deepEqual(gridFromMeasure(400, 100, 5), { size: 20, scale: 1 });
-  assert.deepEqual(gridFromMeasure(1000, 100, 5), { size: 50, scale: 1 });
-  const small = gridFromMeasure(200, 100, 5, 20);
-  assert.equal(small.size, 20, "jamais sous la taille minimale de Foundry");
-  assert.equal(small.scale, 2, "la scène est agrandie d'autant");
+test("atlas : grilles (hexagones pointe, côté, carrés) — case sous un point, voisins, période", () => {
+  for (const type of ["hexr", "hexq", "square"]) {
+    const g = { type, size: 30, x: 7, y: -4 };
+    for (let i = -3; i < 4; i++) for (let j = -3; j < 4; j++) {
+      const [x, y] = cellCenter(g, i, j);
+      assert.deepEqual(cellAt(g, x + 3, y - 2), { i, j }, `${type} ${i},${j}`);
+      const n = cellNeighbors(g, i, j);
+      assert.equal(n.length, type === "square" ? 4 : 6, `${type} : voisins`);
+      for (const o of n) assert.ok(cellNeighbors(g, o.i, o.j).some((p) => p.i === i && p.j === j), "voisinage réciproque");
+      assert.equal(cellVertices(g, i, j).length, type === "square" ? 8 : 12);
+    }
+    // Décaler d'une période redonne la même grille.
+    const [px, py] = gridPeriod(g), h = { ...g, x: g.x + px, y: g.y + py };
+    const c = cellCenter(g, 2, 3), o = cellAt(h, ...c);
+    assert.deepEqual(cellCenter(h, o.i, o.j).map(Math.round), c.map(Math.round), `${type} : période`);
+  }
+});
+
+test("atlas : échelle mesurée (barre de 100 km sur 400 px, cases de 5 km = 20 px)", () => {
+  assert.equal(sizeFromMeasure(400, 100, 5), 20);
+});
+
+test("atlas : changer la grille garde les biomes peints (chaque case prend celui sous son centre)", () => {
+  const flags = {};
+  const doc = { name: "Monde", getFlag: (m, k) => flags[k], update: async () => {} };
+  flags.atlas = { key: "monde", img: [600, 400], grid: { type: "hexr", size: 40, x: 0, y: 0 } };
+  const a = new Atlas(doc);
+  const b = gridBounds(a.grid, 600, 400);
+  assert.equal(a.cells.length, b.rows * b.cols);
+  // La moitié gauche en forêt.
+  for (let k = 0; k < a.cells.length; k++) { const { i, j } = a.offset(k); if (cellCenter(a.grid, i, j)[0] < 300) a.cells[k] = 2; }
+  a.regrid({ ...a.grid, size: 20, x: 5 });
+  const at = (x, y) => a.cells[a.at(x, y)];
+  assert.equal(at(100, 200), 2); assert.equal(at(500, 200), 0);
+  assert.ok(a.grid.x >= 0 && a.grid.x < 20, "décalage ramené dans une période");
+  // Enregistré puis relu : mêmes cases.
+  Object.assign(flags.atlas, a.data());
+  const back = new Atlas(doc);
+  assert.deepEqual([...back.cells], [...a.cells]);
 });

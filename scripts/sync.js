@@ -11,7 +11,7 @@
  */
 import { MODULE_ID, log } from "./constants.js";
 import { createMapEntry, saveMap, readMap, isMapEntry } from "./storage.js";
-import { encodeCells, decodeCells, ATLAS_IDS } from "./atlas.js";
+import { encodeCells, decodeCells, ATLAS_IDS, isAtlasEntry, createAtlasEntry } from "./atlas.js";
 
 const t = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 
@@ -165,8 +165,16 @@ export async function synchronize() {
       report.conflicts.push(entry.name);
     }
   }
+  // Atlas reçus d'ailleurs : créés ici (même image si elle est au même chemin, sinon à choisir).
+  const here = new Set(game.journal.filter(isAtlasEntry).map((e) => e.getFlag(MODULE_ID, "atlas").key));
+  for (const f of await listDir(cfg, `${cfg.root}/atlas`)) {
+    const key = f.name.replace(/\.json$/, "");
+    if (!f.name.endsWith(".json") || here.has(key)) continue;
+    const d = JSON.parse((await getFile(cfg, f.path)).text);
+    await createAtlasEntry(d.name ?? key, { key, src: d.src ?? "", img: d.img, grid: d.grid, caseKm: d.caseKm, rows: d.rows, cols: d.cols, i0: d.i0, j0: d.j0, ids: d.ids, cells: d.cells, rules: d.rules, tol: d.tol });
+  }
   // Atlas : fusion case par case, puis envoi.
-  for (const scene of game.scenes.filter((s) => s.getFlag(MODULE_ID, "atlas")?.key)) await syncAtlas(cfg, scene, version, report);
+  for (const doc of game.journal.filter(isAtlasEntry)) await syncAtlas(cfg, doc, version, report);
   return report;
 }
 
@@ -190,9 +198,9 @@ export async function syncStatus() {
   }
   const remoteAtlas = new Set((await listDir(cfg, `${cfg.root}/atlas`)).filter((f) => f.name.endsWith(".json")).map((f) => f.name.slice(0, -5)));
   const atlases = new Map([...remoteAtlas].map((key) => [key, { key, scene: null, remote: true }]));
-  for (const scene of game.scenes) {
-    const key = scene.getFlag(MODULE_ID, "atlas")?.key;
-    if (key) atlases.set(key, { key, scene: scene.name, remote: remoteAtlas.has(key) });
+  for (const doc of game.journal.filter(isAtlasEntry)) {
+    const key = doc.getFlag(MODULE_ID, "atlas").key;
+    atlases.set(key, { key, scene: doc.name, remote: remoteAtlas.has(key) });
   }
   maps.sort((a, b) => a.name.localeCompare(b.name));
   return { maps, atlases: [...atlases.values()] };
@@ -232,8 +240,8 @@ export async function removeRemote(id) {
   if (entry) await setShared(entry.id, false);
 }
 
-async function syncAtlas(cfg, scene, version, report) {
-  const local = scene.getFlag(MODULE_ID, "atlas"), meta = scene.getFlag(MODULE_ID, "atlasSync") ?? {};
+async function syncAtlas(cfg, doc, version, report) {
+  const local = doc.getFlag(MODULE_ID, "atlas"), meta = doc.getFlag(MODULE_ID, "atlasSync") ?? {};
   const path = `${cfg.root}/atlas/${local.key}.json`, geom = { i0: local.i0, j0: local.j0, rows: local.rows, cols: local.cols };
   const remote = await getFile(cfg, path), remoteData = remote ? JSON.parse(remote.text) : null;
   let cells = realign(local, geom), gen = local.gen ?? {};
@@ -250,15 +258,15 @@ async function syncAtlas(cfg, scene, version, report) {
     const e = p.map && byId.get(p.map);
     if (e) { p.entry = e.id; p.scene = readMap(e).sceneId ?? p.scene ?? null; }
   }
-  const shared = { version, key: local.key, ...geom, ids: ATLAS_IDS, cells: encodeCells(cells), rules: local.rules, tol: local.tol, gen: Object.fromEntries(Object.entries(gen).map(([k, ps]) => [k, ps.filter((p) => p.map).map((p) => ({ map: p.map }))])) };
+  // La grille et l'image voyagent aussi (l'image elle-même reste dans chaque monde, au même chemin).
+  const shared = { version, key: local.key, name: doc.name, src: local.src, img: local.img, grid: local.grid, caseKm: local.caseKm, ...geom, ids: ATLAS_IDS, cells: encodeCells(cells), rules: local.rules, tol: local.tol, gen: Object.fromEntries(Object.entries(gen).map(([k, ps]) => [k, ps.filter((p) => p.map).map((p) => ({ map: p.map }))])) };
   const text = JSON.stringify(shared);
   let sha = remote?.sha;
   if (!remoteData || text !== JSON.stringify({ ...remoteData, version })) {
     sha = await putFile(cfg, path, text, remote?.sha);
     report.sent++;
   }
-  await scene.setFlag(MODULE_ID, "atlas", { ...local, cells: shared.cells, ids: ATLAS_IDS, gen });
-  await scene.setFlag(MODULE_ID, "atlasSync", { sha, base: shared.cells });
+  await doc.update({ [`flags.${MODULE_ID}.atlas`]: { ...local, cells: shared.cells, ids: ATLAS_IDS, gen }, [`flags.${MODULE_ID}.atlasSync`]: { sha, base: shared.cells } });
 }
 
 export function registerSync() {

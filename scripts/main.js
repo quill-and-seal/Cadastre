@@ -6,7 +6,7 @@
  *   openManager()          : ouvre la liste des cartes
  *   openMap(entryOrId)     : ouvre une carte (entrée de journal ou son id)
  *   openLibrary()          : ouvre la bibliothèque d'assets
- *   openAtlas()            : ouvre l'atlas de la scène affichée (biomes par case, génération)
+ *   openAtlas()            : ouvre l'atlas (carte monde importée, grille, biomes par case, génération)
  *   synchronize()          : reçoit puis envoie atlas et cartes du dépôt GitHub partagé
  *   library.get()          : assets de la bibliothèque
  *   library.add(paths, o)  : ajoute des images (chemins dans les données de Foundry ; o : { kind, ppc })
@@ -49,7 +49,7 @@ Hooks.once("init", () => {
   }
   game.modules.get(MODULE_ID).api = {
     openManager: () => CadastreManagerApp.open(),
-    // Atlas de la scène affichée (carte monde) : peindre les biomes des cases, générer leurs cartes.
+    // Atlas : carte monde importée, sa grille, les biomes des cases, la génération de leurs cartes.
     openAtlas: () => AtlasApp.open(),
     // Atlas et cartes partagés entre mondes par un dépôt GitHub (voir sync.js).
     synchronize,

@@ -357,13 +357,14 @@ export class CadastreSyncApp extends ApplicationV2 {
   static async #onSyncAll(event, target) {
     target.disabled = true;
     try {
-      const atlasOpen = AtlasApp.instance?.rendered;
-      if (atlasOpen) await AtlasApp.instance.close();
+      // L'atlas ouvert est fermé puis rouvert : il relit les cases reçues.
+      const atlasDoc = AtlasApp.instance?.rendered ? AtlasApp.instance.atlas.doc : null;
+      if (atlasDoc) await AtlasApp.instance.close();
       const r = await synchronize();
       ui.notifications.info(t("CADASTRE.Sync.Done", { received: r.received, sent: r.sent }));
       if (r.conflicts.length) ui.notifications.warn(t("CADASTRE.Sync.Conflicts", { names: r.conflicts.join(", ") }), { permanent: true });
       if (r.otherVersion) ui.notifications.warn(t("CADASTRE.Sync.OtherVersion", { version: r.otherVersion }));
-      if (atlasOpen) AtlasApp.open();
+      if (atlasDoc) AtlasApp.openDoc(atlasDoc);
     } catch (error) {
       ui.notifications.error(error.message);
     }

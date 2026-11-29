@@ -1,16 +1,19 @@
 /**
- * Atlas : sur une scène de carte monde (grille hexagonale ou carrée réglée dans Foundry), on peint
+ * Atlas : une grande fenêtre, comme l'éditeur de cartes. On y importe l'image d'une carte monde, on
+ * règle la grille par-dessus (hexagones ou carrés, échelle mesurée sur l'image, décalage), on peint
  * un biome par case, à la main ou d'après les couleurs de l'image, puis on génère la carte Cadastre
- * (et sa scène) d'une case. Données : drapeau « atlas » de la scène monde.
- *   { v, key, rows, cols, i0, j0, ids: [biome par code], cells: base64 (un octet par case),
- *     rules: [[couleur, code]], tol, gen: { "i,j": [{ map, scene, entry }] } }
+ * (et sa scène) d'une case. La carte monde ne devient une scène Foundry que si on le demande.
+ * Données : drapeau « atlas » d'une entrée de journal (dossier Cadastre).
+ *   { v: 2, key, src, img: [w, h], grid: { type: hexr|hexq|square, size (px de l'image), x, y }, caseKm,
+ *     rows, cols, i0, j0, ids: [biome par code], cells: base64 (un octet par case),
+ *     rules: [[couleur, code]], tol, gen: { "i,j": [{ map, scene, entry }] }, scene }
  * key : nom de l'atlas, le même dans tous les mondes qui le partagent (synchro, graines).
  */
 import { MODULE_ID } from "./constants.js";
 import { BIOMES, applyBiome } from "./biomes.js";
 import { mulberry32 } from "./catalog.js";
 import { createMap, isEmpty } from "./model.js";
-import { createMapEntry, saveMap, readMap } from "./storage.js";
+import { createMapEntry, saveMap, readMap, ensureFolder } from "./storage.js";
 import { exportMap } from "./export.js";
 
 /** Codes des cases : 0 rien, 1 eau, puis les biomes de Cadastre. */
@@ -66,88 +69,135 @@ export function placeSeed(key, i, j, n) {
   return h >>> 0;
 }
 
-/**
- * Grille d'après une distance mesurée sur l'image : px pixels font km kilomètres, une case fait caseKm.
- * Sous la taille minimale de Foundry, la scène est agrandie d'autant (scale), l'image garde ses proportions.
- */
-export function gridFromMeasure(px, km, caseKm, minSize = 20) {
-  const size = (px / km) * caseKm;
-  const scale = size < minSize ? minSize / size : 1;
-  return { size: Math.round(size * scale), scale };
-}
-
-/** Nouvel atlas : une scène avec l'image de référence et sa grille à l'échelle, ouverte puis éditée. */
-async function newAtlasDialog() {
-  const { DialogV2 } = foundry.applications.api, G = CONST.GRID_TYPES;
-  const FP = foundry.applications.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
-  const useCurrent = canvas.ready && canvas.scene && !canvas.scene.getFlag(MODULE_ID, "atlas");
-  const content = `<div class="cad-atlas-new">
-    <label>${esc(t("CADASTRE.Atlas.New.Name"))} <input type="text" name="name" value="${esc(t("CADASTRE.Atlas.New.DefaultName"))}"></label>
-    <label>${esc(t("CADASTRE.Atlas.New.Image"))} <span class="cad-atlas-pick"><input type="text" name="src" placeholder="worlds/…/carte.webp"><button type="button" data-pick><i class="fa-solid fa-file-image"></i></button></span></label>
-    <label>${esc(t("CADASTRE.Atlas.New.Grid"))} <select name="grid">
-      <option value="${G.HEXODDR}">${esc(t("CADASTRE.Atlas.New.HexRows"))}</option>
-      <option value="${G.HEXODDQ}">${esc(t("CADASTRE.Atlas.New.HexCols"))}</option>
-      <option value="${G.SQUARE}">${esc(t("CADASTRE.Atlas.New.Square"))}</option></select></label>
-  </div>`;
-  const buttons = [{ action: "create", label: t("CADASTRE.Atlas.New.Create"), icon: "fa-solid fa-earth-europe", default: true, callback: (e, b) => Object.fromEntries(new FormData(b.form)) }];
-  if (useCurrent) buttons.push({ action: "current", label: t("CADASTRE.Atlas.New.UseCurrent"), icon: "fa-solid fa-map" });
-  const res = await DialogV2.wait({
-    window: { title: t("CADASTRE.Atlas.New.Title"), icon: "fa-solid fa-earth-europe" },
-    position: { width: 460 },
-    content, buttons, rejectClose: false,
-    render: (event, dialog) => {
-      const root = dialog.element ?? dialog;
-      root.querySelector("[data-pick]")?.addEventListener("click", () => {
-        const input = root.querySelector("[name=src]");
-        new FP({ type: "image", current: input.value, callback: (path) => { input.value = path; } }).render(true);
-      });
-    }
-  });
-  if (res === "current") return AtlasApp.openHere();
-  if (!res || typeof res !== "object") return;
-  const src = String(res.src ?? "").trim(), grid = Number(res.grid);
-  if (!src) return ui.notifications.warn(t("CADASTRE.Atlas.New.NoImage"));
-  const img = await new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
-  if (!img?.naturalWidth) return ui.notifications.error(t("CADASTRE.Atlas.New.BadImage"));
-  // Grille provisoire (une quarantaine de cases en largeur) : l'échelle se règle ensuite dans l'Atlas.
-  const size = Math.max(CONST.GRID_MIN_SIZE ?? 20, Math.round(img.naturalWidth / 40));
-  const name = String(res.name ?? "").trim() || t("CADASTRE.Atlas.New.DefaultName");
-  const scene = await Scene.implementation.create({
-    name, width: img.naturalWidth, height: img.naturalHeight, padding: 0.05, background: { src },
-    grid: { type: grid, size, distance: 5, units: "km" }, tokenVision: false,
-    flags: { [MODULE_ID]: { atlas: { key: atlasKey(name) } } }
-  });
-  await scene.view();
-  if (canvas.scene?.id !== scene.id) await new Promise((ok) => Hooks.once("canvasReady", ok));
-  AtlasApp.openHere({ scaleFirst: true });
-}
 
 /* -------------------------------------------- */
-/*  Atlas d'une scène                           */
+/*  Grille (pure, testée)                       */
+/* -------------------------------------------- */
+// Une case fait size de centre à centre. hexr : hexagones pointe en haut, rangées impaires décalées
+// d'une demi-case à droite ; hexq : côté en haut, colonnes impaires décalées d'une demi-case vers le bas
+// (les grilles « impaires » de Foundry). x, y : coin haut gauche de la case 0·0, en px de l'image.
+
+const R3 = Math.sqrt(3);
+
+/** Période de la grille : la décaler d'autant redonne la même grille (parité des rangées comprise). */
+export function gridPeriod(g) {
+  if (g.type === "square") return [g.size, g.size];
+  return g.type === "hexq" ? [g.size * R3, g.size] : [g.size, g.size * R3];
+}
+
+export function cellCenter(g, i, j) {
+  const s = g.size;
+  if (g.type === "square") return [g.x + (j + 0.5) * s, g.y + (i + 0.5) * s];
+  if (g.type === "hexq") return [g.x + s / R3 + j * s * R3 / 2, g.y + s / 2 + i * s + (j & 1) * s / 2];
+  return [g.x + s / 2 + j * s + (i & 1) * s / 2, g.y + s / R3 + i * s * R3 / 2];
+}
+
+/** Case sous un point : le centre le plus proche parmi les voisines de l'estimation. */
+export function cellAt(g, x, y) {
+  const s = g.size;
+  if (g.type === "square") return { i: Math.floor((y - g.y) / s), j: Math.floor((x - g.x) / s) };
+  const [ei, ej] = g.type === "hexq"
+    ? [Math.round((y - g.y - s / 2) / s), Math.round((x - g.x - s / R3) / (s * R3 / 2))]
+    : [Math.round((y - g.y - s / R3) / (s * R3 / 2)), Math.round((x - g.x - s / 2) / s)];
+  let best = null, bd = Infinity;
+  for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+    const [cx, cy] = cellCenter(g, ei + di, ej + dj), d = (cx - x) ** 2 + (cy - y) ** 2;
+    if (d < bd) { bd = d; best = { i: ei + di, j: ej + dj }; }
+  }
+  return best;
+}
+
+export function cellVertices(g, i, j) {
+  const [cx, cy] = cellCenter(g, i, j), s = g.size;
+  if (g.type === "square") return [cx - s / 2, cy - s / 2, cx + s / 2, cy - s / 2, cx + s / 2, cy + s / 2, cx - s / 2, cy + s / 2];
+  const r = s / R3, a0 = g.type === "hexq" ? 0 : -Math.PI / 2, out = [];
+  for (let k = 0; k < 6; k++) out.push(cx + r * Math.cos(a0 + k * Math.PI / 3), cy + r * Math.sin(a0 + k * Math.PI / 3));
+  return out;
+}
+
+/** Cases voisines (côté commun) : à une case de distance, centre à centre. */
+export function cellNeighbors(g, i, j) {
+  const [cx, cy] = cellCenter(g, i, j), out = [];
+  for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+    if (!di && !dj) continue;
+    const [x, y] = cellCenter(g, i + di, j + dj);
+    if (Math.hypot(x - cx, y - cy) < g.size * 1.05) out.push({ i: i + di, j: j + dj });
+  }
+  return out;
+}
+
+/** Cases qui couvrent l'image (avec une case de marge). */
+export function gridBounds(g, w, h) {
+  const pts = [[0, 0], [w, 0], [0, h], [w, h]].map(([x, y]) => cellAt(g, x, y));
+  const i0 = Math.min(...pts.map((p) => p.i)) - 1, j0 = Math.min(...pts.map((p) => p.j)) - 1;
+  return { i0, j0, rows: Math.max(...pts.map((p) => p.i)) + 2 - i0, cols: Math.max(...pts.map((p) => p.j)) + 2 - j0 };
+}
+
+/** Taille d'une case d'après une distance mesurée : px pixels de l'image font km, une case fait caseKm. */
+export const sizeFromMeasure = (px, km, caseKm) => (px / km) * caseKm;
+
+
+/* -------------------------------------------- */
+/*  Atlas (données d'une entrée de journal)     */
 /* -------------------------------------------- */
 
 const t = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 const esc = (s) => foundry.utils.escapeHTML?.(String(s)) ?? String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const biomeName = (code) => (code === 1 ? t("CADASTRE.Atlas.Water") : code ? t(`CADASTRE.Biomes.${ATLAS_IDS[code]}`) : t("CADASTRE.Atlas.None"));
-const colorOf = (code) => Number.parseInt((COLORS[ATLAS_IDS[code]] ?? "#888888").slice(1), 16);
 
-class Atlas {
-  constructor(scene) {
-    this.scene = scene;
-    const sr = canvas.dimensions.sceneRect, g = canvas.grid;
-    const a = g.getOffset({ x: sr.x, y: sr.y }), b = g.getOffset({ x: sr.x + sr.width - 1, y: sr.y + sr.height - 1 });
-    this.i0 = a.i - 1; this.j0 = a.j - 1;
-    this.rows = b.i - a.i + 3; this.cols = b.j - a.j + 3;
-    const f = scene.getFlag(MODULE_ID, "atlas") ?? {};
-    const same = f.rows === this.rows && f.cols === this.cols && f.i0 === this.i0 && f.j0 === this.j0;
-    // Codes enregistrés avec une autre liste de biomes : remis dans l'ordre actuel.
-    const remap = (f.ids ?? ATLAS_IDS).map((id) => Math.max(0, ATLAS_IDS.indexOf(id)));
-    this.cells = same ? decodeCells(f.cells, this.rows * this.cols).map((c) => remap[c] ?? 0) : new Uint8Array(this.rows * this.cols);
-    this.key = f.key ?? atlasKey(scene.name);
+export const isAtlasEntry = (e) => !!e?.flags?.[MODULE_ID]?.atlas?.key;
+
+/** Nouvelle entrée d'atlas (dossier Cadastre). data : ce qui est connu (synchro), le reste par défaut. */
+export async function createAtlasEntry(name, data = {}) {
+  const folder = await ensureFolder();
+  return CONFIG.JournalEntry.documentClass.create({
+    name, folder: folder?.id ?? null, ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.NONE },
+    flags: { [MODULE_ID]: { atlas: { v: 2, key: atlasKey(name), grid: { type: "hexr", size: 50, x: 0, y: 0 }, caseKm: 5, ...data } } }
+  });
+}
+
+export class Atlas {
+  constructor(doc) {
+    this.doc = doc;
+    const f = doc.getFlag(MODULE_ID, "atlas") ?? {};
+    this.key = f.key ?? atlasKey(doc.name);
+    this.src = f.src ?? "";
+    this.img = f.img ?? [1000, 800];
+    this.grid = { type: "hexr", size: 50, x: 0, y: 0, ...f.grid };
+    this.caseKm = f.caseKm ?? 5;
     this.rules = f.rules ?? DEFAULT_RULES.map((r) => [...r]);
     this.tol = f.tol ?? 70;
     this.gen = f.gen ?? {};
+    this.scene = f.scene ?? null;
     this.undo = [];
+    this.layout();
+    // Codes enregistrés avec une autre liste de biomes : remis dans l'ordre actuel.
+    if (f.cells && f.rows === this.rows && f.cols === this.cols && f.i0 === this.i0 && f.j0 === this.j0) {
+      const remap = (f.ids ?? ATLAS_IDS).map((id) => Math.max(0, ATLAS_IDS.indexOf(id)));
+      this.cells = decodeCells(f.cells, this.rows * this.cols).map((c) => remap[c] ?? 0);
+    }
+  }
+
+  /** Cases couvrant l'image ; les vertices sont gardés pour le dessin. */
+  layout() {
+    Object.assign(this, gridBounds(this.grid, this.img[0], this.img[1]));
+    this.cells = new Uint8Array(this.rows * this.cols);
+    this.verts = [];
+    for (let k = 0; k < this.cells.length; k++) { const { i, j } = this.offset(k); this.verts.push(cellVertices(this.grid, i, j)); }
+  }
+
+  /** Nouvelle grille (échelle, décalage, forme) : chaque nouvelle case prend le biome de l'ancienne sous son centre. */
+  regrid(grid) {
+    const old = { grid: this.grid, cells: this.cells, index: this.index.bind({ ...this }) };
+    const [px, py] = gridPeriod(grid);
+    this.grid = { ...grid, x: ((grid.x % px) + px) % px, y: ((grid.y % py) + py) % py };
+    this.layout();
+    for (let k = 0; k < this.cells.length; k++) {
+      const { i, j } = this.offset(k), [x, y] = cellCenter(this.grid, i, j), o = cellAt(old.grid, x, y), n = old.index(o.i, o.j);
+      if (n >= 0) this.cells[k] = old.cells[n];
+    }
+    this.undo = [];
+    // Les lieux générés gardent leur case (i, j) : ils ne suivent pas la grille.
   }
 
   index(i, j) {
@@ -159,7 +209,9 @@ class Atlas {
     return { i: this.i0 + Math.floor(k / this.cols), j: this.j0 + (k % this.cols) };
   }
 
-  neighbors = (k) => canvas.grid.getAdjacentOffsets(this.offset(k)).map(({ i, j }) => this.index(i, j)).filter((n) => n >= 0);
+  at(x, y) { const { i, j } = cellAt(this.grid, x, y); return this.index(i, j); }
+
+  neighbors = (k) => { const { i, j } = this.offset(k); return cellNeighbors(this.grid, i, j).map((o) => this.index(o.i, o.j)).filter((n) => n >= 0); };
 
   within(k, radius) {
     const seen = new Set([k]);
@@ -177,36 +229,32 @@ class Atlas {
     if (this.undo.length > 30) this.undo.shift();
   }
 
-  save() {
-    return this.scene.setFlag(MODULE_ID, "atlas", {
-      v: 1, key: this.key, rows: this.rows, cols: this.cols, i0: this.i0, j0: this.j0, ids: ATLAS_IDS,
-      cells: encodeCells(this.cells), rules: this.rules, tol: this.tol, gen: this.gen
-    });
+  data() {
+    return {
+      v: 2, key: this.key, src: this.src, img: this.img, grid: this.grid, caseKm: this.caseKm,
+      rows: this.rows, cols: this.cols, i0: this.i0, j0: this.j0, ids: ATLAS_IDS,
+      cells: encodeCells(this.cells), rules: this.rules, tol: this.tol, gen: this.gen, scene: this.scene
+    };
   }
 
-  /** Couleurs de l'image de fond, échantillonnées autour du centre de chaque case. */
-  async detect() {
-    const src = this.scene.background?.src;
-    if (!src) throw new Error(t("CADASTRE.Atlas.NoBackground"));
-    const img = await new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ko; im.src = src; });
-    const c = document.createElement("canvas");
-    c.width = img.naturalWidth; c.height = img.naturalHeight;
-    const g = c.getContext("2d", { willReadFrequently: true });
-    g.drawImage(img, 0, 0);
-    const data = g.getImageData(0, 0, c.width, c.height).data;
-    const sr = canvas.dimensions.sceneRect, sx = c.width / sr.width, sy = c.height / sr.height;
-    const k = canvas.grid.size * 0.25;
+  save() {
+    return this.doc.update({ [`flags.${MODULE_ID}.atlas`]: this.data() });
+  }
+
+  /** Couleurs de l'image, échantillonnées autour du centre de chaque case. */
+  detect(pixels) {
+    const { data, width, height } = pixels, k = this.grid.size * 0.25;
     this.pushUndo();
     for (let n = 0; n < this.cells.length; n++) {
-      const p = canvas.grid.getCenterPoint(this.offset(n));
-      let r = 0, gg = 0, b = 0, m = 0;
+      const { i, j } = this.offset(n), [cx, cy] = cellCenter(this.grid, i, j);
+      let r = 0, g = 0, b = 0, m = 0;
       for (const [dx, dy] of [[0, 0], [k, 0], [-k, 0], [0, k], [0, -k]]) {
-        const px = Math.round((p.x + dx - sr.x) * sx), py = Math.round((p.y + dy - sr.y) * sy);
-        if (px < 0 || py < 0 || px >= c.width || py >= c.height) continue;
-        const o = (py * c.width + px) * 4;
-        r += data[o]; gg += data[o + 1]; b += data[o + 2]; m++;
+        const px = Math.round(cx + dx), py = Math.round(cy + dy);
+        if (px < 0 || py < 0 || px >= width || py >= height) continue;
+        const o = (py * width + px) * 4;
+        r += data[o]; g += data[o + 1]; b += data[o + 2]; m++;
       }
-      this.cells[n] = m ? nearestRule([r / m, gg / m, b / m], this.rules, this.tol) : 0;
+      this.cells[n] = m ? nearestRule([r / m, g / m, b / m], this.rules, this.tol) : 0;
     }
   }
 
@@ -217,7 +265,7 @@ class Atlas {
     const places = this.gen[key] ?? [];
     const n = places.length;
     const map = createMap({
-      name: `${this.scene.name} — ${i}·${j}${n ? ` (${n + 1})` : ""}`,
+      name: `${this.doc.name} — ${i}·${j}${n ? ` (${n + 1})` : ""}`,
       width: game.settings.get(MODULE_ID, "atlasMapWidth"),
       height: game.settings.get(MODULE_ID, "atlasMapHeight")
     });
@@ -232,52 +280,24 @@ class Atlas {
     await this.save();
     return scene;
   }
-}
 
-/* -------------------------------------------- */
-/*  Calque : cases peintes sur la scène         */
-/* -------------------------------------------- */
-
-class AtlasOverlay {
-  constructor(atlas) {
-    this.atlas = atlas;
-    this.alpha = 0.5;
-    this.gfx = new PIXI.Graphics();
-    this.gfx.eventMode = "none";
-    canvas.interface.addChild(this.gfx);
-    this.verts = new Map();
-  }
-
-  poly(k) {
-    let v = this.verts.get(k);
-    if (!v) { v = canvas.grid.getVertices(this.atlas.offset(k)).flatMap((p) => [p.x, p.y]); this.verts.set(k, v); }
-    return v;
-  }
-
-  /** Tout redessiner (détection, pot, annuler) ; ks : seulement ces cases, par-dessus. */
-  draw(ks = null) {
-    const { cells, gen } = this.atlas, g = this.gfx;
-    if (!ks) g.clear();
-    for (const k of ks ?? cells.keys()) {
-      if (!cells[k]) continue;
-      g.beginFill(colorOf(cells[k]), this.alpha).drawPolygon(this.poly(k)).endFill();
-    }
-    if (!ks) {
-      // Cases générées : un point doré ; case choisie : contour.
-      for (const key of Object.keys(gen)) {
-        const [i, j] = key.split(",").map(Number), p = canvas.grid.getCenterPoint({ i, j });
-        g.beginFill(0xd6a84a, 1).drawCircle(p.x, p.y, canvas.grid.size * 0.15).endFill();
-      }
-      if (this.selected >= 0) g.lineStyle(4, 0xd6a84a, 1).drawPolygon(this.poly(this.selected)).lineStyle(0);
-      // Distance mesurée pour l'échelle : un trait rouge entre les deux clics.
-      const [a, b] = this.measure ?? [];
-      if (a) g.beginFill(0xd03030, 1).drawCircle(a.x, a.y, 6).endFill();
-      if (b) g.lineStyle(3, 0xd03030, 1).moveTo(a.x, a.y).lineTo(b.x, b.y).lineStyle(0).beginFill(0xd03030, 1).drawCircle(b.x, b.y, 6).endFill();
-    }
-  }
-
-  destroy() {
-    if (!this.gfx.destroyed) this.gfx.destroy();
+  /**
+   * La carte monde en scène Foundry : même image, même grille. Foundry veut des cases entières (et pas
+   * trop petites) : la scène est mise à l'échelle d'autant ; l'image est décalée d'une période au plus
+   * pour que la grille de la scène tombe sur celle de l'atlas.
+   */
+  async createScene() {
+    const g = this.grid, S = Math.max(CONST.GRID_MIN_SIZE ?? 20, Math.round(g.size)), f = S / g.size;
+    const [px, py] = gridPeriod(g), u0 = g.x % px ? (g.x % px) - px : 0, v0 = g.y % py ? (g.y % py) - py : 0;
+    const type = { hexr: CONST.GRID_TYPES.HEXODDR, hexq: CONST.GRID_TYPES.HEXODDQ, square: CONST.GRID_TYPES.SQUARE }[g.type];
+    const scene = await Scene.implementation.create({
+      name: this.doc.name, width: Math.round(this.img[0] * f), height: Math.round(this.img[1] * f), padding: 0,
+      background: { src: this.src, offsetX: Math.round(-u0 * f), offsetY: Math.round(-v0 * f) },
+      grid: { type, size: S, distance: this.caseKm, units: "km" }, tokenVision: false
+    });
+    this.scene = scene.id;
+    await this.save();
+    return scene;
   }
 }
 
@@ -286,19 +306,23 @@ class AtlasOverlay {
 /* -------------------------------------------- */
 
 // Hors de Foundry (tests), une classe vide suffit.
-const ApplicationV2 = globalThis.foundry?.applications.api.ApplicationV2 ?? class {};
+const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
+const PAINT_TOOLS = ["brush", "fill", "erase", "pick", "select"];
+const GRID_TYPES = ["hexr", "hexq", "square"];
+const loadImage = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+const filePicker = (current, callback) => {
+  const FP = foundry.applications.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
+  new FP({ type: "image", current, callback }).render(true);
+};
 
 export class AtlasApp extends ApplicationV2 {
   static instance = null;
-
-  // Champs privés : ApplicationV2 a déjà ses propres _tearDown, etc. (un même nom casse sa fermeture).
-  #tearDownHook; #down; #move; #up;
 
   static DEFAULT_OPTIONS = {
     id: "cadastre-atlas",
     classes: ["cadastre-atlas"],
     window: { title: "CADASTRE.Atlas.Title", icon: "fa-solid fa-earth-europe", resizable: true },
-    position: { width: 340, height: 760 },
+    position: { width: 1400, height: 860 },
     actions: {
       tool: AtlasApp.#onTool,
       biome: AtlasApp.#onBiome,
@@ -306,216 +330,446 @@ export class AtlasApp extends ApplicationV2 {
       detect: AtlasApp.#onDetect,
       undo: AtlasApp.#onUndo,
       generate: AtlasApp.#onGenerate,
+      openPlace: AtlasApp.#onOpenPlace,
       applyScale: AtlasApp.#onApplyScale,
-      newAtlas: async function () { await this.close(); return newAtlasDialog(); },
-      openPlace: AtlasApp.#onOpenPlace
+      changeImage: AtlasApp.#onChangeImage,
+      scene: AtlasApp.#onScene,
+      fit: function () { this.#fit(); this.#draw(); },
+      newAtlas: async function () { await this.close(); return AtlasApp.create(); }
     }
   };
 
-  /** Atlas de la scène affichée si elle en a un ; sinon, en créer un (image de référence et échelle). */
-  static open() {
+  /** Le seul atlas du monde, ou au choix ; sans atlas, en crée un. */
+  static async open() {
     if (!game.user.isGM) return ui.notifications.warn(t("CADASTRE.GMOnly"));
     if (this.instance?.rendered) return this.instance.bringToFront();
-    if (!canvas.ready || !canvas.scene?.getFlag(MODULE_ID, "atlas")) return newAtlasDialog();
-    return this.openHere();
+    const docs = game.journal.filter(isAtlasEntry);
+    if (!docs.length) return this.create();
+    if (docs.length === 1) return this.openDoc(docs[0]);
+    const res = await foundry.applications.api.DialogV2.wait({
+      window: { title: t("CADASTRE.Atlas.Title"), icon: "fa-solid fa-earth-europe" },
+      content: `<select name="atlas" style="width:100%">${docs.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join("")}</select>`,
+      buttons: [
+        { action: "open", label: t("CADASTRE.Atlas.Open"), icon: "fa-solid fa-folder-open", default: true, callback: (e, b) => b.form.elements.atlas.value },
+        { action: "new", label: t("CADASTRE.Atlas.New.Button"), icon: "fa-solid fa-plus" }
+      ],
+      rejectClose: false
+    });
+    if (res === "new") return this.create();
+    const doc = game.journal.get(res);
+    if (doc) this.openDoc(doc);
   }
 
-  /** Atlas sur la scène affichée, telle qu'elle est. */
-  static openHere({ scaleFirst = false } = {}) {
-    if (!canvas.ready || !canvas.scene) return ui.notifications.warn(t("CADASTRE.Atlas.NoScene"));
-    if (this.instance?.rendered) return this.instance.bringToFront();
-    this.instance = new this();
-    if (scaleFirst) this.instance.tool = "measure";
+  static openDoc(doc, options = {}) {
+    if (this.instance?.rendered) {
+      if (this.instance.atlas.doc === doc) return this.instance.bringToFront();
+      this.instance.close();
+    }
+    this.instance = new this({ doc, ...options });
     return this.instance.render({ force: true });
+  }
+
+  /** Nouvel atlas : un nom, une image, une forme de grille. L'échelle se règle ensuite dans la fenêtre. */
+  static async create() {
+    const res = await foundry.applications.api.DialogV2.wait({
+      window: { title: t("CADASTRE.Atlas.New.Title"), icon: "fa-solid fa-earth-europe" },
+      position: { width: 460 },
+      content: `<div class="cad-atlas-new">
+        <label>${esc(t("CADASTRE.Atlas.New.Name"))} <input type="text" name="name" value="${esc(t("CADASTRE.Atlas.New.DefaultName"))}"></label>
+        <label>${esc(t("CADASTRE.Atlas.New.Image"))} <span class="cad-atlas-pick"><input type="text" name="src" placeholder="worlds/…/carte.webp"><button type="button" data-pick><i class="fa-solid fa-file-image"></i></button></span></label>
+        <label>${esc(t("CADASTRE.Atlas.Grid.Type"))} <select name="type">${GRID_TYPES.map((g) => `<option value="${g}">${esc(t(`CADASTRE.Atlas.Grid.${g}`))}</option>`).join("")}</select></label>
+      </div>`,
+      buttons: [{ action: "create", label: t("CADASTRE.Atlas.New.Create"), icon: "fa-solid fa-earth-europe", default: true, callback: (e, b) => Object.fromEntries(new FormData(b.form)) }],
+      rejectClose: false,
+      render: (event, dialog) => {
+        const root = dialog.element ?? dialog;
+        root.querySelector("[data-pick]")?.addEventListener("click", () => {
+          const input = root.querySelector("[name=src]");
+          filePicker(input.value, (path) => { input.value = path; });
+        });
+      }
+    });
+    if (!res || typeof res !== "object") return;
+    const src = String(res.src ?? "").trim();
+    if (!src) return ui.notifications.warn(t("CADASTRE.Atlas.New.NoImage"));
+    const img = await loadImage(src);
+    if (!img?.naturalWidth) return ui.notifications.error(t("CADASTRE.Atlas.New.BadImage"));
+    const name = String(res.name ?? "").trim() || t("CADASTRE.Atlas.New.DefaultName");
+    // Grille provisoire d'une quarantaine de cases en largeur.
+    const doc = await createAtlasEntry(name, { src, img: [img.naturalWidth, img.naturalHeight], grid: { type: GRID_TYPES.includes(res.type) ? res.type : "hexr", size: img.naturalWidth / 40, x: 0, y: 0 } });
+    return this.openDoc(doc, { fresh: true });
   }
 
   constructor(options = {}) {
     super(options);
-    this.atlas = new Atlas(canvas.scene);
-    this.overlay = new AtlasOverlay(this.atlas);
-    this.overlay.selected = -1;
-    this.overlay.draw();
-    this.tool = "brush";
+    this.atlas = new Atlas(options.doc);
+    this.tool = options.fresh ? "measure" : "brush";
     this.paint = 2;
     this.radius = 1;
-    this.#listen();
-    this.#tearDownHook = Hooks.on("canvasTearDown", () => this.close());
+    this.alpha = 0.5;
+    this.selected = -1;
+    this.measure = null;
   }
 
-  /** Clic gauche sur la scène : peindre, remplir, prendre une couleur ou choisir une case. */
-  #listen() {
-    const view = canvas.app.view;
-    let painting = false, stroke = new Set();
-    const at = (e) => {
-      const p = canvas.canvasCoordinatesFromClient({ x: e.clientX, y: e.clientY });
-      const { i, j } = canvas.grid.getOffset(p);
-      return [this.atlas.index(i, j), p];
-    };
-    const paintAt = (k) => {
-      if (k < 0) return;
-      const ks = this.atlas.within(k, this.radius).filter((n) => !stroke.has(n));
-      for (const n of ks) { stroke.add(n); this.atlas.cells[n] = this.tool === "erase" ? 0 : this.paint; }
-      if (this.tool === "erase") this.overlay.draw(); else this.overlay.draw(ks);
-    };
-    this.#down = async (e) => {
-      if (e.button !== 0) return;
-      e.stopImmediatePropagation(); e.preventDefault();
-      const [k, p] = at(e);
-      if (this.tool === "measure") {
-        const m = this.overlay.measure;
-        this.overlay.measure = !m || m.length === 2 ? [{ x: p.x, y: p.y }] : [m[0], { x: p.x, y: p.y }];
-        this.overlay.draw();
-        return this.render();
-      }
-      if (this.tool === "select") { this.overlay.selected = k; this.overlay.draw(); return this.render(); }
-      if (this.tool === "pick") return this.#pick(p);
-      if (k < 0) return;
-      this.atlas.pushUndo();
-      if (this.tool === "fill") { floodFill(this.atlas.cells, k, this.paint, this.atlas.neighbors); this.overlay.draw(); return this.#save(); }
-      painting = true; stroke = new Set(); paintAt(k);
-    };
-    this.#move = (e) => { if (painting) { e.stopImmediatePropagation(); paintAt(at(e)[0]); } };
-    this.#up = () => { if (painting) { painting = false; this.overlay.draw(); this.#save(); } };
-    view.addEventListener("pointerdown", this.#down, { capture: true });
-    view.addEventListener("pointermove", this.#move, { capture: true });
-    window.addEventListener("pointerup", this.#up, { capture: true });
+  get title() {
+    return `${t("CADASTRE.Atlas.Title")} — ${this.atlas.doc.name}`;
   }
 
-  #save = foundry.utils.debounce(() => this.atlas.save(), 600);
+  /* ---------- Vue : l'image et la grille ---------- */
 
-  async #pick(p) {
-    // Pipette : la couleur de l'image de fond sous le curseur devient une règle (biome à peindre).
-    const src = this.atlas.scene.background?.src;
-    if (!src) return ui.notifications.warn(t("CADASTRE.Atlas.NoBackground"));
-    const img = await new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.src = src; });
-    const sr = canvas.dimensions.sceneRect, c = document.createElement("canvas");
-    c.width = c.height = 1;
-    c.getContext("2d").drawImage(img, ((p.x - sr.x) / sr.width) * img.naturalWidth, ((p.y - sr.y) / sr.height) * img.naturalHeight, 1, 1, 0, 0, 1, 1);
-    const d = c.getContext("2d").getImageData(0, 0, 1, 1).data;
-    this.atlas.rules.push([`#${[0, 1, 2].map((k) => d[k].toString(16).padStart(2, "0")).join("")}`, this.paint]);
-    this.#save(); this.render();
+  #view = { s: 1, x: 0, y: 0 };
+  #image = null;
+  #pixels = null;
+  #drag = null;
+  #frame = 0;
+  #ro = null;
+  #dirty = false;
+  #sized = false;
+  #msg = null;
+  #up = (e) => this.#pointerUp(e);
+
+  #setupView(content) {
+    const view = content.querySelector(".cad-atlas-view");
+    this.cv = view.querySelector("canvas");
+    this.ctx = this.cv.getContext("2d");
+    this.#msg = view.querySelector(".cad-atlas-msg");
+    this.#ro = new ResizeObserver(() => { this.#resize(); if (!this.#sized) { this.#sized = true; this.#fit(); } this.#draw(); });
+    this.#ro.observe(view);
+    this.cv.addEventListener("pointerdown", (e) => this.#pointerDown(e));
+    this.cv.addEventListener("pointermove", (e) => this.#pointerMove(e));
+    this.cv.addEventListener("wheel", (e) => this.#wheel(e), { passive: false });
+    this.cv.addEventListener("contextmenu", (e) => e.preventDefault());
+    window.addEventListener("pointerup", this.#up);
+    content.addEventListener("change", (e) => this.#onChange(e.target));
+    this.#loadImage();
   }
 
-  async close(options) {
-    const v = canvas.app?.view;
-    v?.removeEventListener("pointerdown", this.#down, { capture: true });
-    v?.removeEventListener("pointermove", this.#move, { capture: true });
-    window.removeEventListener("pointerup", this.#up, { capture: true });
-    Hooks.off("canvasTearDown", this.#tearDownHook);
-    this.overlay.destroy();
-    AtlasApp.instance = null;
-    return super.close(options);
+  async #loadImage() {
+    const a = this.atlas, msg = this.#msg;
+    this.#image = null; this.#pixels = null;
+    const img = a.src ? await loadImage(a.src) : null;
+    msg.textContent = img ? "" : t("CADASTRE.Atlas.NoImage", { src: a.src || "—" });
+    if (!img) return this.#draw();
+    this.#image = img;
+    // Image remplacée (ou d'une autre taille chez un autre MJ) : la grille garde son échelle.
+    if (img.naturalWidth !== a.img[0] || img.naturalHeight !== a.img[1]) {
+      a.img = [img.naturalWidth, img.naturalHeight];
+      a.regrid(a.grid);
+      this.#changed(true);
+    }
+    this.#fit();
+    this.#draw();
   }
+
+  /** Pixels de l'image (détection, pipette), lus une fois. */
+  #imageData() {
+    if (!this.#image) throw new Error(t("CADASTRE.Atlas.NoImage", { src: this.atlas.src || "—" }));
+    if (!this.#pixels) {
+      const c = document.createElement("canvas");
+      c.width = this.#image.naturalWidth; c.height = this.#image.naturalHeight;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      g.drawImage(this.#image, 0, 0);
+      this.#pixels = g.getImageData(0, 0, c.width, c.height);
+    }
+    return this.#pixels;
+  }
+
+  #resize() {
+    const r = this.cv.parentElement.getBoundingClientRect(), d = devicePixelRatio || 1;
+    this.cv.width = Math.max(1, Math.round(r.width * d)); this.cv.height = Math.max(1, Math.round(r.height * d));
+  }
+
+  #fit() {
+    const r = this.cv.parentElement.getBoundingClientRect(), [w, h] = this.atlas.img;
+    const s = Math.min(r.width / w, r.height / h) * 0.96;
+    this.#view = { s, x: (r.width - w * s) / 2, y: (r.height - h * s) / 2 };
+  }
+
+  #toImage(e) {
+    const r = this.cv.getBoundingClientRect(), v = this.#view;
+    return { x: (e.clientX - r.left - v.x) / v.s, y: (e.clientY - r.top - v.y) / v.s };
+  }
+
+  #draw() {
+    if (this.#frame || !this.ctx) return;
+    this.#frame = requestAnimationFrame(() => { this.#frame = 0; this.#paint(); });
+  }
+
+  #paint() {
+    const { ctx, cv } = this, a = this.atlas, v = this.#view, d = devicePixelRatio || 1;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#1b1a17"; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(d * v.s, 0, 0, d * v.s, d * v.x, d * v.y);
+    if (this.#image) ctx.drawImage(this.#image, 0, 0, a.img[0], a.img[1]);
+    else { ctx.strokeStyle = "#777"; ctx.lineWidth = 2 / v.s; ctx.strokeRect(0, 0, a.img[0], a.img[1]); }
+    // Pendant qu'on déplace la grille : elle suit la souris, l'image reste.
+    const g = this.#drag?.grid;
+    if (g) ctx.translate(g.dx, g.dy);
+    const poly = (k) => { const p = a.verts[k]; ctx.moveTo(p[0], p[1]); for (let n = 2; n < p.length; n += 2) ctx.lineTo(p[n], p[n + 1]); ctx.closePath(); };
+    const byCode = new Map();
+    for (let k = 0; k < a.cells.length; k++) if (a.cells[k]) (byCode.get(a.cells[k]) ?? byCode.set(a.cells[k], []).get(a.cells[k])).push(k);
+    ctx.globalAlpha = this.alpha;
+    for (const [code, ks] of byCode) { ctx.beginPath(); for (const k of ks) poly(k); ctx.fillStyle = COLORS[ATLAS_IDS[code]] ?? "#888"; ctx.fill(); }
+    ctx.globalAlpha = 1;
+    // Lignes de la grille, si les cases sont assez grandes à l'écran.
+    if (a.grid.size * v.s >= 6) {
+      ctx.beginPath(); for (let k = 0; k < a.verts.length; k++) poly(k);
+      ctx.lineWidth = 1 / v.s; ctx.strokeStyle = g || this.tool === "measure" ? "rgba(255,240,200,0.7)" : "rgba(0,0,0,0.35)"; ctx.stroke();
+    }
+    // Lieux générés : un point doré ; case choisie : contour.
+    ctx.fillStyle = "#d6a84a";
+    for (const key of Object.keys(a.gen)) {
+      const [i, j] = key.split(",").map(Number), [x, y] = cellCenter(a.grid, i, j);
+      ctx.beginPath(); ctx.arc(x, y, a.grid.size * 0.15, 0, Math.PI * 2); ctx.fill();
+    }
+    if (this.selected >= 0) { ctx.beginPath(); poly(this.selected); ctx.lineWidth = 3 / v.s; ctx.strokeStyle = "#d6a84a"; ctx.stroke(); }
+    if (g) ctx.translate(-g.dx, -g.dy);
+    // Distance mesurée pour l'échelle.
+    const [p, q] = this.measure ?? [];
+    ctx.fillStyle = ctx.strokeStyle = "#e04040"; ctx.lineWidth = 3 / v.s;
+    if (p) { ctx.beginPath(); ctx.arc(p.x, p.y, 5 / v.s, 0, Math.PI * 2); ctx.fill(); }
+    if (q) { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.beginPath(); ctx.arc(q.x, q.y, 5 / v.s, 0, Math.PI * 2); ctx.fill(); }
+  }
+
+  /* ---------- Souris ---------- */
+
+  #pointerDown(e) {
+    const a = this.atlas;
+    if (e.button === 1 || e.button === 2) {
+      this.#drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: this.#view.x, vy: this.#view.y };
+      return e.preventDefault();
+    }
+    if (e.button !== 0) return;
+    const p = this.#toImage(e), k = a.at(p.x, p.y);
+    if (this.tool === "measure") {
+      this.measure = !this.measure || this.measure.length === 2 ? [p] : [this.measure[0], p];
+      this.#draw();
+      return this.render();
+    }
+    if (this.tool === "move") { this.#drag = { grid: { sx: e.clientX, sy: e.clientY, dx: 0, dy: 0 } }; return; }
+    if (this.tool === "select") { this.selected = k; this.#draw(); return this.render(); }
+    if (this.tool === "pick") return this.#pick(p);
+    if (k < 0) return;
+    a.pushUndo();
+    if (this.tool === "fill") { floodFill(a.cells, k, this.paint, a.neighbors); this.#changed(); return this.#draw(); }
+    this.#drag = { paint: new Set() };
+    this.#paintAt(k);
+  }
+
+  #pointerMove(e) {
+    const dr = this.#drag;
+    if (!dr) return;
+    if (dr.pan) { this.#view.x = dr.vx + e.clientX - dr.sx; this.#view.y = dr.vy + e.clientY - dr.sy; return this.#draw(); }
+    if (dr.grid) { dr.grid.dx = (e.clientX - dr.grid.sx) / this.#view.s; dr.grid.dy = (e.clientY - dr.grid.sy) / this.#view.s; return this.#draw(); }
+    if (dr.paint) { const p = this.#toImage(e); this.#paintAt(this.atlas.at(p.x, p.y)); }
+  }
+
+  #pointerUp() {
+    const dr = this.#drag;
+    this.#drag = null;
+    if (!dr) return;
+    if (dr.grid) {
+      const a = this.atlas;
+      if (dr.grid.dx || dr.grid.dy) { a.regrid({ ...a.grid, x: a.grid.x + dr.grid.dx, y: a.grid.y + dr.grid.dy }); this.selected = -1; this.#changed(true); }
+      this.#draw();
+      return this.render();
+    }
+    if (dr.paint) this.#changed();
+  }
+
+  #paintAt(k) {
+    if (k < 0) return;
+    const set = this.#drag.paint, a = this.atlas;
+    for (const n of a.within(k, this.radius)) { if (set.has(n)) continue; set.add(n); a.cells[n] = this.tool === "erase" ? 0 : this.paint; }
+    this.#draw();
+  }
+
+  #wheel(e) {
+    e.preventDefault();
+    const r = this.cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, v = this.#view;
+    const s = Math.min(40, Math.max(0.02, v.s * Math.exp(-e.deltaY * 0.0015)));
+    this.#view = { s, x: mx - ((mx - v.x) * s) / v.s, y: my - ((my - v.y) * s) / v.s };
+    this.#draw();
+  }
+
+  /** Pipette : la couleur de l'image sous le curseur devient une règle (pour le biome choisi). */
+  #pick(p) {
+    try {
+      const { data, width, height } = this.#imageData(), x = Math.round(p.x), y = Math.round(p.y);
+      if (x < 0 || y < 0 || x >= width || y >= height) return;
+      const o = (y * width + x) * 4;
+      this.atlas.rules.push([`#${[0, 1, 2].map((n) => data[o + n].toString(16).padStart(2, "0")).join("")}`, this.paint]);
+      this.#changed(); this.render();
+    } catch (error) { ui.notifications.error(error.message); }
+  }
+
+  /** Enregistre (tout de suite si la grille a changé, sinon un peu après). */
+  #changed(now = false) {
+    this.#dirty = true;
+    if (now) return this.#flush();
+    this.#later();
+  }
+  #later = globalThis.foundry?.utils?.debounce?.(() => this.#flush(), 800) ?? (() => {});
+  async #flush() {
+    if (!this.#dirty) return;
+    this.#dirty = false;
+    await this.atlas.save();
+  }
+
+  /* ---------- Panneau ---------- */
 
   async _renderHTML() {
-    const a = this.atlas, k = this.overlay.selected;
-    const tools = ["brush", "fill", "erase", "pick", "select"].map((id) =>
-      `<button type="button" data-action="tool" data-tool="${id}" class="${id === this.tool ? "active" : ""}">${esc(t(`CADASTRE.Atlas.Tools.${id}`))}</button>`).join("");
+    const root = document.createElement("div");
+    root.className = "cad-atlas-root";
+    root.innerHTML = `<div class="cad-atlas-view"><canvas></canvas><div class="cad-atlas-msg"></div>
+        <div class="cad-atlas-help">${esc(t("CADASTRE.Atlas.Help"))}</div></div>
+      <div class="cad-atlas-side cad-atlas">${this.#panel()}</div>`;
+    return root;
+  }
+
+  _replaceHTML(result, content) {
+    const side = content.querySelector(".cad-atlas-side");
+    if (side) {
+      const next = result.querySelector(".cad-atlas-side"), top = side.scrollTop;
+      side.replaceWith(next);
+      next.scrollTop = top;
+      return;
+    }
+    content.replaceChildren(result);
+    this.#setupView(content);
+  }
+
+  #panel() {
+    const a = this.atlas, k = this.selected, g = a.grid;
+    const btn = (action, label, { icon, cls = "", data = "" } = {}) => `<button type="button" data-action="${action}" ${data} class="${cls}">${icon ? `<i class="fa-solid ${icon}"></i> ` : ""}${esc(label)}</button>`;
+    const tools = PAINT_TOOLS.map((id) => btn("tool", t(`CADASTRE.Atlas.Tools.${id}`), { cls: id === this.tool ? "active" : "", data: `data-tool="${id}"` })).join("");
     const biomes = ATLAS_IDS.map((id, code) => code ? `<button type="button" data-action="biome" data-code="${code}" class="cad-atlas-bio ${code === this.paint ? "active" : ""}"><span style="background:${COLORS[id] ?? "#888"}"></span>${esc(biomeName(code))}</button>` : "").join("");
     const opts = (sel) => ATLAS_IDS.map((id, code) => `<option value="${code}" ${code === sel ? "selected" : ""}>${esc(biomeName(code))}</option>`).join("");
     const rules = a.rules.map(([c, code], n) => `<div class="cad-atlas-rule"><input type="color" name="ruleColor" data-n="${n}" value="${esc(c)}"><select name="ruleBiome" data-n="${n}">${opts(code)}</select><button type="button" data-action="delRule" data-n="${n}">×</button></div>`).join("");
+    const m = this.measure, px = m?.length === 2 ? Math.hypot(m[1].x - m[0].x, m[1].y - m[0].y) : 0;
+    const num = (name, value, step = "any") => `<input type="number" name="${name}" step="${step}" value="${esc(+Number(value).toFixed(2))}">`;
     let cell = `<p class="cad-note">${esc(t("CADASTRE.Atlas.PickCell"))}</p>`;
     if (k >= 0) {
       const { i, j } = a.offset(k), places = a.gen[`${i},${j}`] ?? [], multi = game.settings.get(MODULE_ID, "atlasMultiPlaces");
       const around = {};
-      for (const n of a.neighbors(k)) { const name = biomeName(a.cells[n]); around[name] = (around[name] ?? 0) + 1; }
+      for (const n of a.neighbors(k)) { const nm = biomeName(a.cells[n]); around[nm] = (around[nm] ?? 0) + 1; }
       cell = `<p><b>${i}·${j}</b> — ${esc(biomeName(a.cells[k]))}</p>
         <p class="cad-note">${esc(t("CADASTRE.Atlas.Neighbors"))} ${esc(Object.entries(around).map(([nm, c]) => `${nm} ×${c}`).join(", "))}</p>
         ${places.map((pl, n) => `<button type="button" data-action="openPlace" data-key="${i},${j}" data-n="${n}"><i class="fa-solid fa-map"></i> ${esc(game.scenes.get(pl.scene)?.name ?? game.journal.get(pl.entry)?.name ?? t("CADASTRE.Atlas.Deleted"))}</button>`).join("")}
         ${!places.length || multi ? `<button type="button" data-action="generate" class="cad-atlas-go" ${this.busy ? "disabled" : ""}><i class="fa-solid fa-wand-magic-sparkles"></i> ${esc(t(places.length ? "CADASTRE.Atlas.GenerateMore" : "CADASTRE.Atlas.Generate"))}</button>` : ""}`;
     }
-    const root = document.createElement("div");
-    root.className = "cad-atlas";
-    root.innerHTML = `
-      <button type="button" data-action="newAtlas"><i class="fa-solid fa-plus"></i> ${esc(t("CADASTRE.Atlas.New.Button"))}</button>
+    const scene = a.scene && game.scenes.get(a.scene);
+    return `
       <label class="cad-atlas-row" title="${esc(t("CADASTRE.Atlas.KeyHint"))}">${esc(t("CADASTRE.Atlas.Key"))} <input type="text" name="key" value="${esc(a.key)}"></label>
-      ${this.#scaleHTML()}
+      <div class="cad-atlas-tools cad-atlas-2">
+        ${btn("changeImage", t("CADASTRE.Atlas.ChangeImage"), { icon: "fa-file-image" })}
+        ${btn("scene", t(scene ? "CADASTRE.Atlas.OpenScene" : "CADASTRE.Atlas.CreateScene"), { icon: "fa-map", data: `title="${esc(t("CADASTRE.Atlas.SceneHint"))}"` })}
+        ${btn("fit", t("CADASTRE.Atlas.Fit"), { icon: "fa-expand" })}
+        ${btn("newAtlas", t("CADASTRE.Atlas.New.Button"), { icon: "fa-plus" })}
+      </div>
+
+      <h3>${esc(t("CADASTRE.Atlas.Grid.Title"))}</h3>
+      <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Grid.Type"))} <select name="gridType">${GRID_TYPES.map((id) => `<option value="${id}" ${id === g.type ? "selected" : ""}>${esc(t(`CADASTRE.Atlas.Grid.${id}`))}</option>`).join("")}</select></label>
+      <p class="cad-note">${esc(t("CADASTRE.Atlas.Grid.Now", { km: +a.caseKm.toFixed(2), px: +g.size.toFixed(1), cols: a.cols - 2, rows: a.rows - 2 }))}</p>
+      ${btn("tool", t("CADASTRE.Atlas.Scale.Measure"), { icon: "fa-ruler", cls: this.tool === "measure" ? "active" : "", data: `data-tool="measure"` })}
+      ${this.tool === "measure" ? `<p class="cad-note">${esc(t(px ? "CADASTRE.Atlas.Scale.Measured" : "CADASTRE.Atlas.Scale.Hint", { px: Math.round(px) }))}</p>` : ""}
+      ${px ? `<label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Scale.Km"))} <input type="number" name="scaleKm" min="0.01" step="any" value="${esc(this.scaleKm ?? "")}"></label>
+        ${btn("applyScale", t("CADASTRE.Atlas.Scale.Apply"), { cls: "cad-atlas-go" })}` : ""}
+      <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Scale.Case"))} ${num("caseKm", a.caseKm)}</label>
+      <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Grid.Size"))} ${num("gridSize", g.size)}</label>
+      <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Grid.Offset"))} ${num("gridX", g.x)} ${num("gridY", g.y)}</label>
+      ${btn("tool", t("CADASTRE.Atlas.Grid.Move"), { icon: "fa-up-down-left-right", cls: this.tool === "move" ? "active" : "", data: `data-tool="move"` })}
+
       <h3>${esc(t("CADASTRE.Atlas.ToolsTitle"))}</h3>
-      <div class="cad-atlas-tools">${tools}<button type="button" data-action="undo">${esc(t("CADASTRE.Atlas.Undo"))}</button></div>
+      <div class="cad-atlas-tools">${tools}${btn("undo", t("CADASTRE.Atlas.Undo"))}</div>
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Radius"))} <input type="range" name="radius" min="0" max="8" value="${this.radius}"></label>
       <div class="cad-atlas-biomes">${biomes}</div>
-      <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Opacity"))} <input type="range" name="alpha" min="0" max="100" value="${Math.round(this.overlay.alpha * 100)}"></label>
+      <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Opacity"))} <input type="range" name="alpha" min="0" max="100" value="${Math.round(this.alpha * 100)}"></label>
+
       <h3>${esc(t("CADASTRE.Atlas.DetectTitle"))}</h3>
       <p class="cad-note">${esc(t("CADASTRE.Atlas.DetectHint"))}</p>
       ${rules}
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Tolerance"))} <input type="range" name="tol" min="10" max="160" value="${a.tol}"></label>
-      <button type="button" data-action="detect" class="cad-atlas-go">${esc(t("CADASTRE.Atlas.Detect"))}</button>
+      ${btn("detect", t("CADASTRE.Atlas.Detect"), { cls: "cad-atlas-go" })}
+
       <h3>${esc(t("CADASTRE.Atlas.GenTitle"))}</h3>
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.MapSize"))} <input type="number" name="mapW" min="10" max="200" value="${game.settings.get(MODULE_ID, "atlasMapWidth")}"> × <input type="number" name="mapH" min="10" max="200" value="${game.settings.get(MODULE_ID, "atlasMapHeight")}"></label>
       <label class="cad-atlas-row"><input type="checkbox" name="multi" ${game.settings.get(MODULE_ID, "atlasMultiPlaces") ? "checked" : ""}> ${esc(t("CADASTRE.Atlas.Multi"))}</label>
+
       <h3>${esc(t("CADASTRE.Atlas.CellTitle"))}</h3>
       <div class="cad-atlas-cell">${cell}</div>`;
-    return root;
-  }
-
-  /** Échelle : mesurer une distance connue sur l'image, dire combien de km elle fait, et la taille d'une case. */
-  #scaleHTML() {
-    const g = canvas.scene.grid, m = this.overlay.measure, px = m?.length === 2 ? Math.hypot(m[1].x - m[0].x, m[1].y - m[0].y) : 0;
-    const caseKm = g.units === "km" ? g.distance : 5;
-    return `<h3>${esc(t("CADASTRE.Atlas.Scale.Title"))}</h3>
-      <p class="cad-note">${esc(t("CADASTRE.Atlas.Scale.Now", { distance: g.distance, units: g.units || "?", size: g.size }))}</p>
-      <button type="button" data-action="tool" data-tool="measure" class="${this.tool === "measure" ? "active" : ""}"><i class="fa-solid fa-ruler"></i> ${esc(t("CADASTRE.Atlas.Scale.Measure"))}</button>
-      ${this.tool === "measure" ? `<p class="cad-note">${esc(t(px ? "CADASTRE.Atlas.Scale.Measured" : "CADASTRE.Atlas.Scale.Hint", { px: Math.round(px) }))}</p>` : ""}
-      ${px ? `<label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Scale.Km"))} <input type="number" name="scaleKm" min="0.01" step="any" value="${esc(this.scaleKm ?? "")}"></label>` : ""}
-      <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Scale.Case"))} <input type="number" name="caseKm" min="0.01" step="any" value="${esc(this.caseKm ?? caseKm)}"></label>
-      ${px ? `<button type="button" data-action="applyScale" class="cad-atlas-go">${esc(t("CADASTRE.Atlas.Scale.Apply"))}</button>` : ""}`;
-  }
-
-  /** Nouvelle grille : la scène est redessinée (l'Atlas se ferme), puis l'Atlas se rouvre dessus. */
-  static async #onApplyScale() {
-    const m = this.overlay.measure, px = Math.hypot(m[1].x - m[0].x, m[1].y - m[0].y);
-    const km = Number(this.scaleKm), caseKm = Number(this.caseKm ?? (canvas.scene.grid.units === "km" ? canvas.scene.grid.distance : 5));
-    if (!(km > 0) || !(caseKm > 0) || !(px > 0)) return ui.notifications.warn(t("CADASTRE.Atlas.Scale.Bad"));
-    if (this.atlas.cells.some((c) => c)) {
-      const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: t("CADASTRE.Atlas.Scale.Title") }, content: `<p>${esc(t("CADASTRE.Atlas.Scale.Erase"))}</p>` });
-      if (!ok) return;
-    }
-    const scene = canvas.scene, { size, scale } = gridFromMeasure(px, km, caseKm, CONST.GRID_MIN_SIZE ?? 20);
-    const update = { "grid.size": size, "grid.distance": caseKm, "grid.units": "km", [`flags.${MODULE_ID}.atlas.rows`]: 0 };
-    if (scale > 1) Object.assign(update, { width: Math.round(scene.width * scale), height: Math.round(scene.height * scale) });
-    await this.close();
-    await scene.update(update);
-    if (!canvas.ready || canvas.scene?.id !== scene.id || canvas.grid.size !== size) await new Promise((ok) => Hooks.once("canvasReady", ok));
-    AtlasApp.openHere();
-  }
-
-  _replaceHTML(result, content) {
-    content.replaceChildren(result);
-  }
-
-  _onRender() {
-    this.element.querySelector(".cad-atlas")?.addEventListener("change", (e) => this.#onChange(e.target));
   }
 
   async #onChange(el) {
-    const a = this.atlas, n = Number(el.dataset.n);
-    if (el.name === "radius") this.radius = Number(el.value);
-    else if (el.name === "scaleKm") this.scaleKm = el.value;
-    else if (el.name === "caseKm") this.caseKm = el.value;
-    else if (el.name === "alpha") { this.overlay.alpha = Number(el.value) / 100; this.overlay.draw(); }
-    else if (el.name === "tol") a.tol = Number(el.value);
-    else if (el.name === "key") { a.key = atlasKey(el.value); el.value = a.key; }
-    else if (el.name === "ruleColor") a.rules[n][0] = el.value;
-    else if (el.name === "ruleBiome") a.rules[n][1] = Number(el.value);
-    else if (el.name === "mapW") await game.settings.set(MODULE_ID, "atlasMapWidth", Number(el.value));
-    else if (el.name === "mapH") await game.settings.set(MODULE_ID, "atlasMapHeight", Number(el.value));
-    else if (el.name === "multi") { await game.settings.set(MODULE_ID, "atlasMultiPlaces", el.checked); this.render(); }
-    if (["tol", "ruleColor", "ruleBiome", "key"].includes(el.name)) this.#save();
+    const a = this.atlas, n = Number(el.dataset.n), v = Number(el.value);
+    const regrid = (g) => { a.regrid({ ...a.grid, ...g }); this.selected = -1; this.#changed(true); this.#draw(); this.render(); };
+    switch (el.name) {
+      case "radius": this.radius = v; break;
+      case "alpha": this.alpha = v / 100; this.#draw(); break;
+      case "scaleKm": this.scaleKm = el.value; break;
+      case "gridType": if (GRID_TYPES.includes(el.value)) regrid({ type: el.value }); break;
+      case "gridSize": if (v > 1) regrid({ size: v }); break;
+      case "gridX": if (Number.isFinite(v)) regrid({ x: v }); break;
+      case "gridY": if (Number.isFinite(v)) regrid({ y: v }); break;
+      // Même carte, autre taille de case : l'échelle de l'image ne bouge pas.
+      case "caseKm": if (v > 0) { const size = (a.grid.size * v) / a.caseKm; a.caseKm = v; regrid({ size }); } break;
+      case "tol": a.tol = v; this.#changed(); break;
+      case "key": a.key = atlasKey(el.value); el.value = a.key; this.#changed(); break;
+      case "ruleColor": a.rules[n][0] = el.value; this.#changed(); break;
+      case "ruleBiome": a.rules[n][1] = v; this.#changed(); break;
+      case "mapW": await game.settings.set(MODULE_ID, "atlasMapWidth", v); break;
+      case "mapH": await game.settings.set(MODULE_ID, "atlasMapHeight", v); break;
+      case "multi": await game.settings.set(MODULE_ID, "atlasMultiPlaces", el.checked); this.render(); break;
+    }
   }
+
+  async close(options) {
+    window.removeEventListener("pointerup", this.#up);
+    this.#ro?.disconnect();
+    if (this.#frame) cancelAnimationFrame(this.#frame);
+    await this.#flush();
+    if (AtlasApp.instance === this) AtlasApp.instance = null;
+    return super.close(options);
+  }
+
+  /* ---------- Actions ---------- */
 
   static #onTool(event, target) {
     this.tool = target.dataset.tool;
-    if (this.tool !== "measure" && this.overlay.measure) { this.overlay.measure = null; this.overlay.draw(); }
+    if (this.tool !== "measure") this.measure = null;
+    this.#draw();
     this.render();
   }
   static #onBiome(event, target) { this.paint = Number(target.dataset.code); this.render(); }
-  static #onDelRule(event, target) { this.atlas.rules.splice(Number(target.dataset.n), 1); this.#save(); this.render(); }
+  static #onDelRule(event, target) { this.atlas.rules.splice(Number(target.dataset.n), 1); this.#changed(); this.render(); }
+
+  /** Échelle : la distance mesurée fait scaleKm ; une case fait caseKm. */
+  static #onApplyScale() {
+    const m = this.measure, px = Math.hypot(m[1].x - m[0].x, m[1].y - m[0].y), km = Number(this.scaleKm);
+    if (!(km > 0) || !(px > 0)) return ui.notifications.warn(t("CADASTRE.Atlas.Scale.Bad"));
+    this.atlas.regrid({ ...this.atlas.grid, size: sizeFromMeasure(px, km, this.atlas.caseKm) });
+    this.measure = null; this.tool = "brush"; this.selected = -1;
+    this.#changed(true); this.#draw(); this.render();
+  }
+
+  static #onChangeImage() {
+    filePicker(this.atlas.src, async (path) => { this.atlas.src = path; this.#changed(true); await this.#loadImage(); });
+  }
+
+  static async #onScene() {
+    const a = this.atlas;
+    let scene = a.scene && game.scenes.get(a.scene);
+    try {
+      if (!scene) { scene = await a.createScene(); ui.notifications.info(t("CADASTRE.Atlas.SceneCreated", { name: scene.name })); this.render(); }
+      else scene.view();
+    } catch (error) { ui.notifications.error(error.message); }
+  }
 
   static async #onDetect() {
     try {
-      await this.atlas.detect();
-      this.overlay.draw();
-      await this.atlas.save();
+      this.atlas.detect(this.#imageData());
+      this.#changed(true);
+      this.#draw();
     } catch (error) {
       ui.notifications.error(error.message);
     }
@@ -525,12 +779,11 @@ export class AtlasApp extends ApplicationV2 {
     const prev = this.atlas.undo.pop();
     if (!prev) return;
     this.atlas.cells = prev;
-    this.overlay.draw();
-    this.#save();
+    this.#changed(); this.#draw();
   }
 
   static async #onGenerate() {
-    const k = this.overlay.selected;
+    const k = this.selected;
     if (k < 0 || this.busy) return;
     this.busy = true; this.render();
     try {
@@ -540,7 +793,7 @@ export class AtlasApp extends ApplicationV2 {
       ui.notifications.error(error.message);
     } finally {
       this.busy = false;
-      this.overlay.draw();
+      this.#draw();
       this.render();
     }
   }

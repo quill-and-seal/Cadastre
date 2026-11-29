@@ -26,7 +26,7 @@ export function readMap(entry) {
   }
 }
 
-async function ensureFolder() {
+export async function ensureFolder() {
   const existing = game.folders.find((f) => f.type === "JournalEntry" && f.getFlag(MODULE_ID, "root"));
   if (existing) return existing;
   return FolderCls().create({
