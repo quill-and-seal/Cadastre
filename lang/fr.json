@@ -175,7 +175,13 @@
         "gorse": "Ajonc",
         "juniper": "Genévrier",
         "boulder": "Rocher",
-        "scree": "Éboulis"
+        "scree": "Éboulis",
+        "snowboulder": "Rocher enneigé",
+        "acacia": "Acacia",
+        "drygrass": "Herbe sèche",
+        "dryshrub": "Buisson sec",
+        "dwarfshrub": "Arbustes nains",
+        "snowspruce": "Épicéa enneigé"
       },
       "TreeRadius": "Zone semée (rayon)",
       "TreeDensity": "Densité",
@@ -277,7 +283,11 @@
       "jungle": "Jungle",
       "plains": "Plaine, prairie",
       "heath": "Collines, lande",
-      "mountain": "Montagne"
+      "mountain": "Montagne",
+      "highmountain": "Haute montagne enneigée",
+      "taiga": "Taïga enneigée",
+      "desert": "Désert",
+      "savanna": "Savane"
     },
     "Terrains": {
       "stone": "Dalles",
@@ -293,7 +303,10 @@
       "jungle": "Sol de jungle",
       "mud": "Vase",
       "heath": "Lande (bruyère)",
-      "scree": "Éboulis de montagne"
+      "scree": "Éboulis de montagne",
+      "desert": "Sable du désert",
+      "snow": "Neige",
+      "savanna": "Savane (herbe sèche)"
     },
     "Props": {
       "barrel": "Tonneau",

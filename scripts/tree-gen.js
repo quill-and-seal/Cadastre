@@ -165,7 +165,7 @@ export const SPECIES = {
   grasstuft: {
     form: "clump", stems: [3, 7], height: 0.55, lean: 0.35, blades: [0, 1], bladeM: 0.4, bladeW: 0.03, basal: [90, 130], gerbe: true, spreadR: 0.35,
     flower: { kind: "plume", m: 0.07, colors: ["#a8a06a", "#9a9460", "#b8a878", "#8a8a5a"], prob: 0.6 }, trunkW: 0.008,
-    bark: ["#6a8a3a", "#a0ac60"], leaves: { dark: "#4a6e2a", mid: "#7a9a3a", light: "#bccc72" }
+    bark: ["#7a9a42", "#b0bc6c"], leaves: { dark: "#5e8434", mid: "#8eae48", light: "#cedc84" }
   },
   // Fleurs des champs, en taches d'une même espèce : coquelicot, bleuet, marguerite, bouton d'or, centaurée.
   wildflowers: {
@@ -197,6 +197,40 @@ export const SPECIES = {
   },
   // Rochers : un gros bloc et ses voisins, gris, fissurés, tachés de lichen. Immobiles.
   boulder: { form: "stones", count: [1, 4], stoneR: [0.35, 0.9], rigid: true, trunkW: 0.1, colors: ["#8a857c", "#7a756c", "#958f84", "#6e6a62"], bark: ["#5a5650", "#8a857c"], leaves: { dark: "#3a3a34", mid: "#6a665e", light: "#a8a296" } },
+  // Rocher enneigé (haute montagne, taïga) : la neige tient sur le dessus.
+  snowboulder: { form: "stones", count: [1, 4], stoneR: [0.35, 0.9], snow: true, rigid: true, trunkW: 0.1, colors: ["#6e6a64", "#7a756e", "#5e5a54"], bark: ["#5a5650", "#8a857c"], leaves: { dark: "#3a3a34", mid: "#6a665e", light: "#a8a296" } },
+
+  /* Désert, savane, taïga. */
+  // Acacia de savane : tronc fourchu, couronne large et plate en parasol, minuscules folioles.
+  acacia: {
+    form: "broad", depth: 4, fork: 2.3, spread: 1.0, lai: 3.4, leaf: "willow", leafM: 0.045, perTwig: 14,
+    trunkH: 1.3, gnarl: 0.12, rise: 0.04, taper: 0.78, laterals: 1.5, rootL: 0.15, trunkW: 0.08, limbs: 4, split: 3, plates: { gap: 0.7, r: 0.36 },
+    bark: ["#3a2c22", "#6a5444"], leaves: { dark: "#3a4a1c", mid: "#6a7a2c", light: "#a8b458" }
+  },
+  // Herbe sèche (savane, steppe, désert) : touffe dressée couleur paille.
+  drygrass: {
+    form: "clump", stems: [4, 9], height: 0.7, lean: 0.3, blades: [0, 1], bladeM: 0.45, bladeW: 0.025, basal: [70, 110], gerbe: true, spreadR: 0.35,
+    flower: { kind: "plume", m: 0.08, colors: ["#d8c08a", "#c8ae78", "#e6d4a0"], prob: 0.7 }, trunkW: 0.008,
+    bark: ["#c0a868", "#e0cc90"], leaves: { dark: "#b09458", mid: "#d4b874", light: "#f2e0a4" }
+  },
+  // Buisson du désert et des steppes : bas, tordu, clairsemé, petites feuilles gris-vert.
+  dryshrub: {
+    form: "broad", single: true, depth: 4, fork: 2.4, spread: 1.0, lai: 1.1, leaf: "birch", leafM: 0.025, perTwig: 6,
+    trunkH: 0.06, gnarl: 0.3, rise: 0.12, taper: 0.75, laterals: 2, rootL: 0, trunkW: 0.07, limbs: 7,
+    bark: ["#5a4836", "#8a7660"], leaves: { dark: "#8e9276", mid: "#b8bc9c", light: "#e4e6cc" }
+  },
+  // Arbustes nains de la toundra (bouleau nain, myrtille) : coussin bas, feuilles rousses et olive.
+  dwarfshrub: {
+    form: "broad", single: true, depth: 3, fork: 2.6, spread: 1.0, lai: 3, leaf: "birch", leafM: 0.03, perTwig: 8,
+    trunkH: 0.03, gnarl: 0.2, rise: 0.12, taper: 0.8, laterals: 2, rootL: 0, trunkW: 0.05, limbs: 9,
+    bark: ["#4a3020", "#7a5640"], leaves: { dark: "#5a3a1e", mid: "#8a6a32", light: "#c8a050" }
+  },
+  // Épicéa sous la neige (taïga) : étages serrés, la neige sur le dessus des branches.
+  snowspruce: {
+    form: "conifer", depth: 4, fork: 2.6, spread: 0.5, lai: 1.4, leaf: "needle", leafM: 0.025,
+    gnarl: 0, trunkW: 0.1, droop: 0.22,
+    bark: ["#3a2a20", "#6e5440"], leaves: { dark: "#0e2c20", mid: "#3a5a4c", light: "#eef4f6" }
+  },
   // Éboulis : des pierres de toutes tailles, en traînée.
   scree: { form: "stones", count: [9, 20], stoneR: [0.07, 0.24], rigid: true, trunkW: 0.1, colors: ["#8a857c", "#9a948a", "#7a756c", "#a8a296", "#6e6a62"], bark: ["#5a5650", "#8a857c"], leaves: { dark: "#3a3a34", mid: "#6a665e", light: "#a8a296" } }
 };
@@ -674,7 +708,7 @@ function growStones(rand, sp) {
     // Les blocs se touchent à peine : pas plus d'un tiers de recouvrement.
     if (placed.some((q) => Math.hypot(q.x - x, q.y - y) < (q.r + r) * 0.75)) continue;
     placed.push({ x, y, r });
-    leaves.push({ stone: true, rel: true, p: [x, y, r * 0.5], L: r * 2, ang: rand() * Math.PI * 2, color: sp.colors[Math.floor(rand() * sp.colors.length)], shade: rand(), seed: rand(), tp: 0 });
+    leaves.push({ stone: true, snow: !!sp.snow, rel: true, p: [x, y, r * 0.5], L: r * 2, ang: rand() * Math.PI * 2, color: sp.colors[Math.floor(rand() * sp.colors.length)], shade: rand(), seed: rand(), tp: 0 });
     for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) tips.push({ p: [x + dx, y + dy, 0], dir: [1, 0, 0], d: 1, len: 0 });
   }
   return { segs: [], tips, leaves };

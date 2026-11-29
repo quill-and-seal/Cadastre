@@ -124,6 +124,51 @@ export const BIOMES = [
       { kinds: [["grasstuft", 1]], density: 0.07, size: [0.5, 1.1], spacing: 0.7, clump: 0.7 },
       { kinds: [["wildflowers", 1]], density: 0.02, size: [0.6, 1.1], spacing: 0.6, light: "sun", clump: 0.85 }
     ]
+  },
+  {
+    // Haute montagne, au-dessus des arbres : neige et rochers qui la percent, blocs enneigés de
+    // toutes tailles, rien qui pousse.
+    id: "highmountain", soil: BIOME_SOILS.highmountain, swatch: ["#e8eef4", "#6e6a64"],
+    layers: [
+      { kinds: [["snowboulder", 1]], density: 0.02, size: [0.4, 1.4], spacing: 0.9, clump: 0.6 },
+      { kinds: [["snowboulder", 1]], density: 0.025, size: [0.15, 0.35], spacing: 0.8, clump: 0.8, clumpScale: 5 }
+    ]
+  },
+  {
+    // Taïga enneigée : épicéas sous la neige, plus clairsemés qu'en forêt tempérée (150 à 250 par
+    // hectare) ; arbustes nains qui dépassent de la neige, rochers enneigés, troncs
+    // couchés.
+    id: "taiga", soil: BIOME_SOILS.taiga, swatch: ["#e8eef4", "#2e5040"],
+    gaps: { perHa: 2, r: [3, 5], log: "log" },
+    layers: [
+      { kinds: [["snowspruce", 1]], canopy: true, density: 0.045, size: [0.55, 1.2], spacing: 0.6 },
+      { kinds: [["dwarfshrub", 1]], density: 0.05, size: [0.6, 1.3], spacing: 0.7, light: "sun", gap: true, clump: 0.8 },
+      { kinds: [["snowboulder", 1]], density: 0.003, size: [0.3, 0.9], spacing: 1, clump: 0.6 },
+      { kinds: [["stump", 1]], density: 0.003, size: [0.8, 1.2], spacing: 2 }
+    ]
+  },
+  {
+    // Désert de sable et de cailloux : quelques buissons secs très espacés, touffes d'herbe sèche
+    // au creux des dunes, blocs et éboulis, de rares arbres morts.
+    id: "desert", soil: BIOME_SOILS.desert, swatch: ["#d8b47a", "#7a8468"],
+    layers: [
+      { kinds: [["snag", 1]], canopy: true, density: 0.0002, size: [0.8, 1.2], spacing: 2 },
+      { kinds: [["dryshrub", 1]], density: 0.006, size: [0.6, 1.3], spacing: 1.3, clump: 0.4 },
+      { kinds: [["drygrass", 1]], density: 0.01, size: [0.6, 1.2], spacing: 0.9, clump: 0.6 },
+      { kinds: [["boulder", 1]], density: 0.002, size: [0.4, 1.1], spacing: 1, clump: 0.7 },
+      { kinds: [["scree", 1]], density: 0.004, size: [0.6, 1.2], spacing: 1, clump: 0.7 }
+    ]
+  },
+  {
+    // Savane : herbe sèche haute partout, acacias en parasol isolés ou par deux ou trois (5 à 15
+    // par hectare), buissons épineux en bosquets, quelques blocs.
+    id: "savanna", soil: BIOME_SOILS.savanna, swatch: ["#b89a5c", "#6a7a2c"],
+    layers: [
+      { kinds: [["acacia", 1]], canopy: true, density: 0.002, size: [0.7, 1.2], spacing: 0.7 },
+      { kinds: [["dryshrub", 1]], density: 0.005, size: [0.7, 1.3], spacing: 0.8, clump: 0.85, clumpScale: 7 },
+      { kinds: [["drygrass", 1]], density: 0.22, size: [0.7, 1.4], spacing: 0.65, clump: 0.5 },
+      { kinds: [["boulder", 1]], density: 0.0008, size: [0.4, 1.0], spacing: 1.5 }
+    ]
   }
 ];
 export const BIOME_BY_ID = new Map(BIOMES.map((b) => [b.id, b]));

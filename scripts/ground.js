@@ -359,6 +359,62 @@ export function paintGround(kind, ppc = GROUND_PPC, seed = 1) {
     scatter(area * 3, 0.03, (qx, qy, rr) => { x.fillStyle = rgb(jitter(hex(pick(["#b8bca8", "#a8b48a", "#c8c8b0"], rr)), 0.08, rr), 0.85); x.beginPath(); x.arc(qx, qy, 0.012 * M * (0.6 + rr()), 0, 6.28); x.fill(); });
     scatter(area * 1.2, 0.08, (qx, qy, rr) => pebble(qx, qy, 0.02 + rr() * 0.06, rr), (px, py) => !heath(px, py));
     relief(ppc * 2.2, 93, 0.85, 0.3);
+  } else if (kind === "desert") {
+    // Désert : sable chaud ridé par le vent (rides parallèles qui ondulent), plaques de gravier
+    // rougeâtre, cailloux, brindilles sèches.
+    soilBase("#b8925a", "#e2c48a", 51, 0.12);
+    {
+      // Rides tous les 22 cm environ, un peu de biais ; un nombre entier de rides sur la tuile dans
+      // chaque sens : elles se raccordent d'une tuile à l'autre.
+      const g = x.getImageData(0, 0, T, T), d = g.data, n = T / (0.22 * M), nx = Math.round(n * 0.94), ny = Math.round(n * 0.34);
+      for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+        const o = (j * T + i) * 4, warp = fbm(i, j, ppc * 1.5, 52) * 9;
+        // Rides : un côté au soleil, l'autre à l'ombre (profil en dents de scie).
+        const ph = (((nx * i + ny * j) / T + warp) % 1 + 1) % 1, sh = ph < 0.7 ? ph / 0.7 * 0.1 : -(ph - 0.7) / 0.3 * 0.16;
+        const m = 1 + sh * Math.min(1, fbm(i, j, ppc * 2, 53) * 1.6);
+        d[o] *= m; d[o + 1] *= m; d[o + 2] *= m;
+      }
+      x.putImageData(g, 0, 0);
+    }
+    crumbs(area * 500, ["#a8804c", "#d4b07a", "#8a6a40", "#f0d8a8"], 0.004);
+    const gravel = (px, py) => fbm(px, py, ppc * 1.3, 54) > 0.6;
+    scatter(area * 25, 0.04, (qx, qy, rr) => pebble(qx, qy, 0.008 + rr() * 0.02, rr), gravel);
+    scatter(area * 0.8, 0.08, (qx, qy, rr) => pebble(qx, qy, 0.03 + rr() * 0.05, rr));
+    scatter(area * 0.5, 0.4, (qx, qy, rr) => twig(qx, qy, 0.1 + rr() * 0.25, jitter(hex("#8a7458"), 0.15, rr), 2, rr));
+    relief(ppc * 2.6, 55, 0.88, 0.24);
+  } else if (kind === "snow") {
+    // Neige : blanc bleuté, congères et sillons du vent (ombres bleues allongées), croûte qui
+    // scintille, quelques brindilles et aiguilles tombées.
+    soilBase("#c8d4e2", "#f4f7fa", 61, 0.04);
+    {
+      const g = x.getImageData(0, 0, T, T), d = g.data;
+      for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+        // Congères : bruit doux, étiré par des bandes (nombre entier par tuile : raccordées).
+        const o = (j * T + i) * 4, drift = fbm(i, j, ppc * 1.4, 62) * 0.75 + 0.25 * (0.5 + 0.5 * Math.sin(2 * Math.PI * (3 * i + 1 * j) / T + fbm(i, j, ppc, 64) * 6));
+        // Sillons du vent : bandes allongées, plus bleues dans les creux.
+        const k = Math.max(0, Math.min(1, (0.5 - drift) / 0.15));
+        d[o] += (150 - d[o]) * k * 0.35; d[o + 1] += (172 - d[o + 1]) * k * 0.35; d[o + 2] += (205 - d[o + 2]) * k * 0.3;
+      }
+      x.putImageData(g, 0, 0);
+    }
+    scatter(area * 1200, 0.01, (qx, qy, rr) => { x.fillStyle = `rgba(255,255,255,${0.5 + rr() * 0.5})`; x.fillRect(qx, qy, Math.max(0.6, 0.003 * M), Math.max(0.6, 0.003 * M)); });
+    scatter(area * 300, 0.01, (qx, qy, rr) => { x.fillStyle = "rgba(120,140,170,0.25)"; x.beginPath(); x.arc(qx, qy, 0.004 * M * (0.5 + rr()), 0, 6.28); x.fill(); });
+    scatter(area * 0.4, 0.4, (qx, qy, rr) => twig(qx, qy, 0.1 + rr() * 0.25, jitter(hex("#4a3a2c"), 0.15, rr), 2, rr));
+    needles(area * 40, ["#3a5030", "#5a4a30"], 0.05);
+    relief(ppc * 2.4, 63, 0.92, 0.12);
+  } else if (kind === "savanna") {
+    // Savane : terre ocre-rouge poussiéreuse, couverte d'herbe sèche couchée couleur paille,
+    // plaques de terre nue, cailloux.
+    soilBase("#8a5e36", "#b88a54", 71, 0.15);
+    crumbs(area * 600, ["#7a4e2c", "#a87a4a", "#c49a62", "#6a4426"], 0.005);
+    const bare = (px, py) => fbm(px, py, ppc * 1.2, 72) > 0.62;
+    scatter(area * 1400, 0.25, (qx, qy, rr) => {
+      const a = rr() * 6.28, L = (0.06 + rr() * 0.16) * M, col = jitter(hex(pick(["#d8c08a", "#c8ae78", "#b89c62", "#e6d4a0", "#a89058"], rr)), 0.1, rr);
+      x.strokeStyle = rgb(col, 0.9); x.lineWidth = Math.max(0.5, 0.0045 * M); x.lineCap = "round";
+      x.beginPath(); x.moveTo(qx, qy); x.quadraticCurveTo(qx + Math.cos(a + 0.25) * L * 0.5, qy + Math.sin(a + 0.25) * L * 0.5, qx + Math.cos(a) * L, qy + Math.sin(a) * L); x.stroke();
+    }, (px, py) => !bare(px, py));
+    scatter(area * 1.5, 0.08, (qx, qy, rr) => pebble(qx, qy, 0.015 + rr() * 0.04, rr), bare);
+    relief(ppc * 2.4, 73, 0.86, 0.28);
   } else if (kind === "scree") {
     // Montagne : sol de roche et de gravier gris, pierres anguleuses de toutes tailles, dalles
     // fissurées, lichens, et de l'herbe rase en touffes là où un peu de terre tient.

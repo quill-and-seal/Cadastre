@@ -370,6 +370,22 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
         const col = hex(["#9aa47e", "#b8b070", "#c48a40", "#a8ac98"][Math.floor(lr() * 4)]), sz = rr * (0.06 + lr() * 0.1);
         for (let j = 0; j < 14; j++) { const b = lr() * Math.PI * 2, e = sz * Math.sqrt(lr()); ctx.fillStyle = rgb(mix(col, [0, 0, 0], lr() * 0.2), 0.45); ctx.beginPath(); ctx.arc(cx + Math.cos(b) * e, cy + Math.sin(b) * e, Math.max(0.35, sz * 0.14), 0, Math.PI * 2); ctx.fill(); }
       }
+      // Neige : une calotte blanche sur le dessus, bleutée dans les creux, bord irrégulier.
+      if (l.snow) {
+        const cap = new Path2D(), m = 16;
+        for (let k = 0; k <= m; k++) {
+          const a = (k / m) * Math.PI * 2, q = rr * (0.62 + 0.12 * Math.sin(a * 3 + l.seed * 20) + 0.08 * Math.sin(a * 7 + l.seed * 9));
+          const px = top[0] + Math.cos(a) * q, py = top[1] + Math.sin(a) * q * 0.85;
+          k ? cap.lineTo(px, py) : cap.moveTo(px, py);
+        }
+        cap.closePath();
+        ctx.fillStyle = "rgba(90,110,140,0.35)"; ctx.save(); ctx.translate(rr * 0.06, rr * 0.08); ctx.fill(cap); ctx.restore();
+        const sg = ctx.createLinearGradient(top[0] - rr, top[1] - rr, top[0] + rr, top[1] + rr);
+        sg.addColorStop(0, "#ffffff"); sg.addColorStop(0.6, "#eef3f8"); sg.addColorStop(1, "#c4d2e2");
+        ctx.fillStyle = sg; ctx.fill(cap);
+        ctx.restore();
+        continue;
+      }
       if (lr() < 0.5) for (let j = 0; j < 20; j++) { const b = 0.3 + lr() * 1.2, e = rr * (0.7 + lr() * 0.3); ctx.fillStyle = rgb(hex(["#2f5a22", "#4a7a2e", "#6a9a3a"][Math.floor(lr() * 3)]), 0.6); ctx.beginPath(); ctx.arc(x + Math.cos(b) * e, y + Math.sin(b) * e, Math.max(0.4, rr * 0.05), 0, Math.PI * 2); ctx.fill(); }
       ctx.restore();
       continue;
@@ -668,7 +684,9 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
     for (const [u, v] of top) { q = W(u, v); outline.lineTo(q[0], q[1]); }
     for (let i = bot.length - 1; i >= 0; i--) { q = W(bot[i][0], bot[i][1]); outline.lineTo(q[0], q[1]); }
     outline.closePath();
-    ctx.strokeStyle = INK_A; ctx.lineWidth = big ? Math.max(1, Lp * 0.05) : 0.9; ctx.stroke(outline);
+    // Feuille minuscule à l'écran : un trait d'encre la noierait (buissons à petites feuilles qui
+    // virent au noir) ; son bord est sa propre couleur, assombrie.
+    ctx.strokeStyle = Lp < 4 ? rgb(mix(base, [0, 0, 0], 0.4), 0.8) : INK_A; ctx.lineWidth = big ? Math.max(1, Lp * 0.05) : 0.9; ctx.stroke(outline);
     const half = (pts, col) => { const hp = new Path2D(); let p = W(0, 0); hp.moveTo(p[0], p[1]); for (const [u, v] of pts) { p = W(u, v); hp.lineTo(p[0], p[1]); } hp.closePath(); ctx.fillStyle = rgb(col); ctx.fill(hp); };
     half(top, litTop ? mix(base, cL, 0.3) : mix(base, cD, 0.2));
     half(bot, litTop ? mix(base, cD, 0.2) : mix(base, cL, 0.3));

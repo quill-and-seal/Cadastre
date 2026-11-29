@@ -197,7 +197,14 @@ export const TREES = [
   { id: "gorse", w: 1.8, h: 1.8, tree: true, proc: "gorse", spin: true, make: (seed) => lobedCanopy(seed, 1.8, { lobes: [6, 8], palette: { dark: "#1a3418", mid: "#2e5226", light: "#f2c81a" } }) },
   { id: "juniper", w: 2, h: 2, tree: true, proc: "juniper", spin: true, make: (seed) => lobedCanopy(seed, 2, { lobes: [6, 9], palette: { dark: "#1e3a34", mid: "#3a5e54", light: "#7a9a8a" } }) },
   { id: "boulder", w: 2.6, h: 2.6, tree: true, proc: "boulder", spin: true, make: (seed) => capsIcon(seed, 2.6, "#8a857c") },
-  { id: "scree", w: 2.2, h: 2.2, tree: true, proc: "scree", spin: true, make: (seed) => capsIcon(seed, 2.2, "#9a948a") }
+  { id: "scree", w: 2.2, h: 2.2, tree: true, proc: "scree", spin: true, make: (seed) => capsIcon(seed, 2.2, "#9a948a") },
+  { id: "snowboulder", w: 2.6, h: 2.6, tree: true, proc: "snowboulder", spin: true, make: (seed) => capsIcon(seed, 2.6, "#e8eef2") },
+  // Désert, savane, taïga.
+  { id: "acacia", w: 9, h: 9, tree: true, proc: "acacia", canopy: true, make: (seed) => lobedCanopy(seed, 9, { lobes: [9, 12], palette: { dark: "#3a4a1c", mid: "#6a7a2c", light: "#a8b458" } }) },
+  { id: "drygrass", w: 1, h: 1, tree: true, proc: "drygrass", spin: true, make: (seed) => clumpIcon(seed, 1, { n: 24, color: "#b89c5c", tip: "#e2cc8a" }) },
+  { id: "dryshrub", w: 1.8, h: 1.8, tree: true, proc: "dryshrub", spin: true, make: (seed) => lobedCanopy(seed, 1.8, { lobes: [6, 8], palette: { dark: "#4a5440", mid: "#7a8468", light: "#b4ba98" } }) },
+  { id: "dwarfshrub", w: 1, h: 1, tree: true, proc: "dwarfshrub", spin: true, make: (seed) => lobedCanopy(seed, 1, { lobes: [6, 8], palette: { dark: "#5a3a1e", mid: "#8a6a32", light: "#c8a050" } }) },
+  { id: "snowspruce", w: 4, h: 4, tree: true, proc: "snowspruce", canopy: true, make: (seed) => pine(seed, 4) }
 ];
 
 /** Diamètres d'avant les tailles réelles (cartes enregistrées avant la 0.2.2). */

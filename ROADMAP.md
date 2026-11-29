@@ -59,8 +59,8 @@ Un seul modèle de carte vectoriel pour toutes les échelles : monde, région, v
 - ✅ Forêt de feuillus, forêt de conifères (0.1.19).
 - ✅ Marais (0.2.0).
 - ✅ Jungle, tailles et densités réelles pour tous les biomes (0.2.2).
-- ✅ Plaine, collines et lande, montagne ; rivière d'un lieu de l'Atlas (0.2.10).
-- À venir : bocage, verger, terre de lavande, champs de blé, vignoble, berges de rivière, mangrove, plaine rocheuse, garrigue, savane, désert, oasis, toundra / taïga enneigée.
+- ✅ Plaine, collines et lande, montagne, haute montagne enneigée, taïga enneigée, désert, savane ; rivière d'un lieu de l'Atlas (0.2.10).
+- À venir : bocage, verger, terre de lavande, champs de blé, vignoble, berges de rivière, mangrove, plaine rocheuse, garrigue, oasis.
 
 ## 0.2 — Palisade, Vellum, étages, zones retouchables
 

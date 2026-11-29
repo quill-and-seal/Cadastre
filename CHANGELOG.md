@@ -6,7 +6,13 @@
   - **Plaine, prairie** : l'herbe partout (elle ondule au vent), grands chênes isolés, buissons en bosquets, touffes d'herbe haute, taches de fleurs des champs d'une même espèce (coquelicots, bleuets, marguerites, boutons d'or, centaurées), rares rochers.
   - **Collines, lande** : nouveau sol de lande (tourbe, bruyère, herbe sèche, mousse), bruyère en nappes, ajoncs en fleurs, genévriers, affleurements rocheux, bouleaux et pins isolés.
   - **Montagne** : nouveau sol d'éboulis (gravier, dalles fissurées, lichens, herbe rase), blocs de toutes tailles, éboulis, pins rabougris, genévriers, fleurs alpines.
+- **Quatre de plus** pour les cartes du monde :
+  - **Haute montagne enneigée** : nouveau sol de neige (congères, sillons bleutés du vent), rochers enneigés de toutes tailles.
+  - **Taïga enneigée** : épicéas sous la neige, arbustes nains roux, rochers enneigés, chablis.
+  - **Désert** : nouveau sol de sable ridé par le vent, gravier ; buissons secs très espacés, herbe sèche, blocs, rares arbres morts.
+  - **Savane** : nouveau sol de terre ocre et d'herbe sèche ; acacias en parasol, herbe sèche haute, buissons en bosquets.
 - Nouvelles plantes : herbe haute, fleurs des champs, bruyère, ajonc, genévrier ; et des **rochers** (blocs anguleux, faces éclairées, fissures, lichens) et des **éboulis**.
+- Petits buissons (myrtilles, bruyère, genévrier…) : ils ne virent plus au noir vus de loin (le trait d'encre noyait leurs minuscules feuilles).
 - Atlas, **Rivière** : peinte comme un biome (pinceau fin). Un lieu généré sur une rivière, ou à moins d'un quart de case, est traversé par une rivière qui suit le sens de celle de la carte (méandres, 5 à 10 m de large, courant), entre des rives du biome voisin.
 - Atlas : couleurs de départ des nouveaux biomes ; les règles de couleur gardent leur biome quand la liste des biomes change.
 - Atlas, **Case entière** : un outil qui remplit toute la case cliquée (ou celles survolées en glissant) avec le biome choisi.

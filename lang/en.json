@@ -175,7 +175,13 @@
         "gorse": "Gorse",
         "juniper": "Juniper",
         "boulder": "Boulder",
-        "scree": "Scree"
+        "scree": "Scree",
+        "snowboulder": "Snowy boulder",
+        "acacia": "Acacia",
+        "drygrass": "Dry grass",
+        "dryshrub": "Dry shrub",
+        "dwarfshrub": "Dwarf shrubs",
+        "snowspruce": "Snowy spruce"
       },
       "TreeRadius": "Scatter area (radius)",
       "TreeDensity": "Density",
@@ -277,7 +283,11 @@
       "jungle": "Jungle",
       "plains": "Plains, meadow",
       "heath": "Hills, heathland",
-      "mountain": "Mountain"
+      "mountain": "Mountain",
+      "highmountain": "Snowy high mountain",
+      "taiga": "Snowy taiga",
+      "desert": "Desert",
+      "savanna": "Savanna"
     },
     "Terrains": {
       "stone": "Flagstones",
@@ -293,7 +303,10 @@
       "jungle": "Jungle floor",
       "mud": "Mud",
       "heath": "Heath (heather)",
-      "scree": "Mountain scree"
+      "scree": "Mountain scree",
+      "desert": "Desert sand",
+      "snow": "Snow",
+      "savanna": "Savanna (dry grass)"
     },
     "Props": {
       "barrel": "Barrel",

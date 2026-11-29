@@ -172,6 +172,10 @@ L'**outil Biome** (touche B) fait de toute la carte un biome : choisis-le puis *
 | Plaine, prairie | Herbe (qui ondule au vent) | Grands chênes isolés, buissons d'aubépine en bosquets, touffes d'herbe haute, taches de fleurs des champs (coquelicots, bleuets, marguerites, boutons d'or, centaurées), rares rochers |
 | Collines, lande | Lande (tourbe, bruyère, herbe sèche) | Bruyère en nappes, ajoncs en fleurs, genévriers, touffes d'herbe, affleurements rocheux en groupes, bouleaux et pins isolés |
 | Montagne | Éboulis (gravier, dalles, lichens) | Blocs de toutes tailles, éboulis, pins rabougris, genévriers, touffes d'herbe et fleurs alpines |
+| Haute montagne enneigée | Neige (congères, sillons du vent) | Rochers enneigés de toutes tailles, rien qui pousse |
+| Taïga enneigée | Neige | Épicéas sous la neige, arbustes nains, rochers enneigés, souches et chablis |
+| Désert | Sable du désert (rides du vent, gravier) | Buissons secs très espacés, herbe sèche, blocs et éboulis, rares arbres morts |
+| Savane | Savane (terre ocre, herbe sèche) | Herbe sèche haute partout, acacias en parasol, buissons en bosquets, quelques blocs |
 | Marais | Vase | Chenaux, étangs et îlots, courants lents le long des grands chenaux, nénuphars, joncs, massettes, roseaux, saules têtards, bois mort (chicots, genoux de cyprès, troncs couchés), ponts de planches, lucioles (celles d'Ember s'il est actif) |
 
 Dans la scène, la couronne d'un grand arbre s'efface au-dessus d'un jeton (comme un toit), pour qu'on voie ce qui se passe dessous.

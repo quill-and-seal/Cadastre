@@ -211,6 +211,15 @@ export const TERRAINS = [
   // Éboulis de montagne : gravier, pierres, dalles fissurées, herbe rase en touffes.
   { id: "scree", soft: true, swatch: "#7a756c", w: 8, h: 8, base: "#5e5a52", ground: "scree",
     pattern: painted("scree", 8, "#4e4a44", "#8a847a", 0.35, 41) + speckles(71, 500, ["#5a564e", "#9a948a", "#6a7a3a", "#3e3a34"], 0.02, 0.07, 8, 8) },
+  // Désert : sable ridé par le vent, gravier, cailloux.
+  { id: "desert", soft: true, swatch: "#d8b47a", w: 8, h: 8, base: "#c8a46a", ground: "desert",
+    pattern: painted("desert", 8, "#b8925a", "#e2c48a", 0.25, 51) + sandRipples() },
+  // Neige : congères, sillons bleutés du vent, scintillement.
+  { id: "snow", soft: true, swatch: "#e8eef4", w: 8, h: 8, base: "#e0e8f0", ground: "snow",
+    pattern: painted("snow", 8, "#c8d4e2", "#f4f7fa", 0.2, 61) },
+  // Savane : terre ocre couverte d'herbe sèche.
+  { id: "savanna", soft: true, swatch: "#b89a5c", w: 8, h: 8, base: "#a07a48", ground: "savanna",
+    pattern: painted("savanna", 8, "#8a5e36", "#c8ae78", 0.35, 71) + speckles(73, 400, ["#d8c08a", "#7a4e2c", "#e6d4a0"], 0.02, 0.07, 8, 8) },
   // Vase de marais : terre gorgée d'eau, luisante, flaques, tiges mortes et algues.
   { id: "mud", soft: true, swatch: "#5a5430", w: 8, h: 8, base: "#4a4428", ground: "mud",
     pattern: painted("mud", 8, "#3a3420", "#6a6236", 0.3, 23) + speckles(61, 260, ["#4a5a32", "#2e2618", "#7a7044"], 0.02, 0.06, 8, 8) }
@@ -250,7 +259,7 @@ function rockCracks() {
 export const TERRAIN_IDS = new Set(TERRAINS.map((t) => t.id));
 
 /** Sol de fond de chaque biome (biomes.js). */
-export const BIOME_SOILS = { broadleaf: "litter", conifer: "needles", marsh: "mud", jungle: "jungle", plains: "grass", heath: "heath", mountain: "scree" };
+export const BIOME_SOILS = { broadleaf: "litter", conifer: "needles", marsh: "mud", jungle: "jungle", plains: "grass", heath: "heath", mountain: "scree", desert: "desert", highmountain: "snow", taiga: "snow", savanna: "savanna" };
 
 /**
  * Objets : `svg` est dessiné dans un rectangle de `w`×`h` cases (orientation 0).
