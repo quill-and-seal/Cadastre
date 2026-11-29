@@ -13,15 +13,29 @@
  *   GET  /files/<fichier>       → { sha, content (base64) }, 404 s'il n'existe pas
  *   PUT  /files/<fichier>       { content (base64), sha? } → { content: { sha } } ; 409 si sha n'est plus le bon
  * À mettre derrière ton proxy HTTPS : Foundry en HTTPS refuse d'appeler un serveur en HTTP.
+ *
+ * Codes d'accès : ADMIN_TOKEN=… ouvre la page /admin (créer, nommer, révoquer des codes MJ).
+ * Ils sont rangés hachés dans TOKENS_FILE (./tokens.json), hors de DATA_DIR ; le code n'est montré qu'à sa création.
  */
 import { createServer } from "node:http";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { mkdir, readFile, readdir, writeFile, rename } from "node:fs/promises";
 import { join, resolve, sep, dirname } from "node:path";
 
 const ROOT = resolve(process.env.DATA_DIR ?? "./data");
 const TOKENS = (process.env.CADASTRE_TOKENS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+const ADMIN = process.env.ADMIN_TOKEN ?? "";
+const TOKENS_FILE = resolve(process.env.TOKENS_FILE ?? "./tokens.json");
 const MAX = 20 * 1024 * 1024;
+const sha256 = (s) => createHash("sha256").update(s).digest();
+/** Codes créés par la page /admin : [{ id, name, hash (sha256 hex), created }]. */
+let codes = [];
+try { codes = JSON.parse(readFileSync(TOKENS_FILE, "utf8")); } catch { codes = []; }
+async function saveCodes() {
+  await writeFile(`${TOKENS_FILE}.tmp`, JSON.stringify(codes, null, 1));
+  await rename(`${TOKENS_FILE}.tmp`, TOKENS_FILE);
+}
 const sha = (buf) => createHash("sha1").update(buf).digest("hex");
 const GH = process.env.GITHUB_REPO && process.env.GITHUB_TOKEN
   ? { repo: process.env.GITHUB_REPO, token: process.env.GITHUB_TOKEN, branch: process.env.GITHUB_BRANCH || "main" } : null;
@@ -46,10 +60,76 @@ async function github(method, rel, payload) {
   return [200, { content: { sha: json.content.sha } }];
 }
 
+const bearer = (req) => (req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
+const same = (a, b) => a.length === b.length && timingSafeEqual(a, b);
 const authorized = (req) => {
-  const got = Buffer.from((req.headers.authorization ?? "").replace(/^Bearer\s+/i, ""));
-  return TOKENS.some((tk) => { const want = Buffer.from(tk); return want.length === got.length && timingSafeEqual(want, got); });
+  const got = bearer(req);
+  if (!got) return false;
+  const h = sha256(got);
+  return TOKENS.some((tk) => same(Buffer.from(tk), Buffer.from(got))) || codes.some((c) => same(Buffer.from(c.hash, "hex"), h));
 };
+const isAdmin = (req) => !!ADMIN && same(Buffer.from(ADMIN), Buffer.from(bearer(req)));
+
+const ADMIN_PAGE = `<!doctype html><meta charset="utf-8"><title>Cadastre — codes</title>
+<style>body{font:14px sans-serif;max-width:640px;margin:2em auto}td,th{padding:4px 8px;text-align:left}code{background:#eee;padding:2px 4px}</style>
+<h1>Codes d'accès Cadastre</h1>
+<p><input id="adm" type="password" placeholder="ADMIN_TOKEN" size="40"> <button onclick="load()">Entrer</button></p>
+<div id="ui" hidden>
+<p><input id="mj" placeholder="Nom du MJ"> <button onclick="add()">Créer un code</button></p>
+<p id="new"></p>
+<table><thead><tr><th>MJ</th><th>Créé le</th><th></th></tr></thead><tbody id="list"></tbody></table>
+</div><p id="err" style="color:red"></p>
+<script>
+const api = async (path, opts = {}) => {
+  const r = await fetch("/admin/api/tokens" + path, { ...opts, headers: { Authorization: "Bearer " + adm.value, "Content-Type": "application/json" } });
+  if (!r.ok) throw new Error(r.status === 401 ? "ADMIN_TOKEN refusé" : "erreur " + r.status);
+  return r.json();
+};
+const guard = (f) => async () => { err.textContent = ""; try { await f(); } catch (e) { err.textContent = e.message; } };
+const load = guard(async () => {
+  const rows = await api("");
+  ui.hidden = false; list.replaceChildren();
+  for (const c of rows) {
+    const tr = list.insertRow();
+    tr.insertCell().textContent = c.name;
+    tr.insertCell().textContent = new Date(c.created).toLocaleString();
+    const b = document.createElement("button"); b.textContent = "Révoquer";
+    b.onclick = guard(async () => { if (confirm("Révoquer le code de " + c.name + " ?")) { await api("/" + c.id, { method: "DELETE" }); await load(); } });
+    tr.insertCell().append(b);
+  }
+});
+const add = guard(async () => {
+  const c = await api("", { method: "POST", body: JSON.stringify({ name: mj.value }) });
+  document.getElementById("new").innerHTML = "Code de <b></b> (à copier maintenant, il ne sera plus affiché) : <code></code>";
+  document.querySelector("#new b").textContent = c.name; document.querySelector("#new code").textContent = c.token;
+  mj.value = ""; await load();
+});
+</script>`;
+
+/** Page /admin et son API (codes d'accès), réservées à ADMIN_TOKEN. */
+async function admin(req, res, url) {
+  if (url.pathname === "/admin" || url.pathname === "/admin/") {
+    if (!ADMIN) return send(res, 404, { message: "ADMIN_TOKEN absent" });
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+    return res.end(ADMIN_PAGE);
+  }
+  if (!isAdmin(req)) return send(res, 401, { message: "admin refusé" });
+  const id = url.pathname.replace(/^\/admin\/api\/tokens\/?/, "");
+  if (req.method === "GET" && !id) return send(res, 200, codes.map(({ id, name, created }) => ({ id, name, created })));
+  if (req.method === "POST" && !id) {
+    const name = String((await body(req)).name ?? "").trim().slice(0, 60) || "MJ";
+    const token = randomBytes(24).toString("hex");
+    const c = { id: randomBytes(6).toString("hex"), name, hash: sha256(token).toString("hex"), created: Date.now() };
+    codes.push(c); await saveCodes();
+    return send(res, 200, { id: c.id, name, token });
+  }
+  if (req.method === "DELETE" && id) {
+    if (!codes.some((c) => c.id === id)) return send(res, 404, { message: "absent" });
+    codes = codes.filter((c) => c.id !== id); await saveCodes();
+    return send(res, 200, { ok: true });
+  }
+  return send(res, 405, { message: "méthode" });
+}
 
 /** Chemin sûr sous ROOT (pas de « .. », pas de chemin absolu), ou null. */
 function safePath(urlPath) {
@@ -74,8 +154,9 @@ export function makeServer() {
   return createServer(async (req, res) => {
     try {
       if (req.method === "OPTIONS") return send(res, 204);
-      if (!authorized(req)) return send(res, 401, { message: "jeton refusé" });
       const url = new URL(req.url, "http://x");
+      if (url.pathname.startsWith("/admin")) return await admin(req, res, url);
+      if (!authorized(req)) return send(res, 401, { message: "jeton refusé" });
       const path = url.pathname.startsWith("/files") ? safePath(url.pathname) : null;
       if (!path) return send(res, 400, { message: "chemin invalide" });
       if (GH) {
@@ -116,7 +197,8 @@ export function makeServer() {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  if (!TOKENS.length) { console.error("CADASTRE_TOKENS est vide : donne au moins un jeton."); process.exit(1); }
+  if (!TOKENS.length && !ADMIN) { console.error("Donne CADASTRE_TOKENS ou ADMIN_TOKEN (page /admin pour créer les codes)."); process.exit(1); }
+  if (TOKENS_FILE.startsWith(ROOT + sep)) { console.error("TOKENS_FILE ne doit pas être dans DATA_DIR (il serait lisible par /files)."); process.exit(1); }
   const port = Number(process.env.PORT ?? 8787);
   makeServer().listen(port, () => console.log(`Cadastre sync : port ${port}, données dans ${ROOT}`));
 }

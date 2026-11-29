@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -79,5 +79,36 @@ test("serveur de synchro en relais GitHub : jeton GitHub gardé sur le serveur, 
     srv.close();
     globalThis.fetch = realFetch;
     delete process.env.GITHUB_REPO; delete process.env.GITHUB_TOKEN;
+  }
+});
+
+test("serveur de synchro : page /admin, codes créés, utilisés puis révoqués", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "cad-adm-"));
+  process.env.DATA_DIR = join(dir, "data"); process.env.TOKENS_FILE = join(dir, "tokens.json");
+  process.env.CADASTRE_TOKENS = ""; process.env.ADMIN_TOKEN = "admin-secret";
+  delete process.env.GITHUB_REPO; delete process.env.GITHUB_TOKEN;
+  const { makeServer } = await import(`../server/cadastre-sync.mjs?adm${Date.now()}`);
+  const srv = makeServer().listen(0);
+  await new Promise((r) => srv.once("listening", r));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const adm = (path, opts = {}, token = "admin-secret") => fetch(`${base}/admin/api/tokens${path}`, { ...opts, headers: { Authorization: `Bearer ${token}` } });
+  try {
+    assert.match(await (await fetch(`${base}/admin`)).text(), /Codes d'accès/);
+    assert.equal((await adm("", {}, "faux")).status, 401);
+    assert.equal((await fetch(`${base}/files/x.json`, { headers: { Authorization: "Bearer admin-secret" } })).status, 401, "le code admin n'ouvre pas les cartes");
+    const made = await (await adm("", { method: "POST", body: JSON.stringify({ name: "Léa" }) })).json();
+    assert.equal(made.name, "Léa");
+    const files = (tk) => fetch(`${base}/files/cadastre/maps/`, { headers: { Authorization: `Bearer ${tk}` } });
+    assert.equal((await files(made.token)).status, 200);
+    const list = await (await adm("")).json();
+    assert.deepEqual(list.map((c) => c.name), ["Léa"]);
+    assert.equal(list[0].token, undefined); assert.equal(list[0].hash, undefined);
+    const stored = JSON.parse(await readFile(process.env.TOKENS_FILE, "utf8"));
+    assert.ok(!JSON.stringify(stored).includes(made.token), "le code n'est rangé que haché");
+    assert.equal((await adm(`/${made.id}`, { method: "DELETE" })).status, 200);
+    assert.equal((await files(made.token)).status, 401);
+  } finally {
+    srv.close();
+    delete process.env.ADMIN_TOKEN; delete process.env.TOKENS_FILE;
   }
 });

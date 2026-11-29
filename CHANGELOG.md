@@ -3,6 +3,7 @@
 ## 0.2.4
 
 - **Synchro par un relais** : `server/cadastre-sync.mjs` (Node 18+, sans dépendance), par exemple sur un Arduino UNO Q derrière un tunnel Cloudflare. Les cartes restent dans le dépôt GitHub, mais seul le relais a le jeton GitHub : chaque MJ n'a qu'un jeton du relais. Sans dépôt, le relais range les fichiers lui-même. Réglage « ton serveur » dans le module.
+- Relais : **page `/admin`** (avec `ADMIN_TOKEN`) pour créer, lister et révoquer les codes d'accès des MJ, rangés hachés.
 - **Synchronisation entre mondes par un dépôt GitHub** : plusieurs MJ, chacun dans son monde Foundry, travaillent sur le même atlas et les mêmes cartes. Bouton **Synchroniser** dans la liste des cartes (reçoit puis envoie) ; dépôt, branche et dossier dans les réglages du module, jeton GitHub propre à chaque MJ (gardé dans son navigateur). Seules les données légères voyagent (atlas, cartes en JSON) : chaque MJ refait les scènes chez lui, à l'identique. Atlas fusionné case par case (chacun garde ce qu'il a peint, reçoit le reste), lieux générés additionnés ; une carte modifiée des deux côtés n'est jamais écrasée (conflit signalé). Un lieu reçu s'exporte en scène au premier clic.
 - Atlas : **nom partagé** (le même dans tous les mondes qui partagent l'atlas) ; il donne les graines des cases, pour qu'une case donne la même carte partout.
 
