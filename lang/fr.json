@@ -490,7 +490,8 @@
         "cell": "Par moyenne de couleur de la case"
       },
       "Smooth": "Lissage",
-      "SmoothHint": "Une carte dessinée est texturée (arbres, ombres, grain) : la détection regarde la couleur moyenne sur ce rayon, puis retire les points isolés. 0 : pixel par pixel, sans lissage."
+      "SmoothHint": "Une carte dessinée est texturée (arbres, ombres, grain) : la détection regarde la couleur moyenne sur ce rayon, puis retire les points isolés. 0 : pixel par pixel, sans lissage.",
+      "Clear": "Tout effacer"
     },
     "Sync": {
       "Button": "Synchroniser",

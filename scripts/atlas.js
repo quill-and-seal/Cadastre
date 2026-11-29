@@ -482,6 +482,7 @@ export class AtlasApp extends ApplicationV2 {
       delRule: AtlasApp.#onDelRule,
       detect: AtlasApp.#onDetect,
       undo: AtlasApp.#onUndo,
+      clear: AtlasApp.#onClear,
       generate: AtlasApp.#onGenerate,
       openPlace: AtlasApp.#onOpenPlace,
       applyScale: AtlasApp.#onApplyScale,
@@ -933,7 +934,7 @@ export class AtlasApp extends ApplicationV2 {
       ${btn("tool", t("CADASTRE.Atlas.Grid.Move"), { icon: "fa-up-down-left-right", cls: this.tool === "move" ? "active" : "", data: `data-tool="move"` })}
 
       <h3>${esc(t("CADASTRE.Atlas.ToolsTitle"))}</h3>
-      <div class="cad-atlas-tools">${tools}${btn("undo", t("CADASTRE.Atlas.Undo"))}</div>
+      <div class="cad-atlas-tools">${tools}${btn("undo", t("CADASTRE.Atlas.Undo"))}${btn("clear", t("CADASTRE.Atlas.Clear"), { icon: "fa-trash" })}</div>
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Brush"))} <input type="range" name="brushKm" min="0" max="100" value="${Math.round(Math.log(this.brushKm ?? a.caseKm) / Math.log(500) * 100)}"> <span>${esc(+(this.brushKm ?? a.caseKm).toPrecision(2))} km</span></label>
       <div class="cad-atlas-biomes">${biomes}</div>
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Opacity"))} <input type="range" name="alpha" min="0" max="100" value="${Math.round(this.alpha * 100)}"></label>
@@ -1038,6 +1039,15 @@ export class AtlasApp extends ApplicationV2 {
     } catch (error) {
       ui.notifications.error(error.message);
     }
+  }
+
+  /** Efface tous les biomes peints (Annuler les remet). */
+  static #onClear() {
+    const a = this.atlas;
+    if (!a.layer.some((c) => c)) return;
+    a.pushUndo();
+    a.layer.fill(0);
+    this.#changed(); this.#invalidate();
   }
 
   static #onUndo() {

@@ -490,7 +490,8 @@
         "cell": "By the cell's average colour"
       },
       "Smooth": "Smoothing",
-      "SmoothHint": "A drawn map is textured (trees, shading, grain): detection looks at the average colour over this radius, then removes isolated specks. 0: pixel by pixel, no smoothing."
+      "SmoothHint": "A drawn map is textured (trees, shading, grain): detection looks at the average colour over this radius, then removes isolated specks. 0: pixel by pixel, no smoothing.",
+      "Clear": "Clear all"
     },
     "Sync": {
       "Button": "Sync",
