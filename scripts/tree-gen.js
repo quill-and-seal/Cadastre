@@ -178,8 +178,8 @@ export const SPECIES = {
   heather: {
     form: "broad", single: true, depth: 3, fork: 2.6, spread: 1.0, lai: 3, leaf: "needle", leafM: 0.02, perTwig: 10,
     trunkH: 0.03, gnarl: 0.18, rise: 0.12, taper: 0.8, laterals: 2, rootL: 0, trunkW: 0.05, limbs: 10,
-    bark: ["#3a2a20", "#6a5040"], leaves: { dark: "#4a3446", mid: "#7a5470", light: "#b07ca0" },
-    fruit: { colors: ["#c05a98", "#d47ab0", "#b04a8a", "#e098c4", "#c878b0"], m: 0.026, prob: 0.95, cluster: [6, 12], matte: true }
+    bark: ["#3a2a20", "#6a5040"], leaves: { dark: "#5a3c56", mid: "#946a8c", light: "#d098c0" },
+    fruit: { colors: ["#d066a8", "#e08cc0", "#c058a0", "#eaa8d2", "#d88ac0"], m: 0.03, prob: 1, cluster: [8, 14], matte: true }
   },
   // Ajonc : buisson épineux, vert sombre et dense, couvert de fleurs jaune vif.
   gorse: {
