@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- **Atlas** (bouton dans la liste des cartes) : sur la scène d'une carte monde, avec la grille réglée dans Foundry (hexagones ou carrés, par exemple 1 case = 5 km), on peint un biome par case — pinceau à rayon réglable, pot, gomme, annuler — ou on le détecte d'après les couleurs de l'image de fond (une règle couleur → biome par couleur, pipette, tolérance). « Choisir » une case puis « Générer » crée sa carte Cadastre et sa scène, avec une graine propre à la case ; option « plusieurs lieux par case ». Taille des cartes générées : réglage commun à tout l'atlas. Les cases générées portent un point doré et leurs scènes s'ouvrent depuis la fenêtre.
+
 ## 0.2.2
 
 - **Nouveau biome : Jungle** (issue #29). Sol de jungle (terre rouge-brun, grandes feuilles coriaces, racines en surface, mousse). Fromagers géants à couronne en plateaux et contreforts, arbres de canopée à feuilles vernies dont un sur trois porte des **lianes**, palmiers, fougères arborescentes (crosses au cœur), bananiers aux feuilles déchirées, héliconias à bractées rouges et jaunes, hibiscus en fleurs, monsteras, chablis.

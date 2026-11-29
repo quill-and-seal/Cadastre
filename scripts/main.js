@@ -6,6 +6,7 @@
  *   openManager()          : ouvre la liste des cartes
  *   openMap(entryOrId)     : ouvre une carte (entrée de journal ou son id)
  *   openLibrary()          : ouvre la bibliothèque d'assets
+ *   openAtlas()            : ouvre l'atlas de la scène affichée (biomes par case, génération)
  *   library.get()          : assets de la bibliothèque
  *   library.add(paths, o)  : ajoute des images (chemins dans les données de Foundry ; o : { kind, ppc })
  *   library.importFolder(path, o) : importe toutes les images d'un dossier (o : { kind, ppc, source })
@@ -31,12 +32,13 @@ import { isMapEntry } from "./storage.js";
 import { exportMap } from "./export.js";
 import { registerBackground } from "./pyramid-export.js";
 import { registerDiagnostic } from "./diagnostic.js";
+import { AtlasApp, registerAtlas } from "./atlas.js";
 import { renderSVG } from "./render.js";
 import * as model from "./model.js";
 
 Hooks.once("init", () => {
   // Chaque partie s'enregistre à part : si l'une échoue, les autres (eau, vent) restent actives.
-  for (const [name, register] of [["bibliothèque", registerLibrarySettings], ["eau", registerWater], ["vent", registerWind], ["soleil", registerSun], ["ombres", registerShade], ["arbres", registerTrees], ["lucioles", registerFireflies], ["fond", registerBackground], ["diagnostic", registerDiagnostic]]) {
+  for (const [name, register] of [["bibliothèque", registerLibrarySettings], ["eau", registerWater], ["vent", registerWind], ["soleil", registerSun], ["ombres", registerShade], ["arbres", registerTrees], ["lucioles", registerFireflies], ["fond", registerBackground], ["diagnostic", registerDiagnostic], ["atlas", registerAtlas]]) {
     try {
       register();
     } catch (error) {
@@ -45,6 +47,8 @@ Hooks.once("init", () => {
   }
   game.modules.get(MODULE_ID).api = {
     openManager: () => CadastreManagerApp.open(),
+    // Atlas de la scène affichée (carte monde) : peindre les biomes des cases, générer leurs cartes.
+    openAtlas: () => AtlasApp.open(),
     // Heure du soleil (5 à 21) : toutes les ombres de la scène suivent, chez tous les joueurs.
     setSunTime,
     sunState,

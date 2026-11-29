@@ -407,6 +407,41 @@
       },
       "SunTime": "Sun time",
       "SunTimeHint": "Time of day in Cadastre scenes, from 5 to 21. Every shadow (trees, objects, walls) turns and stretches live for every player: the sun rises in the east, is south at noon (short shadows towards the top of the map), sets in the west. Macro: game.modules.get(\"cadastre\").api.setSunTime(18)."
+    },
+    "Atlas": {
+      "Title": "Atlas",
+      "OpenHint": "Atlas of the current scene: paint a biome per cell of its grid (hexes or squares), then generate a cell's map.",
+      "NoScene": "View your world map scene first.",
+      "NoBackground": "The scene has no background image.",
+      "Water": "Water (sea, lake)",
+      "None": "None",
+      "WaterCell": "A water cell can't be generated.",
+      "NoBiome": "Paint a biome on this cell first.",
+      "Deleted": "(scene deleted)",
+      "PickCell": "\"Pick\" tool, then click a cell.",
+      "Neighbors": "Neighbours:",
+      "Generate": "Generate this cell",
+      "GenerateMore": "Generate another place",
+      "Generated": "Map generated: {name}",
+      "ToolsTitle": "Paint",
+      "Undo": "Undo",
+      "Radius": "Radius",
+      "Opacity": "Opacity",
+      "DetectTitle": "Colour detection",
+      "DetectHint": "Each colour of the background image gives a biome. The eyedropper adds the clicked colour (for the chosen biome).",
+      "Tolerance": "Tolerance",
+      "Detect": "Detect biomes",
+      "GenTitle": "Generation (whole atlas)",
+      "MapSize": "Maps of (cells)",
+      "Multi": "Several places per cell",
+      "CellTitle": "Selected cell",
+      "Tools": {
+        "brush": "Brush",
+        "fill": "Fill",
+        "erase": "Eraser",
+        "pick": "Eyedropper",
+        "select": "Pick"
+      }
     }
   }
 }

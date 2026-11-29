@@ -7,6 +7,7 @@ import { createMap, cloneMap } from "./model.js";
 import { listMapEntries, readMap, createMapEntry, saveMap } from "./storage.js";
 import { exportMap } from "./export.js";
 import { getLibrary, CadastreLibraryApp, LIBRARY_HOOK } from "./library-app.js";
+import { AtlasApp } from "./atlas.js";
 
 const { ApplicationV2, DialogV2 } = foundry.applications.api;
 
@@ -176,7 +177,8 @@ export class CadastreManagerApp extends ApplicationV2 {
       openMap: CadastreManagerApp.#onOpen,
       duplicateMap: CadastreManagerApp.#onDuplicate,
       deleteMap: CadastreManagerApp.#onDelete,
-      openLibrary: () => CadastreLibraryApp.open()
+      openLibrary: () => CadastreLibraryApp.open(),
+      openAtlas: () => AtlasApp.open()
     }
   };
 
@@ -216,6 +218,7 @@ export class CadastreManagerApp extends ApplicationV2 {
       <div class="cad-manager-bar">
         <button type="button" data-action="newMap"><i class="fa-solid fa-plus"></i> ${esc(t("CADASTRE.Manager.New"))}</button>
         <button type="button" data-action="openLibrary"><i class="fa-solid fa-book-atlas"></i> ${esc(t("CADASTRE.Panel.Library"))}</button>
+        <button type="button" data-action="openAtlas" title="${esc(t("CADASTRE.Atlas.OpenHint"))}"><i class="fa-solid fa-earth-europe"></i> ${esc(t("CADASTRE.Atlas.Title"))}</button>
       </div>
       ${items ? `<ul class="cad-list">${items}</ul>` : `<p class="cad-empty">${esc(t("CADASTRE.Manager.Empty"))}</p>`}`;
     return root;

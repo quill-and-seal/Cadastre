@@ -1,0 +1,431 @@
+/**
+ * Atlas : sur une scène de carte monde (grille hexagonale ou carrée réglée dans Foundry), on peint
+ * un biome par case, à la main ou d'après les couleurs de l'image, puis on génère la carte Cadastre
+ * (et sa scène) d'une case. Données : drapeau « atlas » de la scène monde.
+ *   { v, rows, cols, i0, j0, ids: [biome par code], cells: base64 (un octet par case),
+ *     rules: [[couleur, code]], tol, gen: { "i,j": [{ scene, entry }] } }
+ */
+import { MODULE_ID } from "./constants.js";
+import { BIOMES, applyBiome } from "./biomes.js";
+import { mulberry32 } from "./catalog.js";
+import { createMap, isEmpty } from "./model.js";
+import { createMapEntry, saveMap, readMap } from "./storage.js";
+import { exportMap } from "./export.js";
+
+/** Codes des cases : 0 rien, 1 eau, puis les biomes de Cadastre. */
+export const ATLAS_IDS = [null, "water", ...BIOMES.map((b) => b.id)];
+const COLORS = { water: "#2f63a0", broadleaf: "#4f8a38", conifer: "#1f5a3c", marsh: "#6b7a3c", jungle: "#1d8a3a" };
+const DEFAULT_RULES = [["#2f63a0", 1], ["#224e84", 1], ["#4f8a38", 2], ["#1f5a3c", 3], ["#6b7a3c", 4], ["#1d8a3a", 5]];
+
+/* -------------------------------------------- */
+/*  Données (pures, testées)                    */
+/* -------------------------------------------- */
+
+export function encodeCells(cells) {
+  let s = "";
+  for (let k = 0; k < cells.length; k += 0x8000) s += String.fromCharCode(...cells.subarray(k, k + 0x8000));
+  return btoa(s);
+}
+
+export function decodeCells(b64, n) {
+  const out = new Uint8Array(n);
+  if (!b64) return out;
+  const s = atob(b64);
+  for (let k = 0; k < Math.min(n, s.length); k++) out[k] = s.charCodeAt(k);
+  return out;
+}
+
+/** Remplit la zone d'un même code autour de i (voisins donnés par neighbors(i)). */
+export function floodFill(cells, i, to, neighbors) {
+  const from = cells[i];
+  if (from === to) return;
+  const stack = [i];
+  cells[i] = to;
+  while (stack.length) for (const n of neighbors(stack.pop())) if (cells[n] === from) { cells[n] = to; stack.push(n); }
+}
+
+/** Code du biome le plus proche d'une couleur [r, g, b], ou 0 au-delà de la tolérance. */
+export function nearestRule(rgb, rules, tol) {
+  let best = 0, bd = tol;
+  for (const [hex, code] of rules) {
+    const c = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
+    const d = Math.hypot(rgb[0] - c[0], (rgb[1] - c[1]) * 1.2, rgb[2] - c[2]);
+    if (d < bd) { bd = d; best = code; }
+  }
+  return best;
+}
+
+/** Graine stable d'un lieu d'une case. */
+export function placeSeed(sceneId, i, j, n) {
+  let h = 2166136261;
+  for (const ch of `${sceneId}:${i},${j}:${n}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return h >>> 0;
+}
+
+/* -------------------------------------------- */
+/*  Atlas d'une scène                           */
+/* -------------------------------------------- */
+
+const t = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
+const esc = (s) => foundry.utils.escapeHTML?.(String(s)) ?? String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const biomeName = (code) => (code === 1 ? t("CADASTRE.Atlas.Water") : code ? t(`CADASTRE.Biomes.${ATLAS_IDS[code]}`) : t("CADASTRE.Atlas.None"));
+const colorOf = (code) => Number.parseInt((COLORS[ATLAS_IDS[code]] ?? "#888888").slice(1), 16);
+
+class Atlas {
+  constructor(scene) {
+    this.scene = scene;
+    const sr = canvas.dimensions.sceneRect, g = canvas.grid;
+    const a = g.getOffset({ x: sr.x, y: sr.y }), b = g.getOffset({ x: sr.x + sr.width - 1, y: sr.y + sr.height - 1 });
+    this.i0 = a.i - 1; this.j0 = a.j - 1;
+    this.rows = b.i - a.i + 3; this.cols = b.j - a.j + 3;
+    const f = scene.getFlag(MODULE_ID, "atlas") ?? {};
+    const same = f.rows === this.rows && f.cols === this.cols && f.i0 === this.i0 && f.j0 === this.j0;
+    // Codes enregistrés avec une autre liste de biomes : remis dans l'ordre actuel.
+    const remap = (f.ids ?? ATLAS_IDS).map((id) => Math.max(0, ATLAS_IDS.indexOf(id)));
+    this.cells = same ? decodeCells(f.cells, this.rows * this.cols).map((c) => remap[c] ?? 0) : new Uint8Array(this.rows * this.cols);
+    this.rules = f.rules ?? DEFAULT_RULES.map((r) => [...r]);
+    this.tol = f.tol ?? 70;
+    this.gen = f.gen ?? {};
+    this.undo = [];
+  }
+
+  index(i, j) {
+    const r = i - this.i0, c = j - this.j0;
+    return r < 0 || c < 0 || r >= this.rows || c >= this.cols ? -1 : r * this.cols + c;
+  }
+
+  offset(k) {
+    return { i: this.i0 + Math.floor(k / this.cols), j: this.j0 + (k % this.cols) };
+  }
+
+  neighbors = (k) => canvas.grid.getAdjacentOffsets(this.offset(k)).map(({ i, j }) => this.index(i, j)).filter((n) => n >= 0);
+
+  within(k, radius) {
+    const seen = new Set([k]);
+    let ring = [k];
+    for (let r = 0; r < radius; r++) {
+      const next = [];
+      for (const q of ring) for (const n of this.neighbors(q)) if (!seen.has(n)) { seen.add(n); next.push(n); }
+      ring = next;
+    }
+    return [...seen];
+  }
+
+  pushUndo() {
+    this.undo.push(this.cells.slice());
+    if (this.undo.length > 30) this.undo.shift();
+  }
+
+  save() {
+    return this.scene.setFlag(MODULE_ID, "atlas", {
+      v: 1, rows: this.rows, cols: this.cols, i0: this.i0, j0: this.j0, ids: ATLAS_IDS,
+      cells: encodeCells(this.cells), rules: this.rules, tol: this.tol, gen: this.gen
+    });
+  }
+
+  /** Couleurs de l'image de fond, échantillonnées autour du centre de chaque case. */
+  async detect() {
+    const src = this.scene.background?.src;
+    if (!src) throw new Error(t("CADASTRE.Atlas.NoBackground"));
+    const img = await new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ko; im.src = src; });
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(img, 0, 0);
+    const data = g.getImageData(0, 0, c.width, c.height).data;
+    const sr = canvas.dimensions.sceneRect, sx = c.width / sr.width, sy = c.height / sr.height;
+    const k = canvas.grid.size * 0.25;
+    this.pushUndo();
+    for (let n = 0; n < this.cells.length; n++) {
+      const p = canvas.grid.getCenterPoint(this.offset(n));
+      let r = 0, gg = 0, b = 0, m = 0;
+      for (const [dx, dy] of [[0, 0], [k, 0], [-k, 0], [0, k], [0, -k]]) {
+        const px = Math.round((p.x + dx - sr.x) * sx), py = Math.round((p.y + dy - sr.y) * sy);
+        if (px < 0 || py < 0 || px >= c.width || py >= c.height) continue;
+        const o = (py * c.width + px) * 4;
+        r += data[o]; gg += data[o + 1]; b += data[o + 2]; m++;
+      }
+      this.cells[n] = m ? nearestRule([r / m, gg / m, b / m], this.rules, this.tol) : 0;
+    }
+  }
+
+  /** Génère la carte d'une case (un nouveau lieu si la case en a déjà un). */
+  async generate(k) {
+    const code = this.cells[k], { i, j } = this.offset(k), key = `${i},${j}`;
+    if (code === 1) throw new Error(t("CADASTRE.Atlas.WaterCell"));
+    const places = this.gen[key] ?? [];
+    const n = places.length;
+    const map = createMap({
+      name: `${this.scene.name} — ${i}·${j}${n ? ` (${n + 1})` : ""}`,
+      width: game.settings.get(MODULE_ID, "atlasMapWidth"),
+      height: game.settings.get(MODULE_ID, "atlasMapHeight")
+    });
+    if (code) applyBiome(map, ATLAS_IDS[code], mulberry32(placeSeed(this.scene.id, i, j, n)));
+    if (isEmpty(map)) throw new Error(t("CADASTRE.Atlas.NoBiome"));
+    const entry = await createMapEntry(map);
+    const { scene } = await exportMap(map, { sourceId: entry.id });
+    const stored = readMap(entry);
+    stored.sceneId = scene.id;
+    await saveMap(entry, stored);
+    this.gen[key] = [...places, { scene: scene.id, entry: entry.id }];
+    await this.save();
+    return scene;
+  }
+}
+
+/* -------------------------------------------- */
+/*  Calque : cases peintes sur la scène         */
+/* -------------------------------------------- */
+
+class AtlasOverlay {
+  constructor(atlas) {
+    this.atlas = atlas;
+    this.alpha = 0.5;
+    this.gfx = new PIXI.Graphics();
+    this.gfx.eventMode = "none";
+    canvas.interface.addChild(this.gfx);
+    this.verts = new Map();
+  }
+
+  poly(k) {
+    let v = this.verts.get(k);
+    if (!v) { v = canvas.grid.getVertices(this.atlas.offset(k)).flatMap((p) => [p.x, p.y]); this.verts.set(k, v); }
+    return v;
+  }
+
+  /** Tout redessiner (détection, pot, annuler) ; ks : seulement ces cases, par-dessus. */
+  draw(ks = null) {
+    const { cells, gen } = this.atlas, g = this.gfx;
+    if (!ks) g.clear();
+    for (const k of ks ?? cells.keys()) {
+      if (!cells[k]) continue;
+      g.beginFill(colorOf(cells[k]), this.alpha).drawPolygon(this.poly(k)).endFill();
+    }
+    if (!ks) {
+      // Cases générées : un point doré ; case choisie : contour.
+      for (const key of Object.keys(gen)) {
+        const [i, j] = key.split(",").map(Number), p = canvas.grid.getCenterPoint({ i, j });
+        g.beginFill(0xd6a84a, 1).drawCircle(p.x, p.y, canvas.grid.size * 0.15).endFill();
+      }
+      if (this.selected >= 0) g.lineStyle(4, 0xd6a84a, 1).drawPolygon(this.poly(this.selected)).lineStyle(0);
+    }
+  }
+
+  destroy() {
+    this.gfx.destroy();
+  }
+}
+
+/* -------------------------------------------- */
+/*  Fenêtre                                     */
+/* -------------------------------------------- */
+
+// Hors de Foundry (tests), une classe vide suffit.
+const ApplicationV2 = globalThis.foundry?.applications.api.ApplicationV2 ?? class {};
+
+export class AtlasApp extends ApplicationV2 {
+  static instance = null;
+
+  static DEFAULT_OPTIONS = {
+    id: "cadastre-atlas",
+    classes: ["cadastre-atlas"],
+    window: { title: "CADASTRE.Atlas.Title", icon: "fa-solid fa-earth-europe", resizable: true },
+    position: { width: 340, height: 760 },
+    actions: {
+      tool: AtlasApp.#onTool,
+      biome: AtlasApp.#onBiome,
+      delRule: AtlasApp.#onDelRule,
+      detect: AtlasApp.#onDetect,
+      undo: AtlasApp.#onUndo,
+      generate: AtlasApp.#onGenerate,
+      openPlace: AtlasApp.#onOpenPlace
+    }
+  };
+
+  static open() {
+    if (!game.user.isGM) return ui.notifications.warn(t("CADASTRE.GMOnly"));
+    if (!canvas.ready || !canvas.scene) return ui.notifications.warn(t("CADASTRE.Atlas.NoScene"));
+    if (this.instance?.rendered) return this.instance.bringToFront();
+    this.instance = new this();
+    return this.instance.render({ force: true });
+  }
+
+  constructor(options = {}) {
+    super(options);
+    this.atlas = new Atlas(canvas.scene);
+    this.overlay = new AtlasOverlay(this.atlas);
+    this.overlay.selected = -1;
+    this.overlay.draw();
+    this.tool = "brush";
+    this.paint = 2;
+    this.radius = 1;
+    this.#listen();
+    this._tearDown = Hooks.on("canvasTearDown", () => this.close());
+  }
+
+  /** Clic gauche sur la scène : peindre, remplir, prendre une couleur ou choisir une case. */
+  #listen() {
+    const view = canvas.app.view;
+    let painting = false, stroke = new Set();
+    const at = (e) => {
+      const p = canvas.canvasCoordinatesFromClient({ x: e.clientX, y: e.clientY });
+      const { i, j } = canvas.grid.getOffset(p);
+      return [this.atlas.index(i, j), p];
+    };
+    const paintAt = (k) => {
+      if (k < 0) return;
+      const ks = this.atlas.within(k, this.radius).filter((n) => !stroke.has(n));
+      for (const n of ks) { stroke.add(n); this.atlas.cells[n] = this.tool === "erase" ? 0 : this.paint; }
+      if (this.tool === "erase") this.overlay.draw(); else this.overlay.draw(ks);
+    };
+    this._down = async (e) => {
+      if (e.button !== 0) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      const [k, p] = at(e);
+      if (this.tool === "select") { this.overlay.selected = k; this.overlay.draw(); return this.render(); }
+      if (this.tool === "pick") return this.#pick(p);
+      if (k < 0) return;
+      this.atlas.pushUndo();
+      if (this.tool === "fill") { floodFill(this.atlas.cells, k, this.paint, this.atlas.neighbors); this.overlay.draw(); return this.#save(); }
+      painting = true; stroke = new Set(); paintAt(k);
+    };
+    this._move = (e) => { if (painting) { e.stopImmediatePropagation(); paintAt(at(e)[0]); } };
+    this._up = () => { if (painting) { painting = false; this.overlay.draw(); this.#save(); } };
+    view.addEventListener("pointerdown", this._down, { capture: true });
+    view.addEventListener("pointermove", this._move, { capture: true });
+    window.addEventListener("pointerup", this._up, { capture: true });
+  }
+
+  #save = foundry.utils.debounce(() => this.atlas.save(), 600);
+
+  async #pick(p) {
+    // Pipette : la couleur de l'image de fond sous le curseur devient une règle (biome à peindre).
+    const src = this.atlas.scene.background?.src;
+    if (!src) return ui.notifications.warn(t("CADASTRE.Atlas.NoBackground"));
+    const img = await new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.src = src; });
+    const sr = canvas.dimensions.sceneRect, c = document.createElement("canvas");
+    c.width = c.height = 1;
+    c.getContext("2d").drawImage(img, ((p.x - sr.x) / sr.width) * img.naturalWidth, ((p.y - sr.y) / sr.height) * img.naturalHeight, 1, 1, 0, 0, 1, 1);
+    const d = c.getContext("2d").getImageData(0, 0, 1, 1).data;
+    this.atlas.rules.push([`#${[0, 1, 2].map((k) => d[k].toString(16).padStart(2, "0")).join("")}`, this.paint]);
+    this.#save(); this.render();
+  }
+
+  async close(options) {
+    const v = canvas.app?.view;
+    v?.removeEventListener("pointerdown", this._down, { capture: true });
+    v?.removeEventListener("pointermove", this._move, { capture: true });
+    window.removeEventListener("pointerup", this._up, { capture: true });
+    Hooks.off("canvasTearDown", this._tearDown);
+    this.overlay.destroy();
+    AtlasApp.instance = null;
+    return super.close(options);
+  }
+
+  async _renderHTML() {
+    const a = this.atlas, k = this.overlay.selected;
+    const tools = ["brush", "fill", "erase", "pick", "select"].map((id) =>
+      `<button type="button" data-action="tool" data-tool="${id}" class="${id === this.tool ? "active" : ""}">${esc(t(`CADASTRE.Atlas.Tools.${id}`))}</button>`).join("");
+    const biomes = ATLAS_IDS.map((id, code) => code ? `<button type="button" data-action="biome" data-code="${code}" class="cad-atlas-bio ${code === this.paint ? "active" : ""}"><span style="background:${COLORS[id] ?? "#888"}"></span>${esc(biomeName(code))}</button>` : "").join("");
+    const opts = (sel) => ATLAS_IDS.map((id, code) => `<option value="${code}" ${code === sel ? "selected" : ""}>${esc(biomeName(code))}</option>`).join("");
+    const rules = a.rules.map(([c, code], n) => `<div class="cad-atlas-rule"><input type="color" name="ruleColor" data-n="${n}" value="${esc(c)}"><select name="ruleBiome" data-n="${n}">${opts(code)}</select><button type="button" data-action="delRule" data-n="${n}">×</button></div>`).join("");
+    let cell = `<p class="cad-note">${esc(t("CADASTRE.Atlas.PickCell"))}</p>`;
+    if (k >= 0) {
+      const { i, j } = a.offset(k), places = a.gen[`${i},${j}`] ?? [], multi = game.settings.get(MODULE_ID, "atlasMultiPlaces");
+      const around = {};
+      for (const n of a.neighbors(k)) { const name = biomeName(a.cells[n]); around[name] = (around[name] ?? 0) + 1; }
+      cell = `<p><b>${i}·${j}</b> — ${esc(biomeName(a.cells[k]))}</p>
+        <p class="cad-note">${esc(t("CADASTRE.Atlas.Neighbors"))} ${esc(Object.entries(around).map(([nm, c]) => `${nm} ×${c}`).join(", "))}</p>
+        ${places.map((pl, n) => `<button type="button" data-action="openPlace" data-scene="${esc(pl.scene)}"><i class="fa-solid fa-map"></i> ${esc(game.scenes.get(pl.scene)?.name ?? t("CADASTRE.Atlas.Deleted"))}</button>`).join("")}
+        ${!places.length || multi ? `<button type="button" data-action="generate" class="cad-atlas-go" ${this.busy ? "disabled" : ""}><i class="fa-solid fa-wand-magic-sparkles"></i> ${esc(t(places.length ? "CADASTRE.Atlas.GenerateMore" : "CADASTRE.Atlas.Generate"))}</button>` : ""}`;
+    }
+    const root = document.createElement("div");
+    root.className = "cad-atlas";
+    root.innerHTML = `
+      <h3>${esc(t("CADASTRE.Atlas.ToolsTitle"))}</h3>
+      <div class="cad-atlas-tools">${tools}<button type="button" data-action="undo">${esc(t("CADASTRE.Atlas.Undo"))}</button></div>
+      <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Radius"))} <input type="range" name="radius" min="0" max="8" value="${this.radius}"></label>
+      <div class="cad-atlas-biomes">${biomes}</div>
+      <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Opacity"))} <input type="range" name="alpha" min="0" max="100" value="${Math.round(this.overlay.alpha * 100)}"></label>
+      <h3>${esc(t("CADASTRE.Atlas.DetectTitle"))}</h3>
+      <p class="cad-note">${esc(t("CADASTRE.Atlas.DetectHint"))}</p>
+      ${rules}
+      <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Tolerance"))} <input type="range" name="tol" min="10" max="160" value="${a.tol}"></label>
+      <button type="button" data-action="detect" class="cad-atlas-go">${esc(t("CADASTRE.Atlas.Detect"))}</button>
+      <h3>${esc(t("CADASTRE.Atlas.GenTitle"))}</h3>
+      <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.MapSize"))} <input type="number" name="mapW" min="10" max="200" value="${game.settings.get(MODULE_ID, "atlasMapWidth")}"> × <input type="number" name="mapH" min="10" max="200" value="${game.settings.get(MODULE_ID, "atlasMapHeight")}"></label>
+      <label class="cad-atlas-row"><input type="checkbox" name="multi" ${game.settings.get(MODULE_ID, "atlasMultiPlaces") ? "checked" : ""}> ${esc(t("CADASTRE.Atlas.Multi"))}</label>
+      <h3>${esc(t("CADASTRE.Atlas.CellTitle"))}</h3>
+      <div class="cad-atlas-cell">${cell}</div>`;
+    return root;
+  }
+
+  _replaceHTML(result, content) {
+    content.replaceChildren(result);
+  }
+
+  _onRender() {
+    this.element.querySelector(".cad-atlas")?.addEventListener("change", (e) => this.#onChange(e.target));
+  }
+
+  async #onChange(el) {
+    const a = this.atlas, n = Number(el.dataset.n);
+    if (el.name === "radius") this.radius = Number(el.value);
+    else if (el.name === "alpha") { this.overlay.alpha = Number(el.value) / 100; this.overlay.draw(); }
+    else if (el.name === "tol") a.tol = Number(el.value);
+    else if (el.name === "ruleColor") a.rules[n][0] = el.value;
+    else if (el.name === "ruleBiome") a.rules[n][1] = Number(el.value);
+    else if (el.name === "mapW") await game.settings.set(MODULE_ID, "atlasMapWidth", Number(el.value));
+    else if (el.name === "mapH") await game.settings.set(MODULE_ID, "atlasMapHeight", Number(el.value));
+    else if (el.name === "multi") { await game.settings.set(MODULE_ID, "atlasMultiPlaces", el.checked); this.render(); }
+    if (["tol", "ruleColor", "ruleBiome"].includes(el.name)) this.#save();
+  }
+
+  static #onTool(event, target) { this.tool = target.dataset.tool; this.render(); }
+  static #onBiome(event, target) { this.paint = Number(target.dataset.code); this.render(); }
+  static #onDelRule(event, target) { this.atlas.rules.splice(Number(target.dataset.n), 1); this.#save(); this.render(); }
+
+  static async #onDetect() {
+    try {
+      await this.atlas.detect();
+      this.overlay.draw();
+      await this.atlas.save();
+    } catch (error) {
+      ui.notifications.error(error.message);
+    }
+  }
+
+  static #onUndo() {
+    const prev = this.atlas.undo.pop();
+    if (!prev) return;
+    this.atlas.cells = prev;
+    this.overlay.draw();
+    this.#save();
+  }
+
+  static async #onGenerate() {
+    const k = this.overlay.selected;
+    if (k < 0 || this.busy) return;
+    this.busy = true; this.render();
+    try {
+      const scene = await this.atlas.generate(k);
+      ui.notifications.info(t("CADASTRE.Atlas.Generated", { name: scene.name }));
+    } catch (error) {
+      ui.notifications.error(error.message);
+    } finally {
+      this.busy = false;
+      this.overlay.draw();
+      this.render();
+    }
+  }
+
+  static #onOpenPlace(event, target) {
+    game.scenes.get(target.dataset.scene)?.view();
+  }
+}
+
+export function registerAtlas() {
+  game.settings.register(MODULE_ID, "atlasMapWidth", { scope: "world", config: false, type: Number, default: 40 });
+  game.settings.register(MODULE_ID, "atlasMapHeight", { scope: "world", config: false, type: Number, default: 30 });
+  game.settings.register(MODULE_ID, "atlasMultiPlaces", { scope: "world", config: false, type: Boolean, default: false });
+}
