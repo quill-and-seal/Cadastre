@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.10
+## 0.2.11
 
 - **Trois nouveaux biomes**, à densités réelles, dans l'éditeur comme dans l'Atlas :
   - **Plaine, prairie** : l'herbe partout (elle ondule au vent), grands chênes isolés, buissons en bosquets, touffes d'herbe haute, taches de fleurs des champs d'une même espèce (coquelicots, bleuets, marguerites, boutons d'or, centaurées), rares rochers.
