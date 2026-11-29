@@ -33,3 +33,51 @@ test("serveur de synchro : jeton, lecture, écriture, conflit, chemins interdits
     srv.close();
   }
 });
+
+test("serveur de synchro en relais GitHub : jeton GitHub gardé sur le serveur, conflits traduits", async () => {
+  process.env.CADASTRE_TOKENS = "secret";
+  process.env.GITHUB_REPO = "moi/cartes"; process.env.GITHUB_TOKEN = "ghp_serveur";
+  const files = new Map(), realFetch = globalThis.fetch, seen = [];
+  // Faux GitHub : contenus d'un dépôt, sha vérifié à l'écriture.
+  globalThis.fetch = async (url, opts = {}) => {
+    if (!String(url).startsWith("https://api.github.com/")) return realFetch(url, opts);
+    seen.push(opts.headers.Authorization);
+    const path = decodeURIComponent(new URL(url).pathname.replace("/repos/moi/cartes/contents/", ""));
+    const json = (status, body) => new Response(JSON.stringify(body), { status });
+    if ((opts.method ?? "GET") === "GET") {
+      const dir = [...files].filter(([p]) => p.startsWith(path + "/")).map(([p, f]) => ({ name: p.split("/").pop(), path: p, sha: f.sha }));
+      if (dir.length) return json(200, dir);
+      const f = files.get(path);
+      return f ? json(200, { sha: f.sha, content: f.content }) : json(404, {});
+    }
+    const b = JSON.parse(opts.body), f = files.get(path);
+    if (f && !b.sha) return json(422, {});
+    if (f && b.sha !== f.sha) return json(409, {});
+    const sha = `s${files.size}${Date.now()}`;
+    files.set(path, { sha, content: b.content });
+    return json(201, { content: { sha } });
+  };
+  const { makeServer } = await import(`../server/cadastre-sync.mjs?gh${Date.now()}`);
+  const srv = makeServer().listen(0);
+  await new Promise((r) => srv.once("listening", r));
+  const base = `http://127.0.0.1:${srv.address().port}/files`;
+  const call = (path, opts = {}) => realFetch(base + path, { ...opts, headers: { Authorization: "Bearer secret" } });
+  try {
+    assert.equal((await call("/cadastre/maps/")).status, 200);
+    assert.deepEqual(await (await call("/cadastre/maps/")).json(), []);
+    const put = (sha, text) => call("/cadastre/maps/a.json", { method: "PUT", body: JSON.stringify({ content: Buffer.from(text).toString("base64"), ...(sha ? { sha } : {}) }) });
+    const r1 = await put(null, "{}");
+    assert.equal(r1.status, 200);
+    const sha1 = (await r1.json()).content.sha;
+    assert.equal((await put(null, "{}")).status, 409);
+    assert.equal((await put("faux", "{}")).status, 409);
+    assert.equal((await put(sha1, '{"b":1}')).status, 200);
+    const list = await (await call("/cadastre/maps/")).json();
+    assert.deepEqual(list.map((f) => f.path), ["cadastre/maps/a.json"]);
+    assert.ok(seen.every((a) => a === "Bearer ghp_serveur"), "le jeton GitHub ne quitte pas le serveur");
+  } finally {
+    srv.close();
+    globalThis.fetch = realFetch;
+    delete process.env.GITHUB_REPO; delete process.env.GITHUB_TOKEN;
+  }
+});

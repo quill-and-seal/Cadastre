@@ -123,7 +123,24 @@ Bouton **Atlas** dans la liste des cartes, sur la scène affichée (ta carte mon
 
 ### Travailler à plusieurs
 
-Plusieurs MJ peuvent partager un atlas et ses cartes, chacun dans son monde. Crée un dépôt GitHub (privé si tu veux), puis dans les réglages du module : **dépôt** (propriétaire/nom), **branche**, **dossier**, et pour chaque MJ son **jeton GitHub** (jeton personnel avec le droit *Contents* en lecture et écriture sur ce dépôt ; il reste dans son navigateur). Donne le même **nom partagé** à l'atlas dans chaque monde, puis clique **Synchroniser** dans la liste des cartes : les cartes et l'atlas sont reçus puis envoyés. L'atlas est fusionné case par case : chacun garde ce qu'il a peint et reçoit le reste. Une carte modifiée des deux côtés depuis la dernière synchro n'est pas écrasée : elle est signalée. **Sans GitHub, avec ton propre serveur** : lance `server/cadastre-sync.mjs` (Node 18 ou plus, aucune dépendance) derrière ton proxy HTTPS, puis renseigne son adresse dans le réglage **ton serveur** ; le jeton de chaque MJ est alors un des jetons du serveur :
+Plusieurs MJ peuvent partager un atlas et ses cartes, chacun dans son monde. Crée un dépôt GitHub (privé si tu veux), puis dans les réglages du module : **dépôt** (propriétaire/nom), **branche**, **dossier**, et pour chaque MJ son **jeton GitHub** (jeton personnel avec le droit *Contents* en lecture et écriture sur ce dépôt ; il reste dans son navigateur). Donne le même **nom partagé** à l'atlas dans chaque monde, puis clique **Synchroniser** dans la liste des cartes : les cartes et l'atlas sont reçus puis envoyés. L'atlas est fusionné case par case : chacun garde ce qu'il a peint et reçoit le reste. Une carte modifiée des deux côtés depuis la dernière synchro n'est pas écrasée : elle est signalée. **Par un relais (par exemple un Arduino UNO Q ou un mini PC) et un tunnel Cloudflare** : les cartes restent dans le dépôt GitHub, mais seul le relais a le jeton GitHub ; les MJ n'ont besoin que d'un jeton du relais, et le tunnel donne l'adresse HTTPS. Lance `server/cadastre-sync.mjs` (Node 18 ou plus, aucune dépendance), puis renseigne l'adresse du tunnel dans le réglage **ton serveur** et, pour chaque MJ, un des jetons du relais :
+
+```
+# Sur le relais (Debian, par exemple l'UNO Q) : Node et cloudflared
+sudo apt install nodejs
+curl -L -o cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm64.deb && sudo dpkg -i cloudflared.deb
+
+# Le relais : les cartes dans le dépôt GitHub, un jeton par MJ
+CADASTRE_TOKENS=jeton-mj1,jeton-mj2 GITHUB_REPO=moi/cartes GITHUB_TOKEN=github_pat_xxx PORT=8787 node server/cadastre-sync.mjs
+
+# Le tunnel : essai rapide (adresse en trycloudflare.com, qui change à chaque lancement)…
+cloudflared tunnel --url http://localhost:8787
+# …ou une adresse fixe sur ton domaine
+cloudflared tunnel login && cloudflared tunnel create cadastre && cloudflared tunnel route dns cadastre cartes.mondomaine.fr
+cloudflared tunnel run --url http://localhost:8787 cadastre
+```
+
+Sans `GITHUB_REPO`, le serveur range les fichiers lui-même, dans `DATA_DIR` :
 
 ```
 CADASTRE_TOKENS=jeton-mj1,jeton-mj2 DATA_DIR=/srv/cadastre PORT=8787 node server/cadastre-sync.mjs
