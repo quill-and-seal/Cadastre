@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5
+
+- Atlas : la fenêtre se ferme proprement (elle laissait une barre sur la scène, erreur « _tearDown is not a function »).
+
 ## 0.2.4
 
 - **Synchro par un relais** : `server/cadastre-sync.mjs` (Node 18+, sans dépendance), par exemple sur un Arduino UNO Q derrière un tunnel Cloudflare. Les cartes restent dans le dépôt GitHub, mais seul le relais a le jeton GitHub : chaque MJ n'a qu'un jeton du relais. Sans dépôt, le relais range les fichiers lui-même. Réglage « ton serveur » dans le module.

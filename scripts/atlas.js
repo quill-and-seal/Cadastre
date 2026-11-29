@@ -217,7 +217,7 @@ class AtlasOverlay {
   }
 
   destroy() {
-    this.gfx.destroy();
+    if (!this.gfx.destroyed) this.gfx.destroy();
   }
 }
 
@@ -230,6 +230,9 @@ const ApplicationV2 = globalThis.foundry?.applications.api.ApplicationV2 ?? clas
 
 export class AtlasApp extends ApplicationV2 {
   static instance = null;
+
+  // Champs privés : ApplicationV2 a déjà ses propres _tearDown, etc. (un même nom casse sa fermeture).
+  #tearDownHook; #down; #move; #up;
 
   static DEFAULT_OPTIONS = {
     id: "cadastre-atlas",
@@ -265,7 +268,7 @@ export class AtlasApp extends ApplicationV2 {
     this.paint = 2;
     this.radius = 1;
     this.#listen();
-    this._tearDown = Hooks.on("canvasTearDown", () => this.close());
+    this.#tearDownHook = Hooks.on("canvasTearDown", () => this.close());
   }
 
   /** Clic gauche sur la scène : peindre, remplir, prendre une couleur ou choisir une case. */
@@ -283,7 +286,7 @@ export class AtlasApp extends ApplicationV2 {
       for (const n of ks) { stroke.add(n); this.atlas.cells[n] = this.tool === "erase" ? 0 : this.paint; }
       if (this.tool === "erase") this.overlay.draw(); else this.overlay.draw(ks);
     };
-    this._down = async (e) => {
+    this.#down = async (e) => {
       if (e.button !== 0) return;
       e.stopImmediatePropagation(); e.preventDefault();
       const [k, p] = at(e);
@@ -294,11 +297,11 @@ export class AtlasApp extends ApplicationV2 {
       if (this.tool === "fill") { floodFill(this.atlas.cells, k, this.paint, this.atlas.neighbors); this.overlay.draw(); return this.#save(); }
       painting = true; stroke = new Set(); paintAt(k);
     };
-    this._move = (e) => { if (painting) { e.stopImmediatePropagation(); paintAt(at(e)[0]); } };
-    this._up = () => { if (painting) { painting = false; this.overlay.draw(); this.#save(); } };
-    view.addEventListener("pointerdown", this._down, { capture: true });
-    view.addEventListener("pointermove", this._move, { capture: true });
-    window.addEventListener("pointerup", this._up, { capture: true });
+    this.#move = (e) => { if (painting) { e.stopImmediatePropagation(); paintAt(at(e)[0]); } };
+    this.#up = () => { if (painting) { painting = false; this.overlay.draw(); this.#save(); } };
+    view.addEventListener("pointerdown", this.#down, { capture: true });
+    view.addEventListener("pointermove", this.#move, { capture: true });
+    window.addEventListener("pointerup", this.#up, { capture: true });
   }
 
   #save = foundry.utils.debounce(() => this.atlas.save(), 600);
@@ -318,10 +321,10 @@ export class AtlasApp extends ApplicationV2 {
 
   async close(options) {
     const v = canvas.app?.view;
-    v?.removeEventListener("pointerdown", this._down, { capture: true });
-    v?.removeEventListener("pointermove", this._move, { capture: true });
-    window.removeEventListener("pointerup", this._up, { capture: true });
-    Hooks.off("canvasTearDown", this._tearDown);
+    v?.removeEventListener("pointerdown", this.#down, { capture: true });
+    v?.removeEventListener("pointermove", this.#move, { capture: true });
+    window.removeEventListener("pointerup", this.#up, { capture: true });
+    Hooks.off("canvasTearDown", this.#tearDownHook);
     this.overlay.destroy();
     AtlasApp.instance = null;
     return super.close(options);
