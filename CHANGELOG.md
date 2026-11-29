@@ -6,7 +6,7 @@
 - **Fluide avec une grille fine** (jusqu'à un million de cases) : la grille est dessinée en motif répété, plus case par case. Elle ne figeait plus la fenêtre au zoom.
 - Changer la grille ne touche plus aux biomes peints.
 - **Choisir un lieu** : clique n'importe où, puis **Générer un lieu ici** : la carte prend le biome peint à cet endroit (la fenêtre montre la part de chaque biome dans la case). Les lieux générés sont marqués d'un point doré là où tu les as placés.
-- Synchro : biomes fusionnés pixel par pixel. Les atlas peints en 0.2.8 ne sont pas repris (refais la détection ou la peinture).
+- Synchro : biomes fusionnés pixel par pixel. Un atlas fait en 0.2.8 garde son image et sa grille, mais ses biomes sont à refaire (détection ou pinceau).
 
 ## 0.2.8
 
