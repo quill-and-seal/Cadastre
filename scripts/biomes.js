@@ -84,6 +84,46 @@ export const BIOMES = [
       { kinds: [["fern", 1]], density: 0.1, size: [0.8, 1.4], spacing: 0.7, light: "shade", clump: 0.7 },
       { kinds: [["mushrooms", 1]], density: 0.01, size: [0.8, 1.3], spacing: 1.5, light: "shade" }
     ]
+  },
+  {
+    // Plaine (prairie de fauche, pâture) : l'herbe partout, qui ondule au vent ; un ou deux grands
+    // chênes isolés par hectare, des buissons d'aubépine en haies et bosquets, des touffes d'herbe
+    // haute, des taches de fleurs des champs d'une même espèce, de rares blocs.
+    id: "plains", soil: BIOME_SOILS.plains, swatch: ["#4f7e2e", "#6a9a3a"], grass: 1,
+    layers: [
+      { kinds: [["oak", 1]], canopy: true, density: 0.0008, size: [0.8, 1.2], spacing: 0.6 },
+      { kinds: [["bush", 1]], density: 0.003, size: [0.7, 1.4], spacing: 0.75, light: "sun", clump: 0.9, clumpScale: 8 },
+      { kinds: [["grasstuft", 1]], density: 0.07, size: [0.6, 1.2], spacing: 0.7, clump: 0.6 },
+      { kinds: [["wildflowers", 1]], density: 0.16, size: [0.7, 1.4], spacing: 0.55, light: "sun", clump: 0.92, clumpScale: 5 },
+      { kinds: [["boulder", 1]], density: 0.0006, size: [0.3, 0.7], spacing: 2 }
+    ]
+  },
+  {
+    // Collines et landes : bruyère en grandes nappes sur la tourbe, ajoncs en fleurs, genévriers,
+    // touffes d'herbe, affleurements rocheux en groupes ; quelques bouleaux et pins isolés, l'herbe
+    // sèche du sol entre les nappes.
+    id: "heath", soil: BIOME_SOILS.heath, swatch: ["#4a3a2c", "#9a4a80"],
+    layers: [
+      { kinds: [["birch", 0.65], ["pine", 0.35]], canopy: true, density: 0.0022, size: [0.55, 0.95], spacing: 0.6 },
+      { kinds: [["heather", 1]], density: 0.4, size: [0.7, 1.5], spacing: 0.55, light: "sun", clump: 0.75, clumpScale: 5 },
+      { kinds: [["gorse", 1]], density: 0.025, size: [0.7, 1.3], spacing: 0.7, light: "sun", clump: 0.8 },
+      { kinds: [["juniper", 1]], density: 0.006, size: [0.6, 1.1], spacing: 0.8 },
+      { kinds: [["grasstuft", 1]], density: 0.06, size: [0.6, 1.2], spacing: 0.7, clump: 0.6 },
+      { kinds: [["boulder", 1]], density: 0.003, size: [0.35, 1.0], spacing: 1, clump: 0.85, clumpScale: 6 }
+    ]
+  },
+  {
+    // Montagne (alpage rocheux, sous la limite des arbres) : éboulis et blocs de toutes tailles,
+    // pins rabougris et genévriers isolés, touffes d'herbe et fleurs alpines là où la terre tient.
+    id: "mountain", soil: BIOME_SOILS.mountain, swatch: ["#7a756c", "#9a948a"],
+    layers: [
+      { kinds: [["pine", 0.7], ["spruce", 0.3]], canopy: true, density: 0.0025, size: [0.4, 0.75], spacing: 0.6 },
+      { kinds: [["boulder", 1]], density: 0.02, size: [0.3, 1.3], spacing: 0.9, clump: 0.6 },
+      { kinds: [["scree", 1]], density: 0.05, size: [0.6, 1.3], spacing: 0.8, clump: 0.75, clumpScale: 5 },
+      { kinds: [["juniper", 1]], density: 0.008, size: [0.5, 1.0], spacing: 0.8 },
+      { kinds: [["grasstuft", 1]], density: 0.07, size: [0.5, 1.1], spacing: 0.7, clump: 0.7 },
+      { kinds: [["wildflowers", 1]], density: 0.02, size: [0.6, 1.1], spacing: 0.6, light: "sun", clump: 0.85 }
+    ]
   }
 ];
 export const BIOME_BY_ID = new Map(BIOMES.map((b) => [b.id, b]));
@@ -106,6 +146,7 @@ export function sowBiome(map, rings, biomeId, rand, { density = 1 } = {}) {
   const biome = BIOME_BY_ID.get(biomeId);
   if (!biome || !rings?.length) return -1;
   M.paintArea(map, rings, biome.soil);
+  addGrass(map, rings, biome, rand);
   addPuddles(map, rings, biome, rand, density);
   return sowLayers(map, rings, biome, rand, density, false, rings);
 }
@@ -167,8 +208,28 @@ export function applyBiome(map, biomeId, rand, { density = 1 } = {}) {
   const biome = BIOME_BY_ID.get(biomeId);
   if (!biome) { map.biome = null; return 0; }
   map.biome = { id: biome.id, density };
+  addGrass(map, biomeArea(map), biome, rand);
   addPuddles(map, biomeArea(map), biome, rand, density);
   return sowLayers(map, biomeArea(map), biome, rand, density, true, null);
+}
+
+/**
+ * Herbe vivante (brins qui ondulent au vent) : toute la zone (grass 1) ou des plaques qui en
+ * couvrent la part demandée (lande, montagne : là où la terre tient).
+ */
+function addGrass(map, rings, biome, rand) {
+  if (!biome.grass) return;
+  if (biome.grass >= 1) { M.paintArea(map, rings, "grass"); return; }
+  const b = poly.ringsBounds(rings);
+  if (!b) return;
+  const target = poly.totalArea(rings) * biome.grass;
+  let grass = [];
+  for (let t = 0; t < 400 && poly.totalArea(grass) < target; t++) {
+    const x = b.x0 + rand() * (b.x1 - b.x0), y = b.y0 + rand() * (b.y1 - b.y0);
+    if (!poly.pointInRings(rings, x, y)) continue;
+    grass = poly.union(grass, [blob(x, y, 1.5 + rand() * 4, rand)]);
+  }
+  M.paintArea(map, poly.intersection(grass, rings), "grass");
 }
 
 /** Tache aux bords irréguliers (cases), autour de (cx, cy). */

@@ -116,3 +116,22 @@ test("atlas : détection lissée — une texture mouchetée donne une zone nette
   assert.equal(holes, 0, "pas de trous dans la forêt");
   assert.equal(a.biomeAt(280, 100), 1);
 });
+
+test("atlas : rivière — orientation lue sur le calque, lieu sur ses rives, rivière tracée dans le même sens", async () => {
+  const { RIVER, addRiver } = await import("../scripts/atlas.js");
+  const { createMap } = await import("../scripts/model.js");
+  const flags = { atlas: { key: "m", img: [600, 400], grid: { type: "hexr", size: 40, x: 0, y: 0 }, caseKm: 5 } };
+  const a = new Atlas({ name: "M", getFlag: (m, k) => flags[k], update: async () => {} });
+  a.layer.fill(ATLAS_IDS.indexOf("plains"));
+  // Rivière en diagonale (45°, y vers le bas), deux pixels de large.
+  for (let x = 0; x < a.lw; x++) for (const d of [0, 1]) { const y = x + d; if (y < a.lh) a.layer[y * a.lw + x] = RIVER; }
+  const ang = a.riverAt(200, 200);
+  assert.ok(Math.abs(ang - Math.PI / 4) < 0.1, `angle ${ang}`);
+  assert.equal(a.riverAt(500, 100), null, "loin de la rivière : rien");
+  assert.equal(a.landAround(200, 200), ATLAS_IDS.indexOf("plains"));
+  const map = createMap({ name: "t", width: 40, height: 30 });
+  const q = addRiver(map, ang, () => 0.5);
+  assert.equal(q.terrain, "water");
+  const [p0, p1] = [q.nodes[0], q.nodes.at(-1)];
+  assert.ok(Math.abs(Math.atan2(p1.y - p0.y, p1.x - p0.x) - Math.PI / 4) < 0.15, "même sens que sur l'atlas");
+});

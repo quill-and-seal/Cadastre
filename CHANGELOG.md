@@ -2,6 +2,13 @@
 
 ## 0.2.10
 
+- **Trois nouveaux biomes**, à densités réelles, dans l'éditeur comme dans l'Atlas :
+  - **Plaine, prairie** : l'herbe partout (elle ondule au vent), grands chênes isolés, buissons en bosquets, touffes d'herbe haute, taches de fleurs des champs d'une même espèce (coquelicots, bleuets, marguerites, boutons d'or, centaurées), rares rochers.
+  - **Collines, lande** : nouveau sol de lande (tourbe, bruyère, herbe sèche, mousse), bruyère en nappes, ajoncs en fleurs, genévriers, affleurements rocheux, bouleaux et pins isolés.
+  - **Montagne** : nouveau sol d'éboulis (gravier, dalles fissurées, lichens, herbe rase), blocs de toutes tailles, éboulis, pins rabougris, genévriers, fleurs alpines.
+- Nouvelles plantes : herbe haute, fleurs des champs, bruyère, ajonc, genévrier ; et des **rochers** (blocs anguleux, faces éclairées, fissures, lichens) et des **éboulis**.
+- Atlas, **Rivière** : peinte comme un biome (pinceau fin). Un lieu généré sur une rivière, ou à moins d'un quart de case, est traversé par une rivière qui suit le sens de celle de la carte (méandres, 5 à 10 m de large, courant), entre des rives du biome voisin.
+- Atlas : couleurs de départ des nouveaux biomes ; les règles de couleur gardent leur biome quand la liste des biomes change.
 - Atlas, **Case entière** : un outil qui remplit toute la case cliquée (ou celles survolées en glissant) avec le biome choisi.
 - Atlas, **détection au choix** : par couleur de pixel, ou par **moyenne de couleur de la case** (toute la case prend un seul biome).
 - Atlas, **détection lissée** : une carte dessinée est texturée (arbres, ombres, grain), la détection par pixel donnait une bouillie de points. Elle regarde maintenant la couleur moyenne sur un rayon réglable (**Lissage**, en km, une demi-case par défaut) puis retire les points isolés : des zones nettes.

@@ -205,6 +205,12 @@ export const TERRAINS = [
   // Sol de jungle : terre rouge-brun, grandes feuilles coriaces, racines en surface, mousse.
   { id: "jungle", soft: true, swatch: "#4a2e18", w: 8, h: 8, base: "#2e1e10", ground: "jungle",
     pattern: painted("jungle", 8, "#1e140c", "#4a2e18", 0.35, 23) + speckles(61, 500, ["#6e4a1e", "#3a6a24", "#2e1c0e", "#8a5a24"], 0.03, 0.1, 8, 8) },
+  // Lande : tourbe couverte de bruyère, d'herbe sèche et de mousse.
+  { id: "heath", soft: true, swatch: "#4a3a2c", w: 8, h: 8, base: "#3a2e20", ground: "heath",
+    pattern: painted("heath", 8, "#2a2016", "#4a3a28", 0.3, 37) + speckles(67, 400, ["#9a4a80", "#3a4a2a", "#a89a68", "#2a3a22"], 0.02, 0.06, 8, 8) },
+  // Éboulis de montagne : gravier, pierres, dalles fissurées, herbe rase en touffes.
+  { id: "scree", soft: true, swatch: "#7a756c", w: 8, h: 8, base: "#5e5a52", ground: "scree",
+    pattern: painted("scree", 8, "#4e4a44", "#8a847a", 0.35, 41) + speckles(71, 500, ["#5a564e", "#9a948a", "#6a7a3a", "#3e3a34"], 0.02, 0.07, 8, 8) },
   // Vase de marais : terre gorgée d'eau, luisante, flaques, tiges mortes et algues.
   { id: "mud", soft: true, swatch: "#5a5430", w: 8, h: 8, base: "#4a4428", ground: "mud",
     pattern: painted("mud", 8, "#3a3420", "#6a6236", 0.3, 23) + speckles(61, 260, ["#4a5a32", "#2e2618", "#7a7044"], 0.02, 0.06, 8, 8) }
@@ -244,7 +250,7 @@ function rockCracks() {
 export const TERRAIN_IDS = new Set(TERRAINS.map((t) => t.id));
 
 /** Sol de fond de chaque biome (biomes.js). */
-export const BIOME_SOILS = { broadleaf: "litter", conifer: "needles", marsh: "mud", jungle: "jungle" };
+export const BIOME_SOILS = { broadleaf: "litter", conifer: "needles", marsh: "mud", jungle: "jungle", plains: "grass", heath: "heath", mountain: "scree" };
 
 /**
  * Objets : `svg` est dessiné dans un rectangle de `w`×`h` cases (orientation 0).

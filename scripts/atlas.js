@@ -12,14 +12,25 @@
 import { MODULE_ID } from "./constants.js";
 import { BIOMES, applyBiome } from "./biomes.js";
 import { mulberry32 } from "./catalog.js";
-import { createMap, isEmpty } from "./model.js";
+import { createMap, isEmpty, addPath } from "./model.js";
 import { createMapEntry, saveMap, readMap, ensureFolder } from "./storage.js";
 import { exportMap } from "./export.js";
 
-/** Codes des cases : 0 rien, 1 eau, puis les biomes de Cadastre. */
-export const ATLAS_IDS = [null, "water", ...BIOMES.map((b) => b.id)];
-const COLORS = { water: "#2f63a0", broadleaf: "#4f8a38", conifer: "#1f5a3c", marsh: "#6b7a3c", jungle: "#1d8a3a" };
-const DEFAULT_RULES = [["#2f63a0", 1], ["#224e84", 1], ["#4f8a38", 2], ["#1f5a3c", 3], ["#6b7a3c", 4], ["#1d8a3a", 5]];
+/**
+ * Codes du calque : 0 rien, 1 eau, puis les biomes de Cadastre, puis la rivière (pas un biome : un
+ * lieu généré dessus est traversé par une rivière). Enregistrés avec leurs noms (ids) : un code
+ * qui change de place est remis au bon biome à la lecture.
+ */
+export const ATLAS_IDS = [null, "water", ...BIOMES.map((b) => b.id), "river"];
+export const RIVER = ATLAS_IDS.indexOf("river");
+const COLORS = {
+  water: "#2f63a0", broadleaf: "#4f8a38", conifer: "#1f5a3c", marsh: "#6b7a3c", jungle: "#1d8a3a",
+  plains: "#a8b860", heath: "#8a5a7a", mountain: "#a09a90", river: "#5fb8e8"
+};
+const DEFAULT_RULES = [
+  ["#2f63a0", "water"], ["#224e84", "water"], ["#4f8a38", "broadleaf"], ["#1f5a3c", "conifer"], ["#6b7a3c", "marsh"],
+  ["#1d8a3a", "jungle"], ["#a8b860", "plains"], ["#8a5a7a", "heath"], ["#a09a90", "mountain"], ["#ecebe6", "mountain"]
+].map(([c, id]) => [c, ATLAS_IDS.indexOf(id)]);
 
 /* -------------------------------------------- */
 /*  Données (pures, testées)                    */
@@ -240,13 +251,28 @@ export function majority(px, w, h) {
   return out;
 }
 
+/**
+ * Rivière d'un lieu : elle traverse la carte dans le sens de celle de l'atlas (angle, radians, y vers
+ * le bas), près du milieu, en méandres doux ; 5 à 10 m de large (les cases font 1,5 m).
+ */
+export function addRiver(map, angle, rand) {
+  const W = map.width, H = map.height, ca = Math.cos(angle), sa = Math.sin(angle);
+  const off = (rand() - 0.5) * Math.min(W, H) * 0.3, L = Math.hypot(W, H) / 2 + 3;
+  const amp = 1.5 + rand() * 3, freq = 0.08 + rand() * 0.08, ph = rand() * 6.28, nodes = [];
+  for (let s = -L; s <= L + 0.01; s += 2.5) {
+    const side = off + amp * Math.sin(s * freq + ph) + (rand() - 0.5) * 0.6;
+    nodes.push({ x: W / 2 + ca * s - sa * side, y: H / 2 + sa * s + ca * side });
+  }
+  return addPath(map, nodes, { width: 3.5 + rand() * 3.2, terrain: "water", flow: 1, speed: 0.7 + rand() * 0.6 });
+}
+
 /* -------------------------------------------- */
 /*  Atlas (données d'une entrée de journal)     */
 /* -------------------------------------------- */
 
 const t = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
 const esc = (s) => foundry.utils.escapeHTML?.(String(s)) ?? String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const biomeName = (code) => (code === 1 ? t("CADASTRE.Atlas.Water") : code ? t(`CADASTRE.Biomes.${ATLAS_IDS[code]}`) : t("CADASTRE.Atlas.None"));
+const biomeName = (code) => (code === 1 ? t("CADASTRE.Atlas.Water") : code === RIVER ? t("CADASTRE.Atlas.River") : code ? t(`CADASTRE.Biomes.${ATLAS_IDS[code]}`) : t("CADASTRE.Atlas.None"));
 
 export const isAtlasEntry = (e) => !!e?.flags?.[MODULE_ID]?.atlas?.key;
 
@@ -268,7 +294,9 @@ export class Atlas {
     this.img = f.img ?? [1000, 800];
     this.grid = { type: "hexr", size: 50, x: 0, y: 0, ...f.grid };
     this.caseKm = f.caseKm ?? 5;
-    this.rules = f.rules ?? DEFAULT_RULES.map((r) => [...r]);
+    // Règles enregistrées avec une autre liste de biomes : leurs codes remis dans l'ordre actuel.
+    const ruleMap = (f.ids ?? ATLAS_IDS).map((id) => Math.max(0, ATLAS_IDS.indexOf(id)));
+    this.rules = f.rules ? f.rules.map(([c, code]) => [c, ruleMap[code] ?? 0]) : DEFAULT_RULES.map((r) => [...r]);
     this.tol = f.tol ?? 70;
     this.detectMode = f.detectMode === "cell" ? "cell" : "pixel";
     // Lissage de la détection par pixel, en km (0 : aucun).
@@ -410,9 +438,47 @@ export class Atlas {
     if (r >= 1) this.layer = majority(this.layer, this.lw, this.lh);
   }
 
+  /**
+   * Rivière près d'un point (x, y en px de l'image) : son orientation (radians), d'après les pixels
+   * de rivière d'un rayon d'une demi-case ; null si aucune n'est à moins d'un quart de case.
+   */
+  riverAt(x, y) {
+    const sx = this.lw / this.img[0], R = this.grid.size * 0.6 * sx, near = Math.max(1.5, this.grid.size * 0.25 * sx);
+    const cx = x * sx, cy = y * sx, pts = [];
+    let close = false;
+    for (let py = Math.max(0, Math.floor(cy - R)); py <= Math.min(this.lh - 1, Math.ceil(cy + R)); py++)
+      for (let px = Math.max(0, Math.floor(cx - R)); px <= Math.min(this.lw - 1, Math.ceil(cx + R)); px++) {
+        if (this.layer[py * this.lw + px] !== RIVER) continue;
+        const d = Math.hypot(px + 0.5 - cx, py + 0.5 - cy);
+        if (d > R) continue;
+        if (d <= near) close = true;
+        pts.push([px + 0.5, py + 0.5]);
+      }
+    if (!close || pts.length < 2) return close ? 0 : null;
+    // Axe principal du nuage de points.
+    const mx = pts.reduce((s, p) => s + p[0], 0) / pts.length, my = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    let xx = 0, yy = 0, xy = 0;
+    for (const [px, py] of pts) { xx += (px - mx) ** 2; yy += (py - my) ** 2; xy += (px - mx) * (py - my); }
+    return 0.5 * Math.atan2(2 * xy, xx - yy);
+  }
+
+  /** Biome le plus présent autour d'un point (sans l'eau ni la rivière), dans une demi-case. */
+  landAround(x, y) {
+    const sx = this.lw / this.img[0], R = this.grid.size * 0.5 * sx, cx = x * sx, cy = y * sx, count = new Map();
+    for (let py = Math.max(0, Math.floor(cy - R)); py <= Math.min(this.lh - 1, Math.ceil(cy + R)); py++)
+      for (let px = Math.max(0, Math.floor(cx - R)); px <= Math.min(this.lw - 1, Math.ceil(cx + R)); px++) {
+        const c = this.layer[py * this.lw + px];
+        if (c > 1 && c !== RIVER && Math.hypot(px + 0.5 - cx, py + 0.5 - cy) <= R) count.set(c, (count.get(c) ?? 0) + 1);
+      }
+    return [...count].sort((p, q) => q[1] - p[1])[0]?.[0] ?? 0;
+  }
+
   /** Génère la carte d'un lieu (x, y en px de l'image), avec le biome peint à cet endroit. */
   async generate(x, y) {
-    const code = this.biomeAt(x, y), { i, j } = cellAt(this.grid, x, y), key = `${i},${j}`;
+    const { i, j } = cellAt(this.grid, x, y), key = `${i},${j}`, river = this.riverAt(x, y);
+    let code = this.biomeAt(x, y);
+    // Sur la rivière (ou juste à côté) : le biome de ses rives.
+    if (code === RIVER || (river !== null && !code)) code = this.landAround(x, y);
     if (code === 1) throw new Error(t("CADASTRE.Atlas.WaterCell"));
     if (!code) throw new Error(t("CADASTRE.Atlas.NoBiome"));
     const places = this.gen[key] ?? [];
@@ -422,7 +488,9 @@ export class Atlas {
       width: game.settings.get(MODULE_ID, "atlasMapWidth"),
       height: game.settings.get(MODULE_ID, "atlasMapHeight")
     });
-    applyBiome(map, ATLAS_IDS[code], mulberry32(placeSeed(this.key, i, j, n)));
+    const rand = mulberry32(placeSeed(this.key, i, j, n));
+    if (river !== null) addRiver(map, river, rand);
+    applyBiome(map, ATLAS_IDS[code], rand);
     if (isEmpty(map)) throw new Error(t("CADASTRE.Atlas.NoBiome"));
     const entry = await createMapEntry(map);
     const { scene } = await exportMap(map, { sourceId: entry.id });
@@ -937,6 +1005,7 @@ export class AtlasApp extends ApplicationV2 {
       <div class="cad-atlas-tools">${tools}${btn("undo", t("CADASTRE.Atlas.Undo"))}${btn("clear", t("CADASTRE.Atlas.Clear"), { icon: "fa-trash" })}</div>
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Brush"))} <input type="range" name="brushKm" min="0" max="100" value="${Math.round(Math.log(this.brushKm ?? a.caseKm) / Math.log(500) * 100)}"> <span>${esc(+(this.brushKm ?? a.caseKm).toPrecision(2))} km</span></label>
       <div class="cad-atlas-biomes">${biomes}</div>
+      <p class="cad-note">${esc(t("CADASTRE.Atlas.RiverHint"))}</p>
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Opacity"))} <input type="range" name="alpha" min="0" max="100" value="${Math.round(this.alpha * 100)}"></label>
 
       <h3>${esc(t("CADASTRE.Atlas.DetectTitle"))}</h3>

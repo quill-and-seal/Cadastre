@@ -189,7 +189,15 @@ export const TREES = [
   { id: "banana", w: 3.6, h: 3.6, tree: true, proc: "banana", spin: true, make: (seed) => palm(seed, 3.6) },
   { id: "heliconia", w: 2.2, h: 2.2, tree: true, proc: "heliconia", spin: true, make: (seed) => fernIcon(seed, 2.2) },
   { id: "monstera", w: 1.4, h: 1.4, tree: true, proc: "monstera", spin: true, make: (seed) => fernIcon(seed, 1.4) },
-  { id: "hibiscus", w: 2, h: 2, tree: true, proc: "hibiscus", spin: true, make: (seed) => lobedCanopy(seed, 2, { lobes: [6, 8], palette: { dark: "#123e1c", mid: "#2a6e2a", light: "#6aa84a" }, flowers: 0.5 }) }
+  { id: "hibiscus", w: 2, h: 2, tree: true, proc: "hibiscus", spin: true, make: (seed) => lobedCanopy(seed, 2, { lobes: [6, 8], palette: { dark: "#123e1c", mid: "#2a6e2a", light: "#6aa84a" }, flowers: 0.5 }) },
+  // Plaine, lande, montagne.
+  { id: "grasstuft", w: 0.9, h: 0.9, tree: true, proc: "grasstuft", spin: true, make: (seed) => clumpIcon(seed, 0.9, { n: 24, color: "#6a8a34", tip: "#c8b47a" }) },
+  { id: "wildflowers", w: 0.6, h: 0.6, tree: true, proc: "wildflowers", spin: true, make: (seed) => clumpIcon(seed, 0.6, { n: 10, color: "#4a8a2e", tip: "#d8261c" }) },
+  { id: "heather", w: 0.9, h: 0.9, tree: true, proc: "heather", spin: true, make: (seed) => lobedCanopy(seed, 0.9, { lobes: [6, 8], palette: { dark: "#3a3a2a", mid: "#6a4a5a", light: "#b0508a" } }) },
+  { id: "gorse", w: 1.8, h: 1.8, tree: true, proc: "gorse", spin: true, make: (seed) => lobedCanopy(seed, 1.8, { lobes: [6, 8], palette: { dark: "#1a3418", mid: "#2e5226", light: "#f2c81a" } }) },
+  { id: "juniper", w: 2, h: 2, tree: true, proc: "juniper", spin: true, make: (seed) => lobedCanopy(seed, 2, { lobes: [6, 9], palette: { dark: "#1e3a34", mid: "#3a5e54", light: "#7a9a8a" } }) },
+  { id: "boulder", w: 2.6, h: 2.6, tree: true, proc: "boulder", spin: true, make: (seed) => capsIcon(seed, 2.6, "#8a857c") },
+  { id: "scree", w: 2.2, h: 2.2, tree: true, proc: "scree", spin: true, make: (seed) => capsIcon(seed, 2.2, "#9a948a") }
 ];
 
 /** Diamètres d'avant les tailles réelles (cartes enregistrées avant la 0.2.2). */

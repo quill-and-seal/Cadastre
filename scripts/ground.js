@@ -328,6 +328,78 @@ export function paintGround(kind, ppc = GROUND_PPC, seed = 1) {
     }, (px, py) => !dry(px, py));
     scatter(area * 4, 0.04, (qx, qy, rr) => sprout(qx, qy, pick(["#4a7a30", "#5e8a36"], rr), rr), dry);
     relief(ppc * 2.2, 97, 0.88, 0.24);
+  } else if (kind === "heath") {
+    // Lande : tourbe brun sombre presque couverte d'un tapis bas, bruyère (tiges brunes, minuscules
+    // feuilles vert sombre, grappes roses) en grandes nappes, herbe sèche couchée entre elles,
+    // mousse et lichens gris, quelques cailloux.
+    soilBase("#2a2016", "#4a3a28", 37, 0.1);
+    crumbs(area * 700, ["#3a2a1c", "#22180e", "#5a4632", "#4a3c2a"], 0.005);
+    const heath = (px, py) => fbm(px, py, ppc * 1.3, 37) > 0.42;
+    // Herbe sèche couchée : brins paille, gris-vert.
+    scatter(area * 260, 0.25, (qx, qy, rr) => {
+      const a = rr() * 6.28, L = (0.05 + rr() * 0.12) * M, col = jitter(hex(pick(["#a89a68", "#8a8a5a", "#b8a878", "#7a7a4a", "#9a8a5a"], rr)), 0.12, rr);
+      x.strokeStyle = rgb(col, 0.85); x.lineWidth = Math.max(0.5, 0.004 * M); x.lineCap = "round";
+      x.beginPath(); x.moveTo(qx, qy); x.quadraticCurveTo(qx + Math.cos(a + 0.3) * L * 0.5, qy + Math.sin(a + 0.3) * L * 0.5, qx + Math.cos(a) * L, qy + Math.sin(a) * L); x.stroke();
+    });
+    // Bruyère : rameaux bruns serrés, feuilles en aiguilles vert sombre, fleurs roses en grappes.
+    scatter(area * 900, 0.06, (qx, qy, rr) => {
+      const a = rr() * 6.28, L = (0.015 + rr() * 0.03) * M;
+      x.strokeStyle = rgb(jitter(hex(pick(["#2e3a22", "#3a4a2a", "#24301c"], rr)), 0.12, rr), 0.95); x.lineWidth = Math.max(0.5, 0.005 * M); x.lineCap = "round";
+      x.beginPath(); x.moveTo(qx, qy); x.lineTo(qx + Math.cos(a) * L, qy + Math.sin(a) * L); x.stroke();
+    }, heath);
+    scatter(area * 500, 0.03, (qx, qy, rr) => {
+      const n = 3 + Math.floor(rr() * 4), a = rr() * 6.28, col = jitter(hex(pick(["#b0508a", "#c46aa0", "#9a4080", "#d08ab8", "#8a5a7a"], rr)), 0.1, rr);
+      for (let k = 0; k < n; k++) {
+        const d = k * 0.006 * M, px = qx + Math.cos(a) * d, py = qy + Math.sin(a) * d, rad = Math.max(0.5, 0.004 * M * (0.7 + rr() * 0.6));
+        x.fillStyle = rgb(mix(col, [0, 0, 0], 0.3)); x.beginPath(); x.arc(px + rad * 0.3, py + rad * 0.3, rad, 0, 6.28); x.fill();
+        x.fillStyle = rgb(col); x.beginPath(); x.arc(px, py, rad, 0, 6.28); x.fill();
+      }
+    }, (px, py) => heath(px, py) && fbm(px, py, ppc * 0.6, 38) > 0.45);
+    mossField(0.6, 39, ["#2a3418", "#4a5a2a", "#6a7a38", "#9aa25a"], ppc * 1.1, area * 4000, 0.01, 0.6);
+    scatter(area * 3, 0.03, (qx, qy, rr) => { x.fillStyle = rgb(jitter(hex(pick(["#b8bca8", "#a8b48a", "#c8c8b0"], rr)), 0.08, rr), 0.85); x.beginPath(); x.arc(qx, qy, 0.012 * M * (0.6 + rr()), 0, 6.28); x.fill(); });
+    scatter(area * 1.2, 0.08, (qx, qy, rr) => pebble(qx, qy, 0.02 + rr() * 0.06, rr), (px, py) => !heath(px, py));
+    relief(ppc * 2.2, 93, 0.85, 0.3);
+  } else if (kind === "scree") {
+    // Montagne : sol de roche et de gravier gris, pierres anguleuses de toutes tailles, dalles
+    // fissurées, lichens, et de l'herbe rase en touffes là où un peu de terre tient.
+    soilBase("#4e4a44", "#8a847a", 41, 0.25);
+    crumbs(area * 1600, ["#5a564e", "#7a756c", "#9a948a", "#3e3a34", "#aaa498"], 0.006);
+    // Dalles : grandes plaques plus claires, coupées de fissures.
+    {
+      const g = x.getImageData(0, 0, T, T), d = g.data;
+      for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+        const o = (j * T + i) * 4, slab = fbm(i, j, ppc * 1.6, 43);
+        if (slab < 0.6) continue;
+        const k = Math.min(1, (slab - 0.6) / 0.05) * 0.35;
+        d[o] += (168 - d[o]) * k; d[o + 1] += (162 - d[o + 1]) * k; d[o + 2] += (150 - d[o + 2]) * k;
+      }
+      x.putImageData(g, 0, 0);
+    }
+    x.lineCap = "round";
+    scatter(area * 2.5, 0.6, (qx, qy, rr) => {
+      let a = rr() * 6.28, px = qx, py = qy;
+      x.strokeStyle = "rgba(28,24,20,0.7)"; x.lineWidth = Math.max(0.6, 0.006 * M);
+      x.beginPath(); x.moveTo(px, py);
+      for (let k = 0; k < 6; k++) { a += (rr() - 0.5) * 1.1; px += Math.cos(a) * 0.06 * M; py += Math.sin(a) * 0.06 * M; x.lineTo(px, py); }
+      x.stroke();
+    });
+    scatter(area * 40, 0.05, (qx, qy, rr) => pebble(qx, qy, 0.01 + rr() * 0.025, rr));
+    scatter(area * 6, 0.12, (qx, qy, rr) => pebble(qx, qy, 0.04 + rr() * 0.08, rr));
+    // Herbe rase : touffes de brins vert-jaune là où la terre tient.
+    const soil = (px, py) => fbm(px, py, ppc * 1.2, 47) > 0.55;
+    scatter(area * 500, 0.06, (qx, qy, rr) => {
+      const n = 4 + Math.floor(rr() * 5), col = pick(["#5a7a2e", "#7a8a3a", "#8a9a4a", "#4a6a28", "#a8a060"], rr);
+      for (let k = 0; k < n; k++) {
+        const a = rr() * 6.28, L = (0.02 + rr() * 0.04) * M;
+        x.strokeStyle = rgb(jitter(hex(col), 0.15, rr), 0.9); x.lineWidth = Math.max(0.5, 0.004 * M);
+        x.beginPath(); x.moveTo(qx, qy); x.lineTo(qx + Math.cos(a) * L, qy + Math.sin(a) * L); x.stroke();
+      }
+    }, soil);
+    scatter(area * 14, 0.02, (qx, qy, rr) => {
+      const col = pick(["#a8b48a", "#c8c070", "#d89a3a", "#b8bca8", "#8a9a6a"], rr), rad = 0.008 * M * (0.6 + rr() * 1.4);
+      x.fillStyle = rgb(jitter(hex(col), 0.1, rr), 0.75); x.beginPath(); x.arc(qx, qy, rad, 0, 6.28); x.fill();
+    });
+    relief(ppc * 2.4, 49, 0.8, 0.35);
   } else {
     // Sol d'aiguilles : peu de grain, aiguilles peu contrastées, mousse en coussins lisses.
     soilBase("#3a2414", "#5a3820", 7, 0.03);

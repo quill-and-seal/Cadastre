@@ -168,7 +168,14 @@
         "hibiscus": "Hibiscus",
         "snag": "Chicot",
         "knees": "Genoux de cyprès",
-        "log": "Tronc couché"
+        "log": "Tronc couché",
+        "grasstuft": "Herbe haute",
+        "wildflowers": "Fleurs des champs",
+        "heather": "Bruyère",
+        "gorse": "Ajonc",
+        "juniper": "Genévrier",
+        "boulder": "Rocher",
+        "scree": "Éboulis"
       },
       "TreeRadius": "Zone semée (rayon)",
       "TreeDensity": "Densité",
@@ -267,7 +274,10 @@
       "broadleaf": "Forêt de feuillus",
       "conifer": "Forêt de conifères",
       "marsh": "Marais",
-      "jungle": "Jungle"
+      "jungle": "Jungle",
+      "plains": "Plaine, prairie",
+      "heath": "Collines, lande",
+      "mountain": "Montagne"
     },
     "Terrains": {
       "stone": "Dalles",
@@ -281,7 +291,9 @@
       "litter": "Litière de forêt",
       "needles": "Aiguilles et mousse",
       "jungle": "Sol de jungle",
-      "mud": "Vase"
+      "mud": "Vase",
+      "heath": "Lande (bruyère)",
+      "scree": "Éboulis de montagne"
     },
     "Props": {
       "barrel": "Tonneau",
@@ -491,7 +503,9 @@
       },
       "Smooth": "Lissage",
       "SmoothHint": "Une carte dessinée est texturée (arbres, ombres, grain) : la détection regarde la couleur moyenne sur ce rayon, puis retire les points isolés. 0 : pixel par pixel, sans lissage.",
-      "Clear": "Tout effacer"
+      "Clear": "Tout effacer",
+      "River": "Rivière",
+      "RiverHint": "Peins les rivières avec le biome « Rivière » (pinceau fin) : un lieu généré dessus, ou à moins d'un quart de case, est traversé par une rivière dans le même sens, entre les rives du biome voisin."
     },
     "Sync": {
       "Button": "Synchroniser",

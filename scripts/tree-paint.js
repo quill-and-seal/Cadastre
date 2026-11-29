@@ -10,6 +10,8 @@ import { mulberry32 } from "./catalog.js";
 import { leafShape, norm } from "./tree-gen.js";
 
 const INK = "#13221a", INK_A = "rgba(19,34,26,0.7)";
+/** Légère variation d'une couleur (faces de rocher). */
+const jitter3 = (c, r) => c.map((v) => v * (0.96 + r() * 0.08));
 const LIGHT = norm([-0.55, -0.7, 0.9]);
 /** Décalage de l'ombre par case de hauteur, soleil haut (lumière en haut à gauche). */
 export const SHADOW_SHIFT = [0.147, 0.193];
@@ -318,6 +320,74 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
     if (it.g) { if (it.g.twig) batch.push(it.g); continue; }
     flushWood();
     const l = it.l, x = X(l.p), y = Y(l.p), Lp = l.L * S, h = l.p[2] / zmax;
+    if (l.stone) {
+      // Rocher : bloc anguleux aux arêtes à peine émoussées. Un sommet décentré, d'où partent les
+      // arêtes vers les coins : chaque face est éclairée selon son orientation (lumière en haut à
+      // gauche). Fissures, lichens en petites rosettes, ombre portée au sol.
+      const lr = mulberry32((l.seed * 4294967296) >>> 0), c = hex(l.color), rr = Math.max(1, Lp / 2);
+      const n = 6 + Math.floor(lr() * 4), pts = [];
+      for (let k = 0; k < n; k++) { const a = l.ang + (k / n) * Math.PI * 2 + (lr() - 0.5) * 0.6, q = rr * (0.62 + lr() * 0.42); pts.push([x + Math.cos(a) * q, y + Math.sin(a) * q * (0.78 + lr() * 0.15)]); }
+      // Arêtes à peine émoussées : chaque coin est arrondi sur un petit bout.
+      const shape = (dx = 0, dy = 0) => {
+        const p = new Path2D(), at = (i, t) => { const a = pts[i % n], b = pts[(i + 1) % n]; return [a[0] + (b[0] - a[0]) * t + dx, a[1] + (b[1] - a[1]) * t + dy]; };
+        p.moveTo(...at(0, 0.18));
+        for (let i = 0; i < n; i++) { p.lineTo(...at(i, 0.82)); const c2 = pts[(i + 1) % n]; p.quadraticCurveTo(c2[0] + dx, c2[1] + dy, ...at(i + 1, 0.18)); }
+        p.closePath(); return p;
+      };
+      ctx.fillStyle = "rgba(10,8,5,0.35)"; ctx.fill(shape(rr * 0.25, rr * 0.3));
+      const body = shape();
+      ctx.lineJoin = "round"; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(0.7, rr * 0.06); ctx.stroke(body);
+      ctx.save(); ctx.clip(body);
+      // Sommet un peu vers la lumière, plus ou moins haut : faces en éventail.
+      const top = [x - rr * (0.05 + lr() * 0.35), y - rr * (0.05 + lr() * 0.35)];
+      for (let k = 0; k < n; k++) {
+        const a = pts[k], b = pts[(k + 1) % n], mx = (a[0] + b[0]) / 2 - top[0], my = (a[1] + b[1]) / 2 - top[1];
+        const lit = -(mx * 0.7071 + my * 0.7071) / (Math.hypot(mx, my) || 1);
+        const face = mix(c, lit > 0 ? [255, 250, 240] : [0, 0, 0], Math.abs(lit) * (lit > 0 ? 0.24 : 0.34));
+        // Les faces débordent un peu sur leurs voisines : pas de joint net partout.
+        const m = 1.04;
+        ctx.beginPath(); ctx.moveTo(...top); ctx.lineTo(top[0] + (a[0] - top[0]) * m, top[1] + (a[1] - top[1]) * m); ctx.lineTo(top[0] + (b[0] - top[0]) * m, top[1] + (b[1] - top[1]) * m); ctx.closePath();
+        ctx.fillStyle = rgb(jitter3(face, lr)); ctx.fill();
+        if (lr() < 0.55) { ctx.strokeStyle = rgb(mix(face, [0, 0, 0], 0.35), 0.18); ctx.lineWidth = Math.max(0.4, rr * 0.02); ctx.beginPath(); ctx.moveTo(...top); ctx.lineTo(...a); ctx.stroke(); }
+      }
+      // Grain de la pierre.
+      for (let k = 0; k < 40; k++) {
+        const a = lr() * Math.PI * 2, d = rr * Math.sqrt(lr());
+        ctx.fillStyle = lr() < 0.5 ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.12)";
+        ctx.fillRect(x + Math.cos(a) * d, y + Math.sin(a) * d, Math.max(0.5, rr * 0.03), Math.max(0.5, rr * 0.03));
+      }
+      // Fissures.
+      ctx.strokeStyle = rgb(mix(c, [0, 0, 0], 0.6), 0.75); ctx.lineWidth = Math.max(0.4, rr * 0.025);
+      for (let k = 0; k < Math.floor(lr() * 3); k++) {
+        let a = lr() * Math.PI * 2, px = x + Math.cos(a) * rr * 0.85, py = y + Math.sin(a) * rr * 0.85;
+        ctx.beginPath(); ctx.moveTo(px, py); a += Math.PI + (lr() - 0.5) * 0.8;
+        for (let j = 0; j < 4; j++) { a += (lr() - 0.5) * 0.9; px += Math.cos(a) * rr * 0.18; py += Math.sin(a) * rr * 0.18; ctx.lineTo(px, py); }
+        ctx.stroke();
+      }
+      // Lichens : rosettes de points serrés (gris-vert, jaune, orange) ; mousse au pied, à l'ombre.
+      for (let k = 0; k < 2 + Math.floor(lr() * 4); k++) {
+        const a = lr() * Math.PI * 2, d = rr * Math.sqrt(lr()) * 0.8, cx = x + Math.cos(a) * d, cy = y + Math.sin(a) * d;
+        const col = hex(["#9aa47e", "#b8b070", "#c48a40", "#a8ac98"][Math.floor(lr() * 4)]), sz = rr * (0.06 + lr() * 0.1);
+        for (let j = 0; j < 14; j++) { const b = lr() * Math.PI * 2, e = sz * Math.sqrt(lr()); ctx.fillStyle = rgb(mix(col, [0, 0, 0], lr() * 0.2), 0.45); ctx.beginPath(); ctx.arc(cx + Math.cos(b) * e, cy + Math.sin(b) * e, Math.max(0.35, sz * 0.14), 0, Math.PI * 2); ctx.fill(); }
+      }
+      if (lr() < 0.5) for (let j = 0; j < 20; j++) { const b = 0.3 + lr() * 1.2, e = rr * (0.7 + lr() * 0.3); ctx.fillStyle = rgb(hex(["#2f5a22", "#4a7a2e", "#6a9a3a"][Math.floor(lr() * 3)]), 0.6); ctx.beginPath(); ctx.arc(x + Math.cos(b) * e, y + Math.sin(b) * e, Math.max(0.4, rr * 0.05), 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+      continue;
+    }
+    if (l.daisy) {
+      // Fleur des champs, vue de dessus : pétales autour d'un cœur (coquelicot à quatre grands
+      // pétales et cœur noir, bleuet frangé, marguerite blanche, bouton d'or, centaurée).
+      const lr = mulberry32((l.seed * 4294967296) >>> 0), c1 = hex(l.color), c2 = hex(l.color2 ?? "#f0c020"), n = l.petals ?? 6, rr = Math.max(0.9, Lp / 2);
+      const w = n <= 5 ? 0.62 : n <= 10 ? 0.32 : 0.2;
+      ctx.lineWidth = Math.max(0.4, rr * 0.08); ctx.strokeStyle = INK_A;
+      for (let k = 0; k < n; k++) {
+        const a = l.ang + (k / n) * Math.PI * 2 + (lr() - 0.5) * 0.15, ca = Math.cos(a), sa = Math.sin(a);
+        ctx.beginPath(); ctx.ellipse(x + ca * rr * 0.5, y + sa * rr * 0.5, rr * 0.55, rr * w, a, 0, Math.PI * 2);
+        ctx.stroke(); ctx.fillStyle = rgb(mix(c1, [255, 255, 255], lr() * 0.18)); ctx.fill();
+      }
+      ctx.fillStyle = rgb(c2); ctx.beginPath(); ctx.arc(x, y, rr * (n <= 5 ? 0.3 : 0.26), 0, Math.PI * 2); ctx.fill();
+      continue;
+    }
     if (l.knee) {
       // Genou de cyprès : bosse de bois conique, côtes d'écorce, sommet arrondi plus clair,
       // cerne d'eau calme au pied.
@@ -393,8 +463,11 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
         ctx.fillStyle = "rgba(245,238,225,0.95)";
         for (let k = 0; k < 9; k++) { const a = lr() * Math.PI * 2, d = rr * 0.7 * Math.sqrt(lr()); ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, Math.max(0.4, rr * (0.07 + lr() * 0.06)), 0, Math.PI * 2); ctx.fill(); }
       }
-      ctx.fillStyle = `rgba(255,255,255,${l.cap ? 0.25 : 0.55})`;
-      ctx.beginPath(); ctx.arc(x - rr * 0.35, y - rr * 0.4, rr * (l.cap ? 0.35 : 0.25), 0, Math.PI * 2); ctx.fill();
+      // Reflet : baie luisante ; fleurs (bruyère, ajonc) et chapeaux mats.
+      if (!l.matte) {
+        ctx.fillStyle = `rgba(255,255,255,${l.cap ? 0.25 : 0.55})`;
+        ctx.beginPath(); ctx.arc(x - rr * 0.35, y - rr * 0.4, rr * (l.cap ? 0.35 : 0.25), 0, Math.PI * 2); ctx.fill();
+      }
       continue;
     }
     if (l.plume) {

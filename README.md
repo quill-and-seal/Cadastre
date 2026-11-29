@@ -169,6 +169,9 @@ L'**outil Biome** (touche B) fait de toute la carte un biome : choisis-le puis *
 | Forêt de feuillus | Litière de forêt | Chênes, hêtres, bouleaux, buissons, fougères, souches, champignons |
 | Forêt de conifères | Aiguilles et mousse | Sapins, épicéas, myrtilles, fougères, souches, champignons |
 | Jungle | Sol de jungle | Fromagers géants (couronne en plateaux), arbres de canopée (un sur trois porte des lianes), palmiers, fougères arborescentes, bananiers, héliconias et hibiscus dans les trouées, monsteras et fougères à l'ombre, chablis |
+| Plaine, prairie | Herbe (qui ondule au vent) | Grands chênes isolés, buissons d'aubépine en bosquets, touffes d'herbe haute, taches de fleurs des champs (coquelicots, bleuets, marguerites, boutons d'or, centaurées), rares rochers |
+| Collines, lande | Lande (tourbe, bruyère, herbe sèche) | Bruyère en nappes, ajoncs en fleurs, genévriers, touffes d'herbe, affleurements rocheux en groupes, bouleaux et pins isolés |
+| Montagne | Éboulis (gravier, dalles, lichens) | Blocs de toutes tailles, éboulis, pins rabougris, genévriers, touffes d'herbe et fleurs alpines |
 | Marais | Vase | Chenaux, étangs et îlots, courants lents le long des grands chenaux, nénuphars, joncs, massettes, roseaux, saules têtards, bois mort (chicots, genoux de cyprès, troncs couchés), ponts de planches, lucioles (celles d'Ember s'il est actif) |
 
 Dans la scène, la couronne d'un grand arbre s'efface au-dessus d'un jeton (comme un toit), pour qu'on voie ce qui se passe dessous.
