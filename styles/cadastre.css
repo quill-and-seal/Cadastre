@@ -412,6 +412,11 @@
 .cadastre-atlas .cad-atlas-row input[type=range], .cadastre-atlas .cad-atlas-row select, .cadastre-atlas .cad-atlas-row input[type=text] { flex: 1; }
 .cadastre-atlas .cad-atlas-row input[type=number] { width: 70px; }
 .cadastre-atlas .cad-atlas-rule { display: grid; grid-template-columns: 30px 1fr 28px; gap: 4px; align-items: center; }
+/* Foundry restyle les champs couleur : on rend sa pastille visible. */
+.cadastre-atlas .cad-atlas-rule input[type=color] { -webkit-appearance: none; appearance: none; width: 30px; height: 26px; padding: 0; border: 1px solid #000a; border-radius: 3px; background: none; cursor: pointer; }
+.cadastre-atlas .cad-atlas-rule input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.cadastre-atlas .cad-atlas-rule input[type=color]::-webkit-color-swatch { border: none; border-radius: 2px; }
+.cadastre-atlas .cad-atlas-rule input[type=color]::-moz-color-swatch { border: none; border-radius: 2px; }
 .cadastre-atlas .cad-atlas-go { background: #d6a84a; color: #1b1608; font-weight: 700; }
 .cadastre-atlas .cad-atlas-cell { display: flex; flex-direction: column; gap: 4px; }
 

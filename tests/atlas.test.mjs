@@ -99,3 +99,20 @@ test("atlas : case entière et détection par moyenne de case", () => {
   a.detectMode = "pixel"; a.detect({ data });
   assert.equal(a.biomeAt(195, 125), 2); assert.equal(a.biomeAt(205, 125), 1);
 });
+
+test("atlas : détection lissée — une texture mouchetée donne une zone nette", () => {
+  const flags = { atlas: { key: "m", img: [300, 200], grid: { type: "square", size: 20, x: 0, y: 0 }, caseKm: 5, smoothKm: 2.5 } };
+  const a = new Atlas({ name: "M", getFlag: (m, k) => flags[k], update: async () => {} });
+  // Gauche : vert moucheté de taches sombres (arbres dessinés) ; droite : bleu.
+  const data = new Uint8ClampedArray(a.lw * a.lh * 4);
+  for (let y = 0; y < a.lh; y++) for (let x = 0; x < a.lw; x++) {
+    const o = (y * a.lw + x) * 4, left = x < a.lw / 2, speck = (x * 7 + y * 13) % 5 === 0;
+    [data[o], data[o + 1], data[o + 2]] = left ? (speck ? [0x20, 0x30, 0x18] : [0x5a, 0x96, 0x40]) : [0x2f, 0x63, 0xa0];
+  }
+  a.rules = [["#4f8a38", 2], ["#2f63a0", 1]]; a.tol = 60;
+  a.detect({ data });
+  let holes = 0;
+  for (let y = 5; y < a.lh - 5; y++) for (let x = 5; x < a.lw / 2 - 10; x++) if (a.layer[y * a.lw + x] !== 2) holes++;
+  assert.equal(holes, 0, "pas de trous dans la forêt");
+  assert.equal(a.biomeAt(280, 100), 1);
+});

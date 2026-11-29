@@ -4,6 +4,8 @@
 
 - Atlas, **Case entière** : un outil qui remplit toute la case cliquée (ou celles survolées en glissant) avec le biome choisi.
 - Atlas, **détection au choix** : par couleur de pixel, ou par **moyenne de couleur de la case** (toute la case prend un seul biome).
+- Atlas, **détection lissée** : une carte dessinée est texturée (arbres, ombres, grain), la détection par pixel donnait une bouillie de points. Elle regarde maintenant la couleur moyenne sur un rayon réglable (**Lissage**, en km, une demi-case par défaut) puis retire les points isolés : des zones nettes.
+- Atlas : les pastilles de couleur des règles s'affichent (elles étaient grises dans Foundry). Conseil affiché : prendre les couleurs de ta carte à la pipette, et mettre « Aucun » pour ce qui n'est pas un biome (plaines, montagnes, routes).
 
 ## 0.2.9
 

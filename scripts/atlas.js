@@ -198,6 +198,48 @@ export function floodLayer(px, w, h, x, y, code) {
   }
 }
 
+/** Flou (moyenne glissante, deux passes ≈ gaussien) des couleurs RVB ; r en px. Renvoie [r, v, b] par pixel. */
+export function blurRGB(data, w, h, r) {
+  let a = new Float32Array(w * h * 3);
+  for (let k = 0; k < w * h; k++) { a[k * 3] = data[k * 4]; a[k * 3 + 1] = data[k * 4 + 1]; a[k * 3 + 2] = data[k * 4 + 2]; }
+  r = Math.round(r);
+  if (r < 1) return a;
+  let b = new Float32Array(a.length);
+  const pass = (src, dst, n, len, step, lineStep) => {
+    const norm = 1 / (2 * r + 1);
+    for (let l = 0; l < n; l++) {
+      const base = l * lineStep;
+      for (let c = 0; c < 3; c++) {
+        const at = (i) => src[(base + (i < 0 ? 0 : i >= len ? len - 1 : i) * step) * 3 + c];
+        let sum = 0;
+        for (let i = -r; i <= r; i++) sum += at(i);
+        for (let i = 0, o = base * 3 + c, st = step * 3; i < len; i++, o += st) {
+          dst[o] = sum * norm;
+          const add = i + r + 1, sub = i - r;
+          sum += src[(base + (add >= len ? len - 1 : add) * step) * 3 + c] - src[(base + (sub < 0 ? 0 : sub) * step) * 3 + c];
+        }
+      }
+    }
+  };
+  for (let n = 0; n < 2; n++) {
+    pass(a, b, h, w, 1, w); [a, b] = [b, a];
+    pass(a, b, w, h, w, 1); [a, b] = [b, a];
+  }
+  return a;
+}
+
+/** Retire les points isolés : chaque pixel prend le code le plus fréquent autour de lui (3 × 3). */
+export function majority(px, w, h) {
+  const out = px.slice(), count = new Uint16Array(256);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    let best = px[y * w + x], bn = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const c = px[(y + dy) * w + x + dx]; if (++count[c] > bn) { bn = count[c]; best = c; } }
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) count[px[(y + dy) * w + x + dx]] = 0;
+    if (bn >= 5) out[y * w + x] = best;
+  }
+  return out;
+}
+
 /* -------------------------------------------- */
 /*  Atlas (données d'une entrée de journal)     */
 /* -------------------------------------------- */
@@ -229,6 +271,8 @@ export class Atlas {
     this.rules = f.rules ?? DEFAULT_RULES.map((r) => [...r]);
     this.tol = f.tol ?? 70;
     this.detectMode = f.detectMode === "cell" ? "cell" : "pixel";
+    // Lissage de la détection par pixel, en km (0 : aucun).
+    this.smoothKm = f.smoothKm ?? (f.caseKm ?? 5) / 2;
     this.gen = f.gen ?? {};
     this.scene = f.scene ?? null;
     this.undo = [];
@@ -297,7 +341,7 @@ export class Atlas {
     return {
       v: 3, key: this.key, src: this.src, img: this.img, grid: this.grid, caseKm: this.caseKm,
       rows: this.rows, cols: this.cols, i0: this.i0, j0: this.j0, ids: ATLAS_IDS,
-      layer: { w: this.lw, h: this.lh, rle: encodeLayer(this.layer) }, rules: this.rules, tol: this.tol, detectMode: this.detectMode, gen: this.gen, scene: this.scene
+      layer: { w: this.lw, h: this.lh, rle: encodeLayer(this.layer) }, rules: this.rules, tol: this.tol, detectMode: this.detectMode, smoothKm: this.smoothKm, gen: this.gen, scene: this.scene
     };
   }
 
@@ -348,17 +392,22 @@ export class Atlas {
     for (let k = 0; k < pc.length; k++) this.layer[k] = pc[k] < 0 ? 0 : code[pc[k]];
   }
 
-  /** Couleurs de l'image, pixel par pixel du calque (pixels : l'image à la taille du calque). */
+  /**
+   * Couleurs de l'image, pixel par pixel du calque (pixels : l'image à la taille du calque). Une carte
+   * dessinée est texturée : l'image est d'abord floutée sur smoothKm, puis les points isolés retirés.
+   */
   detectPixels(pixels) {
-    const { data } = pixels;
+    const r = this.smoothKm * (this.grid.size / this.caseKm) * (this.lw / this.img[0]);
+    const rgb = blurRGB(pixels.data, this.lw, this.lh, r);
     this.pushUndo();
     const memo = new Map();
     for (let k = 0; k < this.layer.length; k++) {
-      const o = k * 4, key = (data[o] << 16) | (data[o + 1] << 8) | data[o + 2];
+      const o = k * 3, q = [rgb[o], rgb[o + 1], rgb[o + 2]], key = ((q[0] >> 2) << 12) | ((q[1] >> 2) << 6) | (q[2] >> 2);
       let c = memo.get(key);
-      if (c === undefined) { c = nearestRule([data[o], data[o + 1], data[o + 2]], this.rules, this.tol); memo.set(key, c); }
+      if (c === undefined) { c = nearestRule(q, this.rules, this.tol); memo.set(key, c); }
       this.layer[k] = c;
     }
+    if (r >= 1) this.layer = majority(this.layer, this.lw, this.lh);
   }
 
   /** Génère la carte d'un lieu (x, y en px de l'image), avec le biome peint à cet endroit. */
@@ -892,6 +941,7 @@ export class AtlasApp extends ApplicationV2 {
       <h3>${esc(t("CADASTRE.Atlas.DetectTitle"))}</h3>
       <p class="cad-note">${esc(t("CADASTRE.Atlas.DetectHint"))}</p>
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.DetectMode"))} <select name="detectMode">${["pixel", "cell"].map((m) => `<option value="${m}" ${m === a.detectMode ? "selected" : ""}>${esc(t(`CADASTRE.Atlas.DetectModes.${m}`))}</option>`).join("")}</select></label>
+      ${a.detectMode === "pixel" ? `<label class="cad-atlas-row" title="${esc(t("CADASTRE.Atlas.SmoothHint"))}">${esc(t("CADASTRE.Atlas.Smooth"))} ${num("smoothKm", a.smoothKm)} km</label>` : ""}
       ${rules}
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Tolerance"))} <input type="range" name="tol" min="10" max="160" value="${a.tol}"></label>
       ${btn("detect", t("CADASTRE.Atlas.Detect"), { cls: "cad-atlas-go" })}
@@ -922,7 +972,8 @@ export class AtlasApp extends ApplicationV2 {
       // Même carte, autre taille de case : l'échelle de l'image ne bouge pas.
       case "caseKm": if (v > 0) { const size = (a.grid.size * v) / a.caseKm, old = a.caseKm; a.caseKm = v; regrid({ size }); if (a.grid.size !== size) a.caseKm = old; } break;
       case "tol": a.tol = v; this.#changed(); break;
-      case "detectMode": a.detectMode = el.value === "cell" ? "cell" : "pixel"; this.#changed(); break;
+      case "detectMode": a.detectMode = el.value === "cell" ? "cell" : "pixel"; this.#changed(); this.render(); break;
+      case "smoothKm": if (v >= 0) { a.smoothKm = v; this.#changed(); } break;
       case "key": a.key = atlasKey(el.value); el.value = a.key; this.#changed(); break;
       case "ruleColor": a.rules[n][0] = el.value; this.#changed(); break;
       case "ruleBiome": a.rules[n][1] = v; this.#changed(); break;

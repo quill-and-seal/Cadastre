@@ -424,7 +424,7 @@
       "Undo": "Annuler",
       "Opacity": "Opacité",
       "DetectTitle": "Détection des couleurs",
-      "DetectHint": "Chaque couleur de l'image donne un biome : pixel par pixel, ou une couleur moyenne par case (toute la case prend un biome). La pipette ajoute la couleur cliquée (pour le biome choisi).",
+      "DetectHint": "Chaque couleur de l'image donne un biome. Les couleurs de départ sont celles de l'Atlas : prends plutôt celles de ta carte à la pipette (choisis d'abord le biome), et mets « Aucun » pour ce qui n'est pas un biome (plaines, montagnes, routes).",
       "Tolerance": "Tolérance",
       "Detect": "Détecter les biomes",
       "GenTitle": "Génération (pour tout l'atlas)",
@@ -488,7 +488,9 @@
       "DetectModes": {
         "pixel": "Par couleur de pixel",
         "cell": "Par moyenne de couleur de la case"
-      }
+      },
+      "Smooth": "Lissage",
+      "SmoothHint": "Une carte dessinée est texturée (arbres, ombres, grain) : la détection regarde la couleur moyenne sur ce rayon, puis retire les points isolés. 0 : pixel par pixel, sans lissage."
     },
     "Sync": {
       "Button": "Synchroniser",
