@@ -182,7 +182,11 @@
         "dryshrub": "Dry shrub",
         "dwarfshrub": "Dwarf shrubs",
         "snowspruce": "Snowy spruce",
-        "redboulder": "Sandstone block"
+        "redboulder": "Sandstone block",
+        "vine": "Grapevine",
+        "lavender": "Lavender",
+        "appletree": "Apple tree",
+        "poppies": "Poppies"
       },
       "TreeRadius": "Scatter area (radius)",
       "TreeDensity": "Density",
@@ -290,7 +294,12 @@
       "desert": "Desert",
       "savanna": "Savanna",
       "canyonsand": "Sandstone canyon",
-      "canyonrock": "Rocky canyon"
+      "canyonrock": "Rocky canyon",
+      "vineyard": "Vineyard",
+      "lavender": "Lavender fields",
+      "wheatfields": "Wheat fields",
+      "orchard": "Orchard",
+      "bocage": "Bocage (hedged fields)"
     },
     "Terrains": {
       "stone": "Flagstones",
@@ -315,7 +324,8 @@
       "redcliff": "Sandstone cliff",
       "gravel": "Gravel bed",
       "clifftop": "Cliff ledge",
-      "redclifftop": "Sandstone cliff ledge"
+      "redclifftop": "Sandstone cliff ledge",
+      "wheat": "Ripe wheat"
     },
     "Props": {
       "barrel": "Barrel",

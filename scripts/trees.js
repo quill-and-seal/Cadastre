@@ -198,6 +198,11 @@ export const TREES = [
   { id: "juniper", w: 2, h: 2, tree: true, proc: "juniper", spin: true, make: (seed) => lobedCanopy(seed, 2, { lobes: [6, 9], palette: { dark: "#1e3a34", mid: "#3a5e54", light: "#7a9a8a" } }) },
   { id: "boulder", w: 2.6, h: 2.6, tree: true, proc: "boulder", spin: true, make: (seed) => capsIcon(seed, 2.6, "#8a857c") },
   { id: "scree", w: 2.2, h: 2.2, tree: true, proc: "scree", spin: true, make: (seed) => capsIcon(seed, 2.2, "#9a948a") },
+  // Cultures.
+  { id: "vine", w: 1.2, h: 1.2, tree: true, proc: "vine", spin: true, make: (seed) => lobedCanopy(seed, 1.2, { lobes: [5, 7], palette: { dark: "#2a4a1c", mid: "#4e7a2c", light: "#94b85a" } }) },
+  { id: "lavender", w: 0.7, h: 0.7, tree: true, proc: "lavender", spin: true, make: (seed) => clumpIcon(seed, 0.7, { n: 20, color: "#8a9a7a", tip: "#7a5aa8" }) },
+  { id: "appletree", w: 4, h: 4, tree: true, proc: "appletree", canopy: true, make: (seed) => lobedCanopy(seed, 4, { lobes: [7, 10], palette: { dark: "#244a1e", mid: "#3e7030", light: "#8ab85a" } }) },
+  { id: "poppies", w: 0.6, h: 0.6, tree: true, proc: "poppies", spin: true, make: (seed) => clumpIcon(seed, 0.6, { n: 10, color: "#4a8a2e", tip: "#d8261c" }) },
   { id: "redboulder", w: 2.6, h: 2.6, tree: true, proc: "redboulder", spin: true, make: (seed) => capsIcon(seed, 2.6, "#c07040") },
   { id: "snowboulder", w: 2.6, h: 2.6, tree: true, proc: "snowboulder", spin: true, make: (seed) => capsIcon(seed, 2.6, "#e8eef2") },
   // Désert, savane, taïga.

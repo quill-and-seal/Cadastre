@@ -462,6 +462,32 @@ export function paintGround(kind, ppc = GROUND_PPC, seed = 1) {
     scatter(area * 10, 0.12, (qx, qy, rr) => pebble(qx, qy, 0.04 + rr() * 0.07, rr));
     scatter(area * 0.4, 0.5, (qx, qy, rr) => twig(qx, qy, 0.2 + rr() * 0.4, jitter(hex("#9a8a70"), 0.15, rr), 2, rr));
     relief(ppc * 2.2, 103, 0.86, 0.26);
+  } else if (kind === "wheat") {
+    // Champ de blé mûr : épis dorés serrés en lignes de semis (tous les 18 cm environ, un nombre
+    // entier par tuile : raccordées), creux plus sombres entre elles, reflets du vent, quelques
+    // herbes vertes et bleuets.
+    soilBase("#a8823e", "#e0be6e", 111, 0.1);
+    const n = Math.max(1, Math.round(T / (0.18 * M)));
+    scatter(area * 1800, 0.02, (qx, qy, rr) => {
+      // Un épi : sur la ligne de semis la plus proche, penché par le vent.
+      const row = Math.round((qy / T) * n) * (T / n), y = row + (rr() - 0.5) * 0.05 * M;
+      const a = -0.6 + (rr() - 0.5) * 0.5, L = (0.04 + rr() * 0.04) * M;
+      const col = jitter(hex(pick(["#e8c878", "#d8b060", "#f0d890", "#c89c48", "#e0bc68"], rr)), 0.08, rr);
+      x.strokeStyle = rgb(mix(col, [60, 40, 10], 0.45), 0.9); x.lineWidth = Math.max(0.8, 0.012 * M); x.lineCap = "round";
+      x.beginPath(); x.moveTo(qx, y); x.lineTo(qx + Math.cos(a) * L, y + Math.sin(a) * L); x.stroke();
+      x.strokeStyle = rgb(col); x.lineWidth = Math.max(0.6, 0.008 * M);
+      x.beginPath(); x.moveTo(qx - 0.002 * M, y - 0.002 * M); x.lineTo(qx + Math.cos(a) * L - 0.002 * M, y + Math.sin(a) * L - 0.002 * M); x.stroke();
+    });
+    // Reflets du vent : larges plages plus claires.
+    {
+      const g = x.getImageData(0, 0, T, T), d = g.data;
+      for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+        const o = (j * T + i) * 4, k = 1 + (fbm(i, j, ppc * 2.5, 113) - 0.5) * 0.25;
+        d[o] *= k; d[o + 1] *= k; d[o + 2] *= k;
+      }
+      x.putImageData(g, 0, 0);
+    }
+    scatter(area * 3, 0.03, (qx, qy, rr) => { x.fillStyle = rgb(hex(pick(["#3a62d8", "#4a8a2e", "#d8261c"], rr))); x.beginPath(); x.arc(qx, qy, 0.012 * M, 0, 6.28); x.fill(); });
   } else if (kind === "scree") {
     // Montagne : sol de roche et de gravier gris, pierres anguleuses de toutes tailles, dalles
     // fissurées, lichens, et de l'herbe rase en touffes là où un peu de terre tient.

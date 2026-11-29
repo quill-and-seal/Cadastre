@@ -6,6 +6,7 @@
  * Rien ici ne dépend de Foundry.
  */
 import * as poly from "./poly.js";
+import { addFarm } from "./farm.js";
 import * as M from "./model.js";
 import { TREE_BY_TYPE, TREE_PREFIX, treeRadius } from "./trees.js";
 import { BIOME_SOILS, mulberry32 } from "./catalog.js";
@@ -171,6 +172,62 @@ export const BIOMES = [
     ]
   },
   {
+    // Vignoble : parcelles de vigne en rangs (2,2 m entre les rangs, un pied tous les mètres),
+    // chemins de terre entre elles, tournières enherbées avec coquelicots et herbes folles.
+    id: "vineyard", soil: BIOME_SOILS.vineyard, swatch: ["#8a6a4a", "#4e7a2c"],
+    farm: { size: 320, tracks: 0.7, trackW: 2, inset: 1.2, crop: { kind: "vine", gap: 1.5, step: 0.65, size: [0.75, 1.05], jitter: 0.08 } },
+    layers: [
+      { kinds: [["grasstuft", 1]], zone: "edge", density: 0.12, size: [0.5, 1.0], spacing: 0.6, clump: 0.5 },
+      { kinds: [["poppies", 1]], zone: "edge", density: 0.05, size: [0.6, 1.1], spacing: 0.6, clump: 0.8 },
+      { kinds: [["grasstuft", 1]], zone: "field", density: 0.02, size: [0.4, 0.8], spacing: 0.6 }
+    ]
+  },
+  {
+    // Champs de lavande : rangs serrés de boules violettes (1,6 m entre les rangs), terre claire et
+    // caillouteuse, chemins blancs, quelques chênes verts isolés.
+    id: "lavender", soil: BIOME_SOILS.lavender, swatch: ["#c8b490", "#8a68b8"],
+    farm: { size: 300, tracks: 0.6, trackW: 2, inset: 1, crop: { kind: "lavender", gap: 1.05, step: 0.6, size: [0.8, 1.15], jitter: 0.06 } },
+    layers: [
+      { kinds: [["oak", 1]], canopy: true, zone: "edge", density: 0.0015, size: [0.6, 0.9], spacing: 0.6 },
+      { kinds: [["drygrass", 1]], zone: "edge", density: 0.08, size: [0.5, 0.9], spacing: 0.6, clump: 0.6 },
+      { kinds: [["wildflowers", 1]], zone: "edge", density: 0.03, size: [0.6, 1.0], spacing: 0.6, clump: 0.8 }
+    ]
+  },
+  {
+    // Champs de blé : parcelles de blé mûr, chemins de terre, bordures d'herbe où poussent
+    // coquelicots et bleuets, un arbre isolé ici et là.
+    id: "wheatfields", soil: BIOME_SOILS.wheatfields, swatch: ["#d8b464", "#4f7e2e"], grass: 1,
+    farm: { size: 450, tracks: 0.6, trackW: 2.2, inset: 1.2, fieldSoil: "wheat" },
+    layers: [
+      { kinds: [["oak", 1]], canopy: true, zone: "edge", density: 0.002, size: [0.8, 1.1], spacing: 0.6 },
+      { kinds: [["poppies", 1]], zone: "edge", density: 0.1, size: [0.6, 1.2], spacing: 0.55, clump: 0.7 },
+      { kinds: [["wildflowers", 1]], zone: "edge", density: 0.04, size: [0.6, 1.0], spacing: 0.6, clump: 0.8 },
+      { kinds: [["grasstuft", 1]], zone: "edge", density: 0.08, size: [0.5, 1.0], spacing: 0.6, clump: 0.5 },
+      { kinds: [["poppies", 1]], zone: "field", density: 0.004, size: [0.5, 0.9], spacing: 0.8, clump: 0.9 }
+    ]
+  },
+  {
+    // Verger : pommiers en quinconce (6 m entre les rangs et entre les arbres), herbe fauchée,
+    // fleurs au pied des arbres, chemins de terre.
+    id: "orchard", soil: BIOME_SOILS.orchard, swatch: ["#4f7e2e", "#c8281c"], grass: 1,
+    farm: { size: 500, tracks: 0.4, trackW: 2, inset: 1.6, crop: { kind: "appletree", gap: 4, step: 4, size: [0.75, 1.05], jitter: 0.25, grid: true, missing: 0.05 } },
+    layers: [
+      { kinds: [["wildflowers", 1]], density: 0.04, size: [0.6, 1.1], spacing: 0.6, light: "sun", clump: 0.8 },
+      { kinds: [["grasstuft", 1]], zone: "edge", density: 0.08, size: [0.5, 1.0], spacing: 0.6, clump: 0.5 }
+    ]
+  },
+  {
+    // Bocage : prés et champs enclos de haies vives (buissons serrés, un chêne tous les 10 à 15 m),
+    // chemins creux entre les haies.
+    id: "bocage", soil: BIOME_SOILS.bocage, swatch: ["#4f7e2e", "#1e4a1e"], grass: 1,
+    farm: { size: 550, tracks: 0.3, trackW: 2, inset: 1.6, fieldSoils: [null, null, "wheat"], hedges: { kind: "bush", tree: "oak", every: 8 } },
+    layers: [
+      { kinds: [["wildflowers", 1]], zone: "field", density: 0.03, size: [0.6, 1.1], spacing: 0.6, light: "sun", clump: 0.9 },
+      { kinds: [["grasstuft", 1]], zone: "edge", density: 0.15, size: [0.5, 1.0], spacing: 0.6, clump: 0.5 },
+      { kinds: [["fern", 1]], zone: "edge", density: 0.03, size: [0.6, 1.0], spacing: 0.7, light: "shade", clump: 0.6 }
+    ]
+  },
+  {
     // Canyon de grès : un fond de sable qui serpente entre deux parois rouges à pic, le plateau de
     // grès au-dessus. Blocs effondrés au pied des parois, herbe sèche et buissons secs au fond,
     // presque rien sur la dalle.
@@ -287,6 +344,8 @@ export function applyBiome(map, biomeId, rand, { density = 1 } = {}) {
   map.biome = { id: biome.id, density };
   if (biome.canyon) ZONES.set(map, addCanyon(map, rand, biome.canyon));
   addGrass(map, biomeArea(map), biome, rand);
+  // Les parcelles (blé…) se peignent par-dessus l'herbe des bordures.
+  if (biome.farm) ZONES.set(map, addFarm(map, rand, biome.farm));
   addPuddles(map, biomeArea(map), biome, rand, density);
   return sowLayers(map, biomeArea(map), biome, rand, density, true, null);
 }

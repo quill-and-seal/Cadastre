@@ -26,11 +26,12 @@ export const RIVER = ATLAS_IDS.indexOf("river");
 const COLORS = {
   water: "#2f63a0", broadleaf: "#4f8a38", conifer: "#1f5a3c", marsh: "#6b7a3c", jungle: "#1d8a3a",
   plains: "#a8b860", heath: "#8a5a7a", mountain: "#a09a90", highmountain: "#f2f5f8", taiga: "#5a7a6a",
-  desert: "#e0c080", savanna: "#c8a850", canyonsand: "#c0603a", canyonrock: "#6a625a", river: "#5fb8e8"
+  desert: "#e0c080", savanna: "#c8a850", canyonsand: "#c0603a", canyonrock: "#6a625a",
+  vineyard: "#7a5a8a", lavender: "#9a7ac4", wheatfields: "#e0c060", orchard: "#6a9a3a", bocage: "#3e6e2a", river: "#5fb8e8"
 };
 const DEFAULT_RULES = [
   ["#2f63a0", "water"], ["#224e84", "water"], ["#4f8a38", "broadleaf"], ["#1f5a3c", "conifer"], ["#6b7a3c", "marsh"],
-  ["#1d8a3a", "jungle"], ["#a8b860", "plains"], ["#8a5a7a", "heath"], ["#a09a90", "mountain"], ["#ecebe6", "highmountain"], ["#5a7a6a", "taiga"], ["#e0c080", "desert"], ["#c8a850", "savanna"], ["#c0603a", "canyonsand"], ["#6a625a", "canyonrock"]
+  ["#1d8a3a", "jungle"], ["#a8b860", "plains"], ["#8a5a7a", "heath"], ["#a09a90", "mountain"], ["#ecebe6", "highmountain"], ["#5a7a6a", "taiga"], ["#e0c080", "desert"], ["#c8a850", "savanna"], ["#c0603a", "canyonsand"], ["#6a625a", "canyonrock"], ["#7a5a8a", "vineyard"], ["#9a7ac4", "lavender"], ["#e0c060", "wheatfields"], ["#6a9a3a", "orchard"], ["#3e6e2a", "bocage"]
 ].map(([c, id]) => [c, ATLAS_IDS.indexOf(id)]);
 
 /* -------------------------------------------- */

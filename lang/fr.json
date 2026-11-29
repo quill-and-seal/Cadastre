@@ -182,7 +182,11 @@
         "dryshrub": "Buisson sec",
         "dwarfshrub": "Arbustes nains",
         "snowspruce": "Épicéa enneigé",
-        "redboulder": "Bloc de grès"
+        "redboulder": "Bloc de grès",
+        "vine": "Vigne",
+        "lavender": "Lavande",
+        "appletree": "Pommier",
+        "poppies": "Coquelicots"
       },
       "TreeRadius": "Zone semée (rayon)",
       "TreeDensity": "Densité",
@@ -290,7 +294,12 @@
       "desert": "Désert",
       "savanna": "Savane",
       "canyonsand": "Canyon de grès",
-      "canyonrock": "Canyon rocheux"
+      "canyonrock": "Canyon rocheux",
+      "vineyard": "Vignoble",
+      "lavender": "Champs de lavande",
+      "wheatfields": "Champs de blé",
+      "orchard": "Verger",
+      "bocage": "Bocage"
     },
     "Terrains": {
       "stone": "Dalles",
@@ -315,7 +324,8 @@
       "redcliff": "Falaise de grès",
       "gravel": "Lit de galets",
       "clifftop": "Corniche de falaise",
-      "redclifftop": "Corniche de falaise de grès"
+      "redclifftop": "Corniche de falaise de grès",
+      "wheat": "Blé mûr"
     },
     "Props": {
       "barrel": "Tonneau",

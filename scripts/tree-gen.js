@@ -233,6 +233,33 @@ export const SPECIES = {
     gnarl: 0, trunkW: 0.1, droop: 0.22,
     bark: ["#3a2a20", "#6e5440"], leaves: { dark: "#0e2c20", mid: "#3a5a4c", light: "#eef4f6" }
   },
+  /* Cultures. */
+  // Vigne taillée sur fil : souche tordue, sarments courts, larges feuilles lobées, grappes noires.
+  vine: {
+    form: "broad", single: true, depth: 3, fork: 2.4, spread: 1.0, lai: 3.2, leaf: "oak", leafM: 0.13, perTwig: 8,
+    trunkH: 0.25, gnarl: 0.35, rise: 0.1, taper: 0.7, laterals: 2, rootL: 0, trunkW: 0.09, limbs: 5,
+    bark: ["#3a2a1c", "#6a5038"], leaves: { dark: "#2a4a1c", mid: "#4e7a2c", light: "#94b85a" },
+    fruit: { colors: ["#2a1a3a", "#3a2450", "#4a2e5e"], m: 0.022, prob: 0.3, cluster: [8, 14] }
+  },
+  // Lavande : boule gris-vert de tiges fines, hérissée d'épis violets.
+  lavender: {
+    form: "clump", stems: [30, 45], height: 0.45, lean: 0.22, blades: [0, 0], bladeM: 0.3, bladeW: 0.035, basal: [110, 150], gerbe: true, spreadR: 0.3,
+    flower: { kind: "spike", m: 0.07, colors: ["#7a5aa8", "#8a68b8", "#6a4a98", "#9a7ac4"], prob: 0.95 }, trunkW: 0.005,
+    bark: ["#9aa88a", "#c0caa8"], leaves: { dark: "#6a7a5e", mid: "#9aaa88", light: "#cad4b8" }
+  },
+  // Pommier de verger : tronc court, couronne ronde et basse, pommes rouges.
+  appletree: {
+    form: "broad", depth: 5, fork: 2.5, spread: 0.7, lai: 4, leaf: "beech", leafM: 0.08, perTwig: 12,
+    trunkH: 0.7, gnarl: 0.2, rise: 0.12, taper: 0.72, laterals: 2.5, rootL: 0.2, trunkW: 0.1, split: 3,
+    bark: ["#3a2c22", "#6a5444"], leaves: { dark: "#244a1e", mid: "#3e7030", light: "#8ab85a" },
+    fruit: { colors: ["#c8281c", "#d84030", "#b02018", "#e0a030"], m: 0.07, prob: 0.14, cluster: [1, 2] }
+  },
+  // Coquelicots en bordure de champ.
+  poppies: {
+    form: "clump", stems: [6, 12], height: 0.4, lean: 0.35, blades: [1, 2], bladeM: 0.06, bladeW: 0.3, basal: [6, 10], spreadR: 0.75,
+    flower: { kind: "daisy", m: 0.07, prob: 0.95, colors: ["#d8261c"], types: [["#d8261c", "#1a1410", 4], ["#e03420", "#1a1410", 4]] },
+    trunkW: 0.008, bark: ["#4a7a2a", "#7aa04a"], leaves: { dark: "#2a5a1e", mid: "#4a8a2e", light: "#8ac050" }
+  },
   // Éboulis : des pierres de toutes tailles, en traînée.
   scree: { form: "stones", count: [9, 20], stoneR: [0.07, 0.24], rigid: true, trunkW: 0.1, colors: ["#8a857c", "#9a948a", "#7a756c", "#a8a296", "#6e6a62"], bark: ["#5a5650", "#8a857c"], leaves: { dark: "#3a3a34", mid: "#6a665e", light: "#a8a296" } }
 };

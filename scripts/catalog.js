@@ -233,6 +233,9 @@ export const TERRAINS = [
     pattern: painted("redclifftop", 8, "#7a3418", "#c0683c", 0.4, 95) + rockCracks() },
   { id: "gravel", soft: true, swatch: "#948a74", w: 8, h: 8, base: "#8a806c", ground: "gravel",
     pattern: painted("gravel", 8, "#7a705e", "#a89c84", 0.3, 101) + speckles(107, 500, ["#6a6252", "#c8bca2", "#8a8070"], 0.02, 0.06, 8, 8) },
+  // Champ de blé mûr.
+  { id: "wheat", soft: true, swatch: "#d8b464", w: 8, h: 8, base: "#c8a050", ground: "wheat",
+    pattern: painted("wheat", 8, "#a8823e", "#e0be6e", 0.25, 111) + speckles(117, 600, ["#f0d890", "#a8823e", "#c89c48"], 0.01, 0.04, 8, 8) },
   // Vase de marais : terre gorgée d'eau, luisante, flaques, tiges mortes et algues.
   { id: "mud", soft: true, swatch: "#5a5430", w: 8, h: 8, base: "#4a4428", ground: "mud",
     pattern: painted("mud", 8, "#3a3420", "#6a6236", 0.3, 23) + speckles(61, 260, ["#4a5a32", "#2e2618", "#7a7044"], 0.02, 0.06, 8, 8) }
@@ -272,7 +275,7 @@ function rockCracks() {
 export const TERRAIN_IDS = new Set(TERRAINS.map((t) => t.id));
 
 /** Sol de fond de chaque biome (biomes.js). */
-export const BIOME_SOILS = { broadleaf: "litter", conifer: "needles", marsh: "mud", jungle: "jungle", plains: "grass", heath: "heath", mountain: "scree", desert: "desert", highmountain: "snow", taiga: "snow", savanna: "savanna", canyonsand: "sandstone", canyonrock: "scree" };
+export const BIOME_SOILS = { broadleaf: "litter", conifer: "needles", marsh: "mud", jungle: "jungle", plains: "grass", heath: "heath", mountain: "scree", desert: "desert", highmountain: "snow", taiga: "snow", savanna: "savanna", canyonsand: "sandstone", canyonrock: "scree", vineyard: "dirt", lavender: "dirt", wheatfields: "grass", orchard: "grass", bocage: "grass" };
 
 /**
  * Objets : `svg` est dessiné dans un rectangle de `w`×`h` cases (orientation 0).
