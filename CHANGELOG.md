@@ -1,13 +1,20 @@
 # Changelog
 
+## 0.2.9
+
+- **Biomes peints librement**, au pinceau rond (rayon en km, son cercle suit la souris), au pot ou à la gomme, sur un calque posé sur l'image : une case peut mêler plusieurs biomes. **Détecter les biomes** lit les couleurs de l'image pixel par pixel. Choisir un biome reprend le pinceau.
+- **Fluide avec une grille fine** (jusqu'à un million de cases) : la grille est dessinée en motif répété, plus case par case. Elle ne figeait plus la fenêtre au zoom.
+- Changer la grille ne touche plus aux biomes peints.
+- **Choisir un lieu** : clique n'importe où, puis **Générer un lieu ici** : la carte prend le biome peint à cet endroit (la fenêtre montre la part de chaque biome dans la case). Les lieux générés sont marqués d'un point doré là où tu les as placés.
+- Synchro : biomes fusionnés pixel par pixel. Les atlas peints en 0.2.8 ne sont pas repris (refais la détection ou la peinture).
+
 ## 0.2.8
 
-- **L'Atlas devient une grande fenêtre**, comme l'éditeur de cartes : on y voit la carte monde avant tout. **Nouvel atlas** : un nom, l'image (choisie ou envoyée depuis ton ordinateur), la forme de la grille. Zoom à la molette, vue déplacée au clic droit ou à la molette enfoncée. Fluide même avec une grille très fine (jusqu'à un million de cases).
-- **Biomes peints librement**, au pinceau rond (rayon en km), au pot ou à la gomme, sur un calque posé sur l'image : une case peut mêler plusieurs biomes. **Détecter les biomes** lit les couleurs de l'image pixel par pixel.
-- **Grille réglée sur l'image** : mesurer une distance connue (barre d'échelle, deux villes) et dire combien de km elle fait ; taille d'une case en km ou en px ; décalage au clavier ou à la souris. Changer la grille ne touche pas aux biomes peints.
-- **Choisir un lieu** : clique n'importe où, puis **Générer un lieu ici** : la carte prend le biome peint à cet endroit (avec la part de chaque biome dans la case). Les lieux générés sont marqués d'un point doré là où tu les as placés.
+- **L'Atlas devient une grande fenêtre**, comme l'éditeur de cartes : on y voit la carte monde avant tout. **Nouvel atlas** : un nom, l'image (choisie ou envoyée depuis ton ordinateur), la forme de la grille. Dans la fenêtre : zoom à la molette, vue déplacée au clic droit ou à la molette enfoncée.
+- **Grille réglée sur l'image** : mesurer une distance connue (barre d'échelle, deux villes) et dire combien de km elle fait ; taille d'une case en km ou en px ; décalage au clavier ou **à la souris**. Changer la grille garde les biomes peints (chaque case prend celui sous son centre).
+- Peindre, pot, gomme, pipette, détection des couleurs, choisir une case et générer sa carte : comme avant, dans la fenêtre.
 - La carte monde ne devient une scène Foundry que sur demande (**Créer la scène**, même image et même grille, pour la montrer aux joueurs).
-- Les atlas sont rangés dans le dossier Cadastre (journal), plus dans une scène. Synchro : biomes fusionnés pixel par pixel ; un atlas reçu d'un autre MJ est créé avec sa grille ; l'image doit être au même chemin dans ton monde, sinon « Changer l'image ». Les atlas faits avec les versions précédentes ne sont pas repris.
+- Les atlas sont rangés dans le dossier Cadastre (journal), plus dans une scène. Synchro : un atlas reçu d'un autre MJ est créé avec sa grille ; l'image doit être au même chemin dans ton monde, sinon « Changer l'image ». Les atlas faits sur une scène avec les versions précédentes ne sont pas repris.
 
 ## 0.2.7
 
