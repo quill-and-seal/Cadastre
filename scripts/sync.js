@@ -73,12 +73,16 @@ export function mergePlaces(local, remote) {
 
 function config() {
   const repo = game.settings.get(MODULE_ID, "syncRepo").trim(), token = game.settings.get(MODULE_ID, "syncToken").trim();
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token) throw new Error(t("CADASTRE.Sync.NotConfigured"));
-  return { repo, token, branch: game.settings.get(MODULE_ID, "syncBranch").trim() || "main", root: game.settings.get(MODULE_ID, "syncPath").trim().replace(/^\/|\/$/g, "") || "cadastre" };
+  // Ton serveur (server/cadastre-sync.mjs) à la place de GitHub, s'il est renseigné.
+  const server = game.settings.get(MODULE_ID, "syncServer").trim().replace(/\/$/, "");
+  if ((!server && !/^[\w.-]+\/[\w.-]+$/.test(repo)) || !token) throw new Error(t("CADASTRE.Sync.NotConfigured"));
+  return { server, repo, token, branch: game.settings.get(MODULE_ID, "syncBranch").trim() || "main", root: game.settings.get(MODULE_ID, "syncPath").trim().replace(/^\/|\/$/g, "") || "cadastre" };
 }
 
+/** Même petite API chez GitHub (contenus d'un dépôt) et sur ton serveur. */
 async function gh(cfg, path, { method = "GET", body } = {}) {
-  const url = `https://api.github.com/repos/${cfg.repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}${method === "GET" ? `?ref=${encodeURIComponent(cfg.branch)}` : ""}`;
+  const p = path.split("/").map(encodeURIComponent).join("/");
+  const url = cfg.server ? `${cfg.server}/files/${p}` : `https://api.github.com/repos/${cfg.repo}/contents/${p}${method === "GET" ? `?ref=${encodeURIComponent(cfg.branch)}` : ""}`;
   const res = await fetch(url, {
     method, headers: { Authorization: `Bearer ${cfg.token}`, Accept: "application/vnd.github+json" },
     body: body && JSON.stringify({ ...body, branch: cfg.branch })
@@ -89,7 +93,7 @@ async function gh(cfg, path, { method = "GET", body } = {}) {
 }
 
 const getFile = async (cfg, path) => { const f = await gh(cfg, path); return f && !Array.isArray(f) ? { sha: f.sha, text: fromB64(f.content) } : null; };
-const listDir = async (cfg, path) => (await gh(cfg, path)) ?? [];
+const listDir = async (cfg, path) => (await gh(cfg, cfg.server ? `${path}/` : path)) ?? [];
 const putFile = async (cfg, path, text, sha) => (await gh(cfg, path, { method: "PUT", body: { message: `Cadastre : ${path}`, content: toB64(text), ...(sha ? { sha } : {}) } })).content.sha;
 
 /* -------------------------------------------- */
@@ -176,6 +180,7 @@ async function syncAtlas(cfg, scene, version, report) {
 
 export function registerSync() {
   const reg = (key, data) => game.settings.register(MODULE_ID, key, { name: `CADASTRE.Sync.${key}`, hint: `CADASTRE.Sync.${key}Hint`, config: true, type: String, ...data });
+  reg("syncServer", { scope: "world", default: "" });
   reg("syncRepo", { scope: "world", default: "" });
   reg("syncBranch", { scope: "world", default: "main" });
   reg("syncPath", { scope: "world", default: "cadastre" });

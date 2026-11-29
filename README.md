@@ -123,7 +123,19 @@ Bouton **Atlas** dans la liste des cartes, sur la scène affichée (ta carte mon
 
 ### Travailler à plusieurs
 
-Plusieurs MJ peuvent partager un atlas et ses cartes, chacun dans son monde. Crée un dépôt GitHub (privé si tu veux), puis dans les réglages du module : **dépôt** (propriétaire/nom), **branche**, **dossier**, et pour chaque MJ son **jeton GitHub** (jeton personnel avec le droit *Contents* en lecture et écriture sur ce dépôt ; il reste dans son navigateur). Donne le même **nom partagé** à l'atlas dans chaque monde, puis clique **Synchroniser** dans la liste des cartes : les cartes et l'atlas sont reçus puis envoyés. L'atlas est fusionné case par case : chacun garde ce qu'il a peint et reçoit le reste. Une carte modifiée des deux côtés depuis la dernière synchro n'est pas écrasée : elle est signalée. Les scènes ne voyagent pas : chaque monde les refait à l'identique, à condition d'avoir la même version de Cadastre (et les mêmes images de bibliothèque, si les cartes en utilisent).
+Plusieurs MJ peuvent partager un atlas et ses cartes, chacun dans son monde. Crée un dépôt GitHub (privé si tu veux), puis dans les réglages du module : **dépôt** (propriétaire/nom), **branche**, **dossier**, et pour chaque MJ son **jeton GitHub** (jeton personnel avec le droit *Contents* en lecture et écriture sur ce dépôt ; il reste dans son navigateur). Donne le même **nom partagé** à l'atlas dans chaque monde, puis clique **Synchroniser** dans la liste des cartes : les cartes et l'atlas sont reçus puis envoyés. L'atlas est fusionné case par case : chacun garde ce qu'il a peint et reçoit le reste. Une carte modifiée des deux côtés depuis la dernière synchro n'est pas écrasée : elle est signalée. **Sans GitHub, avec ton propre serveur** : lance `server/cadastre-sync.mjs` (Node 18 ou plus, aucune dépendance) derrière ton proxy HTTPS, puis renseigne son adresse dans le réglage **ton serveur** ; le jeton de chaque MJ est alors un des jetons du serveur :
+
+```
+CADASTRE_TOKENS=jeton-mj1,jeton-mj2 DATA_DIR=/srv/cadastre PORT=8787 node server/cadastre-sync.mjs
+```
+
+ou avec Docker :
+
+```
+docker run -d --name cadastre-sync -p 8787:8787 -v /srv/cadastre:/data -v "$PWD/server/cadastre-sync.mjs:/app/sync.mjs:ro" -e DATA_DIR=/data -e CADASTRE_TOKENS=jeton-mj1,jeton-mj2 node:20-alpine node /app/sync.mjs
+```
+
+Les scènes ne voyagent pas : chaque monde les refait à l'identique, à condition d'avoir la même version de Cadastre (et les mêmes images de bibliothèque, si les cartes en utilisent).
 
 ## Biomes
 

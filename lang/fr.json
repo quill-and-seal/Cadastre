@@ -448,7 +448,7 @@
     "Sync": {
       "Button": "Synchroniser",
       "ButtonHint": "Reçoit puis envoie les atlas et les cartes du dépôt GitHub partagé (réglages du module).",
-      "NotConfigured": "Synchronisation : renseigne le dépôt (propriétaire/nom) et ton jeton GitHub dans les réglages du module.",
+      "NotConfigured": "Synchronisation : renseigne ton serveur, ou le dépôt GitHub (propriétaire/nom), et ton jeton dans les réglages du module.",
       "HttpError": "GitHub a répondu {status} pour {path}.",
       "Done": "Synchronisé : {received} reçu(s), {sent} envoyé(s).",
       "Conflicts": "Modifiées ici et ailleurs depuis la dernière synchro, gardées telles quelles ici : {names}. Duplique-les avant de resynchroniser si tu veux récupérer l'autre version.",
@@ -460,7 +460,9 @@
       "syncPath": "Synchronisation : dossier",
       "syncPathHint": "Dossier du dépôt où sont rangés les atlas et les cartes.",
       "syncToken": "Synchronisation : ton jeton GitHub",
-      "syncTokenHint": "Jeton personnel (droit Contents en lecture et écriture sur le dépôt). Gardé dans ce navigateur seulement."
+      "syncTokenHint": "Jeton personnel (droit Contents en lecture et écriture sur le dépôt). Gardé dans ce navigateur seulement.",
+      "syncServer": "Synchronisation : ton serveur (à la place de GitHub)",
+      "syncServerHint": "Adresse HTTPS de ton serveur de synchro (server/cadastre-sync.mjs), par exemple https://cartes.mondomaine.fr. Vide : GitHub. Le jeton ci-dessous est alors un des jetons du serveur."
     }
   }
 }

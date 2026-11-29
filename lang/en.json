@@ -448,7 +448,7 @@
     "Sync": {
       "Button": "Sync",
       "ButtonHint": "Receives then sends the atlases and maps of the shared GitHub repository (module settings).",
-      "NotConfigured": "Sync: set the repository (owner/name) and your GitHub token in the module settings.",
+      "NotConfigured": "Sync: set your server, or the GitHub repository (owner/name), and your token in the module settings.",
       "HttpError": "GitHub answered {status} for {path}.",
       "Done": "Synced: {received} received, {sent} sent.",
       "Conflicts": "Changed here and elsewhere since the last sync, kept as they are here: {names}. Duplicate them before syncing again to get the other version.",
@@ -460,7 +460,9 @@
       "syncPath": "Sync: folder",
       "syncPathHint": "Repository folder holding the atlases and maps.",
       "syncToken": "Sync: your GitHub token",
-      "syncTokenHint": "Personal token (Contents read and write on the repository). Kept in this browser only."
+      "syncTokenHint": "Personal token (Contents read and write on the repository). Kept in this browser only.",
+      "syncServer": "Sync: your server (instead of GitHub)",
+      "syncServerHint": "HTTPS address of your sync server (server/cadastre-sync.mjs). Empty: GitHub. The token below is then one of the server's tokens."
     }
   }
 }
