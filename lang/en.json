@@ -447,11 +447,11 @@
     },
     "Sync": {
       "Button": "Sync",
-      "ButtonHint": "Receives then sends the atlases and maps of the shared GitHub repository (module settings).",
+      "ButtonHint": "See and manage shared maps and atlases, and sync (module settings).",
       "NotConfigured": "Sync: set your server, or the GitHub repository (owner/name), and your token in the module settings.",
       "HttpError": "GitHub answered {status} for {path}.",
       "Done": "Synced: {received} received, {sent} sent.",
-      "Conflicts": "Changed here and elsewhere since the last sync, kept as they are here: {names}. Duplicate them before syncing again to get the other version.",
+      "Conflicts": "Changed here and on the server since the last sync, kept as they are here: {names}. Choose which version to keep in the Sync window.",
       "OtherVersion": "Some data comes from Cadastre {version}: the same seed can give a different map from one version to another.",
       "syncRepo": "Sync: GitHub repository",
       "syncRepoHint": "owner/name of the repository shared by the GMs.",
@@ -462,7 +462,42 @@
       "syncToken": "Sync: your token (server code, or GitHub token)",
       "syncTokenHint": "With a server: the access code it gave you. Otherwise: personal GitHub token (Contents read and write on the repository). Kept in this browser only.",
       "syncServer": "Sync: your server (instead of GitHub)",
-      "syncServerHint": "HTTPS address of your sync server (server/cadastre-sync.mjs). Empty: GitHub. The token below is then one of the server's tokens."
+      "syncServerHint": "HTTPS address of your sync server (server/cadastre-sync.mjs). Empty: GitHub. The token below is then one of the server's tokens.",
+      "Title": "Sync",
+      "All": "Sync everything",
+      "Reload": "Refresh",
+      "Maps": "Maps",
+      "Atlases": "Atlases",
+      "NoAtlas": "No shared or named atlas here.",
+      "AtlasHere": "here: {scene}",
+      "AtlasNotHere": "not here yet",
+      "AtlasShared": "on the server",
+      "AtlasNotShared": "not on the server yet",
+      "Gone": "This map is no longer on the server.",
+      "State": {
+        "new": "Here only — will be sent at the next sync",
+        "private": "Here only — not shared",
+        "ok": "Up to date",
+        "local": "Changed here — will be sent",
+        "remote": "Changed on the server — will be received",
+        "conflict": "Changed here and on the server: your call",
+        "removed": "Removed from the server by another GM",
+        "remoteOnly": "On the server only — will be received"
+      },
+      "Do": {
+        "push": "Send now",
+        "pull": "Receive now",
+        "keepMine": "Keep mine (overwrites the server's)",
+        "takeTheirs": "Take the server's (overwrites mine)",
+        "share": "Share",
+        "unshare": "Don't share",
+        "remove": "Remove from the server"
+      },
+      "Confirm": {
+        "keepMine": "Send your version of “{name}”? The server's will be replaced for every GM.",
+        "takeTheirs": "Replace your version of “{name}” with the server's? Your changes will be lost (duplicate the map first to keep them).",
+        "remove": "Remove “{name}” from the server? Other GMs keep their copy, but it will no longer be shared. Your copy stays here, not shared."
+      }
     }
   }
 }

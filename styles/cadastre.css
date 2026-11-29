@@ -406,3 +406,17 @@
 .cadastre-atlas .cad-atlas-rule { display: grid; grid-template-columns: 30px 1fr 28px; gap: 4px; align-items: center; }
 .cadastre-atlas .cad-atlas-go { background: #d6a84a; color: #1b1608; font-weight: 700; }
 .cadastre-atlas .cad-atlas-cell { display: flex; flex-direction: column; gap: 4px; }
+
+/* Fenêtre de synchronisation : mêmes lignes que la liste des cartes. */
+.application.cadastre-sync .window-content { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.cadastre-sync h3 { margin: 4px 0 0; border: none; }
+.cadastre-sync .cad-manager-bar { display: flex; gap: 6px; }
+.cadastre-sync .cad-manager-bar button { flex: 1; }
+.cadastre-sync .cad-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cadastre-sync .cad-item { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--color-border-light-tertiary, #7a7971); border-radius: 4px; }
+.cadastre-sync .cad-item-main { flex: 1; min-width: 0; }
+.cadastre-sync .cad-item-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cadastre-sync .cad-item-meta { font-size: 12px; opacity: 0.75; }
+.cadastre-sync .cad-item button { flex: none; width: 32px; height: 32px; padding: 0; }
+.cadastre-sync .cad-sync-conflict .cad-item-meta, .cadastre-sync .cad-sync-removed .cad-item-meta { color: #e0a040; opacity: 1; }
+.cadastre-sync .cad-empty { opacity: 0.75; font-style: italic; margin: 6px 0; }

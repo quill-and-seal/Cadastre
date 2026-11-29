@@ -140,6 +140,8 @@ cloudflared tunnel login && cloudflared tunnel create cadastre && cloudflared tu
 cloudflared tunnel run --url http://localhost:8787 cadastre
 ```
 
+Le bouton **Synchroniser** ouvre la fenêtre de synchro : chaque carte avec son état (à jour, modifiée ici ou sur le serveur, conflit, retirée, pas partagée) et ses actions (envoyer, recevoir, garder la sienne ou prendre celle du serveur, partager ou non, retirer du serveur), la liste des atlas, et **Tout synchroniser**.
+
 **Codes d'accès des MJ** : avec `ADMIN_TOKEN=un-long-secret`, la page `https://ton-relais/admin` crée un code par MJ (montré une seule fois), liste les codes et les révoque, sans redémarrer. Ils sont rangés hachés dans `TOKENS_FILE` (`./tokens.json` par défaut, à garder hors de `DATA_DIR`). `CADASTRE_TOKENS` reste possible en plus.
 
 Sans `GITHUB_REPO`, le serveur range les fichiers lui-même, dans `DATA_DIR` :

@@ -67,6 +67,19 @@ export function mergePlaces(local, remote) {
   return out;
 }
 
+/**
+ * État d'une carte entre ici et le dépôt.
+ *   s : sa synchro (id, sha et hash à la dernière synchro) ; localHash : son contenu actuel ici ;
+ *   remoteSha : son sha dans le dépôt (undefined si absente) ; off : « ne pas partager ».
+ */
+export function mapState({ s, localHash, remoteSha, off }) {
+  if (off) return "private";
+  if (!s) return "new";
+  if (remoteSha === undefined) return "removed";
+  const here = localHash !== s.hash, there = remoteSha !== s.sha;
+  return here && there ? "conflict" : here ? "local" : there ? "remote" : "ok";
+}
+
 /* -------------------------------------------- */
 /*  GitHub                                      */
 /* -------------------------------------------- */
@@ -94,6 +107,7 @@ async function gh(cfg, path, { method = "GET", body } = {}) {
 
 const getFile = async (cfg, path) => { const f = await gh(cfg, path); return f && !Array.isArray(f) ? { sha: f.sha, text: fromB64(f.content) } : null; };
 const listDir = async (cfg, path) => (await gh(cfg, cfg.server ? `${path}/` : path)) ?? [];
+const delFile = (cfg, path, sha) => gh(cfg, path, { method: "DELETE", body: { message: `Cadastre : retire ${path}`, sha } });
 const putFile = async (cfg, path, text, sha) => (await gh(cfg, path, { method: "PUT", body: { message: `Cadastre : ${path}`, content: toB64(text), ...(sha ? { sha } : {}) } })).content.sha;
 
 /* -------------------------------------------- */
@@ -101,15 +115,20 @@ const putFile = async (cfg, path, text, sha) => (await gh(cfg, path, { method: "
 /* -------------------------------------------- */
 
 const syncOf = (entry) => entry.getFlag(MODULE_ID, "sync") ?? null;
+const isOff = (entry) => !!entry.getFlag(MODULE_ID, "syncOff");
+const localHash = (entry) => hashText(mapContent(entry.flags[MODULE_ID].map));
+const mapPath = (cfg, id) => `${cfg.root}/maps/${id}.json`;
+const entryOfId = (id) => game.journal.find((e) => isMapEntry(e) && syncOf(e)?.id === id);
+const remoteMaps = async (cfg) => new Map((await listDir(cfg, `${cfg.root}/maps`)).filter((f) => f.name.endsWith(".json")).map((f) => [f.name.slice(0, -5), f]));
 
 /** Recevoir puis envoyer : cartes d'abord (les lieux de l'atlas renvoient à leurs ids). */
 export async function synchronize() {
   const cfg = config(), report = { received: 0, sent: 0, conflicts: [] };
   const version = game.modules.get(MODULE_ID)?.version;
   // Cartes reçues.
-  for (const f of await listDir(cfg, `${cfg.root}/maps`)) {
-    if (!f.name.endsWith(".json")) continue;
-    const id = f.name.slice(0, -5), entry = game.journal.find((e) => isMapEntry(e) && syncOf(e)?.id === id);
+  const remote = await remoteMaps(cfg);
+  for (const [id, f] of remote) {
+    const entry = entryOfId(id);
     if (entry && syncOf(entry).sha === f.sha) continue;
     const remote = await getFile(cfg, f.path);
     const data = JSON.parse(remote.text);
@@ -130,7 +149,9 @@ export async function synchronize() {
   // Cartes envoyées (nouvelles ou changées ici).
   for (const entry of game.journal.filter(isMapEntry)) {
     const s = syncOf(entry), content = mapContent(entry.flags[MODULE_ID].map), hash = hashText(content);
-    if (s && s.hash === hash) continue;
+    if (isOff(entry) || (s && s.hash === hash)) continue;
+    // Retirée du dépôt par un autre MJ : ne revient que si on la renvoie (fenêtre de synchro).
+    if (s && !remote.has(s.id)) continue;
     if (s && report.conflicts.includes(entry.name)) continue;
     const id = s?.id ?? foundry.utils.randomID(16), path = `${cfg.root}/maps/${id}.json`;
     const text = JSON.stringify({ version, map: JSON.parse(content) });
@@ -147,6 +168,68 @@ export async function synchronize() {
   // Atlas : fusion case par case, puis envoi.
   for (const scene of game.scenes.filter((s) => s.getFlag(MODULE_ID, "atlas")?.key)) await syncAtlas(cfg, scene, version, report);
   return report;
+}
+
+/* -------------------------------------------- */
+/*  Gérer une carte (fenêtre de synchro)        */
+/* -------------------------------------------- */
+
+/** Cartes et atlas, ici et dans le dépôt, avec leur état. */
+export async function syncStatus() {
+  const cfg = config(), remote = await remoteMaps(cfg), maps = [], seen = new Set();
+  for (const entry of game.journal.filter(isMapEntry)) {
+    const s = syncOf(entry);
+    if (s) seen.add(s.id);
+    maps.push({ id: s?.id ?? null, entryId: entry.id, name: entry.name, state: mapState({ s, localHash: localHash(entry), remoteSha: s && remote.get(s.id)?.sha, off: isOff(entry) }) });
+  }
+  for (const [id, f] of remote) {
+    if (seen.has(id)) continue;
+    let name = id;
+    try { name = JSON.parse((await getFile(cfg, f.path)).text).map?.name ?? id; } catch { /* nom inconnu : l'id */ }
+    maps.push({ id, entryId: null, name, state: "remoteOnly" });
+  }
+  const remoteAtlas = new Set((await listDir(cfg, `${cfg.root}/atlas`)).filter((f) => f.name.endsWith(".json")).map((f) => f.name.slice(0, -5)));
+  const atlases = new Map([...remoteAtlas].map((key) => [key, { key, scene: null, remote: true }]));
+  for (const scene of game.scenes) {
+    const key = scene.getFlag(MODULE_ID, "atlas")?.key;
+    if (key) atlases.set(key, { key, scene: scene.name, remote: remoteAtlas.has(key) });
+  }
+  maps.sort((a, b) => a.name.localeCompare(b.name));
+  return { maps, atlases: [...atlases.values()] };
+}
+
+/** Prendre la version du dépôt (écrase celle d'ici, garde son lien de scène). */
+export async function pullMap(id) {
+  const cfg = config(), remote = await getFile(cfg, mapPath(cfg, id));
+  if (!remote) throw new Error(t("CADASTRE.Sync.Gone"));
+  const data = JSON.parse(remote.text), content = JSON.stringify(data.map);
+  let entry = entryOfId(id);
+  if (entry) await saveMap(entry, { ...data.map, sceneId: readMap(entry).sceneId });
+  else entry = await createMapEntry({ ...data.map, sceneId: null });
+  await entry.setFlag(MODULE_ID, "sync", { id, sha: remote.sha, hash: hashText(content) });
+}
+
+/** Envoyer la version d'ici, même si le dépôt a changé (écrase celle du dépôt). */
+export async function pushMap(entryId) {
+  const cfg = config(), entry = game.journal.get(entryId), s = syncOf(entry);
+  const id = s?.id ?? foundry.utils.randomID(16), content = mapContent(entry.flags[MODULE_ID].map);
+  const current = await getFile(cfg, mapPath(cfg, id));
+  const sha = await putFile(cfg, mapPath(cfg, id), JSON.stringify({ version: game.modules.get(MODULE_ID)?.version, map: JSON.parse(content) }), current?.sha);
+  await entry.update({ [`flags.${MODULE_ID}.sync`]: { id, sha, hash: hashText(content) }, [`flags.${MODULE_ID}.-=syncOff`]: null });
+}
+
+/** Ne plus partager une carte d'ici (ou la partager de nouveau). */
+export async function setShared(entryId, shared) {
+  const entry = game.journal.get(entryId);
+  await entry.update(shared ? { [`flags.${MODULE_ID}.-=syncOff`]: null } : { [`flags.${MODULE_ID}.syncOff`]: true, [`flags.${MODULE_ID}.-=sync`]: null });
+}
+
+/** Retirer une carte du dépôt (pour tous les MJ) ; la copie d'ici reste, non partagée. */
+export async function removeRemote(id) {
+  const cfg = config(), remote = await getFile(cfg, mapPath(cfg, id));
+  if (remote) await delFile(cfg, mapPath(cfg, id), remote.sha);
+  const entry = entryOfId(id);
+  if (entry) await setShared(entry.id, false);
 }
 
 async function syncAtlas(cfg, scene, version, report) {

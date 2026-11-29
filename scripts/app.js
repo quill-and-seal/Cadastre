@@ -8,7 +8,7 @@ import { listMapEntries, readMap, createMapEntry, saveMap } from "./storage.js";
 import { exportMap } from "./export.js";
 import { getLibrary, CadastreLibraryApp, LIBRARY_HOOK } from "./library-app.js";
 import { AtlasApp } from "./atlas.js";
-import { synchronize } from "./sync.js";
+import { synchronize, syncStatus, pullMap, pushMap, setShared, removeRemote } from "./sync.js";
 
 const { ApplicationV2, DialogV2 } = foundry.applications.api;
 
@@ -231,22 +231,8 @@ export class CadastreManagerApp extends ApplicationV2 {
     content.replaceChildren(result);
   }
 
-  /** Reçoit puis envoie atlas et cartes ; l'atlas ouvert est rechargé avec les cases reçues. */
-  static async #onSync(event, target) {
-    target.disabled = true;
-    try {
-      const atlasOpen = AtlasApp.instance?.rendered;
-      if (atlasOpen) await AtlasApp.instance.close();
-      const r = await synchronize();
-      ui.notifications.info(t("CADASTRE.Sync.Done", { received: r.received, sent: r.sent }));
-      if (r.conflicts.length) ui.notifications.warn(t("CADASTRE.Sync.Conflicts", { names: r.conflicts.join(", ") }), { permanent: true });
-      if (r.otherVersion) ui.notifications.warn(t("CADASTRE.Sync.OtherVersion", { version: r.otherVersion }));
-      if (atlasOpen) AtlasApp.open();
-    } catch (error) {
-      ui.notifications.error(error.message);
-    } finally {
-      target.disabled = false;
-    }
+  static #onSync() {
+    CadastreSyncApp.open();
   }
 
   static #entryOf(target) {
@@ -282,5 +268,124 @@ export class CadastreManagerApp extends ApplicationV2 {
     if (!ok) return;
     await CadastreEditorApp.instances.get(entry.id)?.close({ force: true });
     await entry.delete();
+  }
+}
+
+/* -------------------------------------------- */
+/*  Synchronisation : voir et gérer             */
+/* -------------------------------------------- */
+
+/** Actions proposées pour chaque état d'une carte (voir mapState). */
+const SYNC_ACTIONS = {
+  new: ["push", "unshare"],
+  private: ["share"],
+  ok: ["remove"],
+  local: ["push", "remove"],
+  remote: ["pull"],
+  conflict: ["keepMine", "takeTheirs"],
+  removed: ["push", "unshare"],
+  remoteOnly: ["pull", "remove"]
+};
+const SYNC_ICONS = { push: "fa-upload", pull: "fa-download", keepMine: "fa-upload", takeTheirs: "fa-download", share: "fa-share-nodes", unshare: "fa-eye-slash", remove: "fa-trash" };
+// Ces actions écrasent ou retirent quelque chose : on demande d'abord.
+const SYNC_CONFIRM = new Set(["keepMine", "takeTheirs", "remove"]);
+
+export class CadastreSyncApp extends ApplicationV2 {
+  static instance = null;
+
+  static DEFAULT_OPTIONS = {
+    id: "cadastre-sync",
+    classes: ["cadastre-sync"],
+    window: { title: "CADASTRE.Sync.Title", icon: "fa-solid fa-arrows-rotate", resizable: true },
+    position: { width: 520, height: 560 },
+    actions: {
+      syncAll: CadastreSyncApp.#onSyncAll,
+      reload: function () { this.render(); },
+      mapAction: CadastreSyncApp.#onMapAction
+    }
+  };
+
+  static open() {
+    if (!game.user.isGM) return ui.notifications.warn(t("CADASTRE.GMOnly"));
+    this.instance ??= new this();
+    return this.instance.render({ force: true });
+  }
+
+  async _renderHTML() {
+    const root = document.createElement("div");
+    root.style.display = "contents";
+    const bar = `<div class="cad-manager-bar">
+      <button type="button" data-action="syncAll"><i class="fa-solid fa-arrows-rotate"></i> ${esc(t("CADASTRE.Sync.All"))}</button>
+      <button type="button" data-action="reload"><i class="fa-solid fa-rotate-right"></i> ${esc(t("CADASTRE.Sync.Reload"))}</button>
+    </div>`;
+    let status;
+    try {
+      status = await syncStatus();
+    } catch (error) {
+      root.innerHTML = `${bar}<p class="cad-empty">${esc(error.message)}</p>`;
+      return root;
+    }
+    const maps = status.maps.map((m) => `<li class="cad-item cad-sync-${m.state}" data-id="${esc(m.id ?? "")}" data-entry-id="${esc(m.entryId ?? "")}">
+        <div class="cad-item-main">
+          <div class="cad-item-name">${esc(m.name)}</div>
+          <div class="cad-item-meta">${esc(t(`CADASTRE.Sync.State.${m.state}`))}</div>
+        </div>
+        ${SYNC_ACTIONS[m.state].map((a) => `<button type="button" data-action="mapAction" data-op="${a}" title="${esc(t(`CADASTRE.Sync.Do.${a}`))}"><i class="fa-solid ${SYNC_ICONS[a]}"></i></button>`).join("")}
+      </li>`).join("");
+    const atlases = status.atlases.map((a) => `<li class="cad-item"><div class="cad-item-main">
+        <div class="cad-item-name">${esc(a.key)}</div>
+        <div class="cad-item-meta">${esc(a.scene ? t("CADASTRE.Sync.AtlasHere", { scene: a.scene }) : t("CADASTRE.Sync.AtlasNotHere"))} · ${esc(t(a.remote ? "CADASTRE.Sync.AtlasShared" : "CADASTRE.Sync.AtlasNotShared"))}</div>
+      </div></li>`).join("");
+    root.innerHTML = `${bar}
+      <h3>${esc(t("CADASTRE.Sync.Maps"))}</h3>
+      ${maps ? `<ul class="cad-list">${maps}</ul>` : `<p class="cad-empty">${esc(t("CADASTRE.Manager.Empty"))}</p>`}
+      <h3>${esc(t("CADASTRE.Sync.Atlases"))}</h3>
+      ${atlases ? `<ul class="cad-list">${atlases}</ul>` : `<p class="cad-empty">${esc(t("CADASTRE.Sync.NoAtlas"))}</p>`}`;
+    return root;
+  }
+
+  _replaceHTML(result, content) {
+    content.replaceChildren(result);
+  }
+
+  async close(options) {
+    CadastreSyncApp.instance = null;
+    return super.close(options);
+  }
+
+  /** Reçoit puis envoie atlas et cartes ; l'atlas ouvert est rechargé avec les cases reçues. */
+  static async #onSyncAll(event, target) {
+    target.disabled = true;
+    try {
+      const atlasOpen = AtlasApp.instance?.rendered;
+      if (atlasOpen) await AtlasApp.instance.close();
+      const r = await synchronize();
+      ui.notifications.info(t("CADASTRE.Sync.Done", { received: r.received, sent: r.sent }));
+      if (r.conflicts.length) ui.notifications.warn(t("CADASTRE.Sync.Conflicts", { names: r.conflicts.join(", ") }), { permanent: true });
+      if (r.otherVersion) ui.notifications.warn(t("CADASTRE.Sync.OtherVersion", { version: r.otherVersion }));
+      if (atlasOpen) AtlasApp.open();
+    } catch (error) {
+      ui.notifications.error(error.message);
+    }
+    this.render();
+  }
+
+  static async #onMapAction(event, target) {
+    const row = target.closest("[data-entry-id]"), op = target.dataset.op;
+    const { id, entryId } = row.dataset, name = row.querySelector(".cad-item-name").textContent;
+    if (SYNC_CONFIRM.has(op)) {
+      const ok = await DialogV2.confirm({ window: { title: t(`CADASTRE.Sync.Do.${op}`) }, content: `<p>${esc(t(`CADASTRE.Sync.Confirm.${op}`, { name }))}</p>` });
+      if (!ok) return;
+    }
+    target.disabled = true;
+    try {
+      if (op === "push" || op === "keepMine") await pushMap(entryId);
+      else if (op === "pull" || op === "takeTheirs") await pullMap(id);
+      else if (op === "share" || op === "unshare") await setShared(entryId, op === "share");
+      else if (op === "remove") await removeRemote(id);
+    } catch (error) {
+      ui.notifications.error(error.message);
+    }
+    this.render();
   }
 }

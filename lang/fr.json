@@ -447,11 +447,11 @@
     },
     "Sync": {
       "Button": "Synchroniser",
-      "ButtonHint": "Reçoit puis envoie les atlas et les cartes du dépôt GitHub partagé (réglages du module).",
+      "ButtonHint": "Voir et gérer les cartes et atlas partagés, et synchroniser (réglages du module).",
       "NotConfigured": "Synchronisation : renseigne ton serveur, ou le dépôt GitHub (propriétaire/nom), et ton jeton dans les réglages du module.",
       "HttpError": "GitHub a répondu {status} pour {path}.",
       "Done": "Synchronisé : {received} reçu(s), {sent} envoyé(s).",
-      "Conflicts": "Modifiées ici et ailleurs depuis la dernière synchro, gardées telles quelles ici : {names}. Duplique-les avant de resynchroniser si tu veux récupérer l'autre version.",
+      "Conflicts": "Modifiées ici et sur le serveur depuis la dernière synchro, gardées telles quelles ici : {names}. Choisis quelle version garder dans la fenêtre Synchroniser.",
       "OtherVersion": "Des données viennent de Cadastre {version} : la même graine peut donner une carte différente d'une version à l'autre.",
       "syncRepo": "Synchronisation : dépôt GitHub",
       "syncRepoHint": "propriétaire/nom du dépôt partagé par les MJ (par exemple quill-and-seal/monde-cartes).",
@@ -462,7 +462,42 @@
       "syncToken": "Synchronisation : ton jeton (code du serveur, ou jeton GitHub)",
       "syncTokenHint": "Avec un serveur : le code d'accès qu'il t'a donné. Sinon : jeton GitHub personnel (droit Contents en lecture et écriture sur le dépôt). Gardé dans ce navigateur seulement.",
       "syncServer": "Synchronisation : ton serveur (à la place de GitHub)",
-      "syncServerHint": "Adresse HTTPS de ton serveur de synchro (server/cadastre-sync.mjs), par exemple https://cartes.mondomaine.fr. Vide : GitHub. Le jeton ci-dessous est alors un des jetons du serveur."
+      "syncServerHint": "Adresse HTTPS de ton serveur de synchro (server/cadastre-sync.mjs), par exemple https://cartes.mondomaine.fr. Vide : GitHub. Le jeton ci-dessous est alors un des jetons du serveur.",
+      "Title": "Synchronisation",
+      "All": "Tout synchroniser",
+      "Reload": "Actualiser",
+      "Maps": "Cartes",
+      "Atlases": "Atlas",
+      "NoAtlas": "Aucun atlas partagé ni nommé ici.",
+      "AtlasHere": "ici : {scene}",
+      "AtlasNotHere": "pas encore ici",
+      "AtlasShared": "sur le serveur",
+      "AtlasNotShared": "pas encore sur le serveur",
+      "Gone": "Cette carte n'est plus sur le serveur.",
+      "State": {
+        "new": "Ici seulement — sera envoyée à la prochaine synchro",
+        "private": "Ici seulement — pas partagée",
+        "ok": "À jour",
+        "local": "Modifiée ici — sera envoyée",
+        "remote": "Modifiée sur le serveur — sera reçue",
+        "conflict": "Modifiée ici et sur le serveur : à toi de choisir",
+        "removed": "Retirée du serveur par un autre MJ",
+        "remoteOnly": "Sur le serveur seulement — sera reçue"
+      },
+      "Do": {
+        "push": "Envoyer maintenant",
+        "pull": "Recevoir maintenant",
+        "keepMine": "Garder la mienne (écrase celle du serveur)",
+        "takeTheirs": "Prendre celle du serveur (écrase la mienne)",
+        "share": "Partager",
+        "unshare": "Ne pas partager",
+        "remove": "Retirer du serveur"
+      },
+      "Confirm": {
+        "keepMine": "Envoyer ta version de « {name} » ? Celle du serveur sera remplacée pour tous les MJ.",
+        "takeTheirs": "Remplacer ta version de « {name} » par celle du serveur ? Tes changements seront perdus (duplique la carte avant si tu veux les garder).",
+        "remove": "Retirer « {name} » du serveur ? Les autres MJ gardent leur copie, mais elle ne sera plus partagée. Ta copie reste ici, non partagée."
+      }
     }
   }
 }

@@ -12,6 +12,7 @@
  *   GET  /files/<dossier>/      → [{ name, path, sha }]
  *   GET  /files/<fichier>       → { sha, content (base64) }, 404 s'il n'existe pas
  *   PUT  /files/<fichier>       { content (base64), sha? } → { content: { sha } } ; 409 si sha n'est plus le bon
+ *   DELETE /files/<fichier>     { sha } → { content: null } ; 409 si sha n'est plus le bon
  * À mettre derrière ton proxy HTTPS : Foundry en HTTPS refuse d'appeler un serveur en HTTP.
  *
  * Codes d'accès : ADMIN_TOKEN=… ouvre la page /admin (créer, nommer, révoquer des codes MJ).
@@ -20,7 +21,7 @@
 import { createServer } from "node:http";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { mkdir, readFile, readdir, writeFile, rename } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile, rename, unlink } from "node:fs/promises";
 import { join, resolve, sep, dirname } from "node:path";
 
 const ROOT = resolve(process.env.DATA_DIR ?? "./data");
@@ -56,8 +57,9 @@ async function github(method, rel, payload) {
   }
   // 409 : sha périmé ; 422 : sha manquant pour un fichier qui existe déjà. Les deux : conflit.
   if (res.status === 409 || res.status === 422) return [409, { message: "conflit" }];
+  if (res.status === 404 && method === "DELETE") return [404, { message: "absent" }];
   if (!res.ok) return [502, { message: `GitHub ${res.status}` }];
-  return [200, { content: { sha: json.content.sha } }];
+  return [200, { content: json.content ? { sha: json.content.sha } : null }];
 }
 
 const bearer = (req) => (req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
@@ -140,7 +142,7 @@ function safePath(urlPath) {
 }
 
 const send = (res, status, body) => {
-  res.writeHead(status, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept", "Access-Control-Allow-Methods": "GET, PUT, OPTIONS" });
+  res.writeHead(status, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept", "Access-Control-Allow-Methods": "GET, PUT, DELETE, OPTIONS" });
   res.end(body === undefined ? "" : JSON.stringify(body));
 };
 
@@ -161,6 +163,11 @@ export function makeServer() {
       if (!path) return send(res, 400, { message: "chemin invalide" });
       if (GH) {
         const rel = path.slice(ROOT.length + 1).split(sep).join("/") + (url.pathname.endsWith("/") ? "/" : "");
+        if (req.method === "DELETE") {
+          const { sha: expected } = await body(req);
+          if (typeof expected !== "string") return send(res, 400, { message: "sha manquant" });
+          return send(res, ...(await github("DELETE", rel, { sha: expected })));
+        }
         const payload = req.method === "PUT" ? await body(req) : undefined;
         if (payload && typeof payload.content !== "string") return send(res, 400, { message: "content manquant" });
         if (req.method !== "GET" && req.method !== "PUT") return send(res, 405, { message: "méthode" });
@@ -188,6 +195,14 @@ export function makeServer() {
         await writeFile(`${path}.tmp`, buf);
         await rename(`${path}.tmp`, path);
         return send(res, 200, { content: { sha: sha(buf) } });
+      }
+      if (req.method === "DELETE") {
+        const { sha: expected } = await body(req);
+        const current = await readFile(path).catch(() => null);
+        if (!current) return send(res, 404, { message: "absent" });
+        if (sha(current) !== expected) return send(res, 409, { message: "conflit" });
+        await unlink(path);
+        return send(res, 200, { content: null });
       }
       return send(res, 405, { message: "méthode" });
     } catch (error) {

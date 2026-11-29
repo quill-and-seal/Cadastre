@@ -2,6 +2,8 @@
 
 ## 0.2.5
 
+- **Fenêtre de synchronisation** (bouton Synchroniser) : toutes les cartes, ici et sur le serveur, avec leur état (à jour, modifiée ici, modifiée sur le serveur, conflit, retirée, pas partagée). Par carte : envoyer ou recevoir maintenant, garder la sienne ou prendre celle du serveur en cas de conflit, partager ou non, retirer du serveur. Liste des atlas partagés. **Tout synchroniser** fait ce que faisait le bouton avant.
+- Relais : suppression d'un fichier (`DELETE`), pour « Retirer du serveur ». **Mettre à jour le relais** (`git pull` puis redémarrer le conteneur).
 - Atlas : la fenêtre se ferme proprement (elle laissait une barre sur la scène, erreur « _tearDown is not a function »).
 
 ## 0.2.4

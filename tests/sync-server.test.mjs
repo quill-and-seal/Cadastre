@@ -27,6 +27,13 @@ test("serveur de synchro : jeton, lecture, écriture, conflit, chemins interdits
     assert.equal((await put(sha1, '{"v":3}')).status, 409, "sha périmé : refusé");
     const list = await (await call("/cadastre/maps/")).json();
     assert.deepEqual(list.map((f) => f.path), ["cadastre/maps/a.json"]);
+    const del = (sha) => fetch(base + "/cadastre/maps/a.json", { method: "DELETE", headers: { Authorization: "Bearer secret" }, body: JSON.stringify({ sha }) });
+    assert.equal((await del("périmé")).status, 409, "suppression avec un sha périmé : refusée");
+    const cur = (await (await call("/cadastre/maps/a.json")).json()).sha;
+    assert.equal((await del(cur)).status, 200);
+    assert.equal((await call("/cadastre/maps/a.json")).status, 404);
+    assert.equal((await del(cur)).status, 404);
+    await put(null, '{"v":4}');
     assert.equal((await call("/../../etc/passwd")).status, 400);
     assert.equal((await call("/cadastre/%2e%2e/%2e%2e/x.json")).status, 400);
   } finally {
@@ -51,6 +58,11 @@ test("serveur de synchro en relais GitHub : jeton GitHub gardé sur le serveur, 
       return f ? json(200, { sha: f.sha, content: f.content }) : json(404, {});
     }
     const b = JSON.parse(opts.body), f = files.get(path);
+    if (opts.method === "DELETE") {
+      if (!f) return json(404, {});
+      if (b.sha !== f.sha) return json(409, {});
+      files.delete(path); return json(200, { content: null, commit: {} });
+    }
     if (f && !b.sha) return json(422, {});
     if (f && b.sha !== f.sha) return json(409, {});
     const sha = `s${files.size}${Date.now()}`;
@@ -74,6 +86,11 @@ test("serveur de synchro en relais GitHub : jeton GitHub gardé sur le serveur, 
     assert.equal((await put(sha1, '{"b":1}')).status, 200);
     const list = await (await call("/cadastre/maps/")).json();
     assert.deepEqual(list.map((f) => f.path), ["cadastre/maps/a.json"]);
+    const del = (sha) => call("/cadastre/maps/a.json", { method: "DELETE", body: JSON.stringify({ sha }) });
+    assert.equal((await del("faux")).status, 409);
+    assert.equal((await del(list[0].sha)).status, 200);
+    assert.deepEqual(await (await call("/cadastre/maps/")).json(), []);
+    assert.equal((await del(list[0].sha)).status, 404);
     assert.ok(seen.every((a) => a === "Bearer ghp_serveur"), "le jeton GitHub ne quitte pas le serveur");
   } finally {
     srv.close();
