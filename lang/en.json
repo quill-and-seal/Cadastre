@@ -450,8 +450,6 @@
         "Name": "Name (the same for every GM sharing it)",
         "DefaultName": "World map",
         "Image": "Reference image",
-        "Width": "Real width of the map (km)",
-        "Case": "Cell size (km)",
         "Grid": "Grid",
         "HexRows": "Hexes, pointy top",
         "HexCols": "Hexes, flat top",
@@ -459,8 +457,19 @@
         "Create": "Create and open",
         "UseCurrent": "Use the displayed scene",
         "NoImage": "Pick the reference image.",
-        "BadScale": "Width and cell size must be positive.",
         "BadImage": "Can't read this image."
+      },
+      "Scale": {
+        "Title": "Scale",
+        "Now": "Currently: 1 cell = {distance} {units} ({size} px).",
+        "Measure": "Measure a known distance",
+        "Hint": "Click the map at both ends of a distance you know: the scale bar, or two towns.",
+        "Measured": "Measured distance: {px} px. Click again to start over.",
+        "Km": "This distance is (km)",
+        "Case": "Cell size (km)",
+        "Apply": "Apply the scale to the grid",
+        "Bad": "Give the measured length and the cell size, in km.",
+        "Erase": "Changing the scale changes the cells: biomes already painted on this atlas will be erased. Continue?"
       }
     },
     "Sync": {

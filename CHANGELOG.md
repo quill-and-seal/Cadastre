@@ -2,7 +2,8 @@
 
 ## 0.2.6
 
-- **Nouvel atlas sans scène préparée** : le bouton Atlas, hors d’une carte monde, demande l’image de référence (choisie ou envoyée depuis ton ordinateur), la largeur réelle de la carte (par exemple 1000 km), la taille d’une case (5 km) et la grille (hexagones pointe ou côté en haut, carrés). Il crée la scène à l’échelle (cases en km dans Foundry), l’affiche et ouvre l’Atlas dessus. « Utiliser la scène affichée » garde l’ancien fonctionnement ; bouton « Nouvel atlas… » en haut de la fenêtre Atlas.
+- **Nouvel atlas depuis une image** : le bouton Atlas, hors d’une carte monde, demande seulement l’image de référence (choisie ou envoyée depuis ton ordinateur), le nom et la grille (hexagones pointe ou côté en haut, carrés). Il crée la scène, l’affiche et ouvre l’Atlas dessus. « Utiliser la scène affichée » garde l’ancien fonctionnement ; bouton « Nouvel atlas… » en haut de la fenêtre Atlas.
+- **Échelle réglée à la main** (fenêtre Atlas) : on clique les deux bouts d’une distance connue sur l’image (barre d’échelle, deux villes), on dit combien de km elle fait et la taille d’une case (par exemple 5 km) : la grille de la scène est refaite à cette échelle, en km.
 
 ## 0.2.5
 

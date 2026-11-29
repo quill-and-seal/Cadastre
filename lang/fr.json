@@ -450,8 +450,6 @@
         "Name": "Nom (le même pour tous les MJ qui le partagent)",
         "DefaultName": "Carte du monde",
         "Image": "Image de référence",
-        "Width": "Largeur réelle de la carte (km)",
-        "Case": "Taille d'une case (km)",
         "Grid": "Grille",
         "HexRows": "Hexagones, pointe en haut",
         "HexCols": "Hexagones, côté en haut",
@@ -459,8 +457,19 @@
         "Create": "Créer et ouvrir",
         "UseCurrent": "Utiliser la scène affichée",
         "NoImage": "Choisis l'image de référence.",
-        "BadScale": "La largeur et la taille d'une case doivent être positives.",
         "BadImage": "Impossible de lire cette image."
+      },
+      "Scale": {
+        "Title": "Échelle",
+        "Now": "Actuellement : 1 case = {distance} {units} ({size} px).",
+        "Measure": "Mesurer une distance connue",
+        "Hint": "Clique sur la carte aux deux bouts d'une distance que tu connais : la barre d'échelle, ou deux villes.",
+        "Measured": "Distance mesurée : {px} px. Recommence en cliquant de nouveau.",
+        "Km": "Cette distance fait (km)",
+        "Case": "Taille d'une case (km)",
+        "Apply": "Appliquer l'échelle à la grille",
+        "Bad": "Donne la longueur mesurée et la taille d'une case, en km.",
+        "Erase": "Changer l'échelle change les cases : les biomes déjà peints sur cet atlas seront effacés. Continuer ?"
       }
     },
     "Sync": {

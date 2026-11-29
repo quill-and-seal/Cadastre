@@ -67,14 +67,13 @@ export function placeSeed(key, i, j, n) {
 }
 
 /**
- * Taille d'une scène d'atlas : l'image garde ses proportions, et sa largeur fait km / caseKm cases.
- * flat : hexagones côté en haut (colonnes espacées de 0,866 × la taille de case dans Foundry).
+ * Grille d'après une distance mesurée sur l'image : px pixels font km kilomètres, une case fait caseKm.
+ * Sous la taille minimale de Foundry, la scène est agrandie d'autant (scale), l'image garde ses proportions.
  */
-export function atlasSceneSize(imgW, imgH, km, caseKm, flat = false, minSize = 20) {
-  const n = Math.max(1, Math.round(km / caseKm)), step = flat ? Math.sqrt(3) / 2 : 1;
-  const size = Math.max(minSize, Math.floor(imgW / (n * step)));
-  const width = Math.round(n * size * step);
-  return { size, width, height: Math.round((width * imgH) / imgW), cases: n };
+export function gridFromMeasure(px, km, caseKm, minSize = 20) {
+  const size = (px / km) * caseKm;
+  const scale = size < minSize ? minSize / size : 1;
+  return { size: Math.round(size * scale), scale };
 }
 
 /** Nouvel atlas : une scène avec l'image de référence et sa grille à l'échelle, ouverte puis éditée. */
@@ -85,8 +84,6 @@ async function newAtlasDialog() {
   const content = `<div class="cad-atlas-new">
     <label>${esc(t("CADASTRE.Atlas.New.Name"))} <input type="text" name="name" value="${esc(t("CADASTRE.Atlas.New.DefaultName"))}"></label>
     <label>${esc(t("CADASTRE.Atlas.New.Image"))} <span class="cad-atlas-pick"><input type="text" name="src" placeholder="worlds/…/carte.webp"><button type="button" data-pick><i class="fa-solid fa-file-image"></i></button></span></label>
-    <label>${esc(t("CADASTRE.Atlas.New.Width"))} <input type="number" name="km" min="1" value="1000"></label>
-    <label>${esc(t("CADASTRE.Atlas.New.Case"))} <input type="number" name="caseKm" min="0.1" step="0.1" value="5"></label>
     <label>${esc(t("CADASTRE.Atlas.New.Grid"))} <select name="grid">
       <option value="${G.HEXODDR}">${esc(t("CADASTRE.Atlas.New.HexRows"))}</option>
       <option value="${G.HEXODDQ}">${esc(t("CADASTRE.Atlas.New.HexCols"))}</option>
@@ -108,21 +105,21 @@ async function newAtlasDialog() {
   });
   if (res === "current") return AtlasApp.openHere();
   if (!res || typeof res !== "object") return;
-  const src = String(res.src ?? "").trim(), km = Number(res.km), caseKm = Number(res.caseKm), grid = Number(res.grid);
+  const src = String(res.src ?? "").trim(), grid = Number(res.grid);
   if (!src) return ui.notifications.warn(t("CADASTRE.Atlas.New.NoImage"));
-  if (!(km > 0) || !(caseKm > 0)) return ui.notifications.warn(t("CADASTRE.Atlas.New.BadScale"));
   const img = await new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
   if (!img?.naturalWidth) return ui.notifications.error(t("CADASTRE.Atlas.New.BadImage"));
-  const dim = atlasSceneSize(img.naturalWidth, img.naturalHeight, km, caseKm, grid === G.HEXODDQ || grid === G.HEXEVENQ, CONST.GRID_MIN_SIZE ?? 20);
+  // Grille provisoire (une quarantaine de cases en largeur) : l'échelle se règle ensuite dans l'Atlas.
+  const size = Math.max(CONST.GRID_MIN_SIZE ?? 20, Math.round(img.naturalWidth / 40));
   const name = String(res.name ?? "").trim() || t("CADASTRE.Atlas.New.DefaultName");
   const scene = await Scene.implementation.create({
-    name, width: dim.width, height: dim.height, padding: 0.05, background: { src },
-    grid: { type: grid, size: dim.size, distance: caseKm, units: "km" }, tokenVision: false,
+    name, width: img.naturalWidth, height: img.naturalHeight, padding: 0.05, background: { src },
+    grid: { type: grid, size, distance: 5, units: "km" }, tokenVision: false,
     flags: { [MODULE_ID]: { atlas: { key: atlasKey(name) } } }
   });
   await scene.view();
   if (canvas.scene?.id !== scene.id) await new Promise((ok) => Hooks.once("canvasReady", ok));
-  AtlasApp.openHere();
+  AtlasApp.openHere({ scaleFirst: true });
 }
 
 /* -------------------------------------------- */
@@ -272,6 +269,10 @@ class AtlasOverlay {
         g.beginFill(0xd6a84a, 1).drawCircle(p.x, p.y, canvas.grid.size * 0.15).endFill();
       }
       if (this.selected >= 0) g.lineStyle(4, 0xd6a84a, 1).drawPolygon(this.poly(this.selected)).lineStyle(0);
+      // Distance mesurée pour l'échelle : un trait rouge entre les deux clics.
+      const [a, b] = this.measure ?? [];
+      if (a) g.beginFill(0xd03030, 1).drawCircle(a.x, a.y, 6).endFill();
+      if (b) g.lineStyle(3, 0xd03030, 1).moveTo(a.x, a.y).lineTo(b.x, b.y).lineStyle(0).beginFill(0xd03030, 1).drawCircle(b.x, b.y, 6).endFill();
     }
   }
 
@@ -305,6 +306,7 @@ export class AtlasApp extends ApplicationV2 {
       detect: AtlasApp.#onDetect,
       undo: AtlasApp.#onUndo,
       generate: AtlasApp.#onGenerate,
+      applyScale: AtlasApp.#onApplyScale,
       newAtlas: async function () { await this.close(); return newAtlasDialog(); },
       openPlace: AtlasApp.#onOpenPlace
     }
@@ -319,10 +321,11 @@ export class AtlasApp extends ApplicationV2 {
   }
 
   /** Atlas sur la scène affichée, telle qu'elle est. */
-  static openHere() {
+  static openHere({ scaleFirst = false } = {}) {
     if (!canvas.ready || !canvas.scene) return ui.notifications.warn(t("CADASTRE.Atlas.NoScene"));
     if (this.instance?.rendered) return this.instance.bringToFront();
     this.instance = new this();
+    if (scaleFirst) this.instance.tool = "measure";
     return this.instance.render({ force: true });
   }
 
@@ -358,6 +361,12 @@ export class AtlasApp extends ApplicationV2 {
       if (e.button !== 0) return;
       e.stopImmediatePropagation(); e.preventDefault();
       const [k, p] = at(e);
+      if (this.tool === "measure") {
+        const m = this.overlay.measure;
+        this.overlay.measure = !m || m.length === 2 ? [{ x: p.x, y: p.y }] : [m[0], { x: p.x, y: p.y }];
+        this.overlay.draw();
+        return this.render();
+      }
       if (this.tool === "select") { this.overlay.selected = k; this.overlay.draw(); return this.render(); }
       if (this.tool === "pick") return this.#pick(p);
       if (k < 0) return;
@@ -420,6 +429,7 @@ export class AtlasApp extends ApplicationV2 {
     root.innerHTML = `
       <button type="button" data-action="newAtlas"><i class="fa-solid fa-plus"></i> ${esc(t("CADASTRE.Atlas.New.Button"))}</button>
       <label class="cad-atlas-row" title="${esc(t("CADASTRE.Atlas.KeyHint"))}">${esc(t("CADASTRE.Atlas.Key"))} <input type="text" name="key" value="${esc(a.key)}"></label>
+      ${this.#scaleHTML()}
       <h3>${esc(t("CADASTRE.Atlas.ToolsTitle"))}</h3>
       <div class="cad-atlas-tools">${tools}<button type="button" data-action="undo">${esc(t("CADASTRE.Atlas.Undo"))}</button></div>
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Radius"))} <input type="range" name="radius" min="0" max="8" value="${this.radius}"></label>
@@ -438,6 +448,37 @@ export class AtlasApp extends ApplicationV2 {
     return root;
   }
 
+  /** Échelle : mesurer une distance connue sur l'image, dire combien de km elle fait, et la taille d'une case. */
+  #scaleHTML() {
+    const g = canvas.scene.grid, m = this.overlay.measure, px = m?.length === 2 ? Math.hypot(m[1].x - m[0].x, m[1].y - m[0].y) : 0;
+    const caseKm = g.units === "km" ? g.distance : 5;
+    return `<h3>${esc(t("CADASTRE.Atlas.Scale.Title"))}</h3>
+      <p class="cad-note">${esc(t("CADASTRE.Atlas.Scale.Now", { distance: g.distance, units: g.units || "?", size: g.size }))}</p>
+      <button type="button" data-action="tool" data-tool="measure" class="${this.tool === "measure" ? "active" : ""}"><i class="fa-solid fa-ruler"></i> ${esc(t("CADASTRE.Atlas.Scale.Measure"))}</button>
+      ${this.tool === "measure" ? `<p class="cad-note">${esc(t(px ? "CADASTRE.Atlas.Scale.Measured" : "CADASTRE.Atlas.Scale.Hint", { px: Math.round(px) }))}</p>` : ""}
+      ${px ? `<label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Scale.Km"))} <input type="number" name="scaleKm" min="0.01" step="any" value="${esc(this.scaleKm ?? "")}"></label>` : ""}
+      <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Scale.Case"))} <input type="number" name="caseKm" min="0.01" step="any" value="${esc(this.caseKm ?? caseKm)}"></label>
+      ${px ? `<button type="button" data-action="applyScale" class="cad-atlas-go">${esc(t("CADASTRE.Atlas.Scale.Apply"))}</button>` : ""}`;
+  }
+
+  /** Nouvelle grille : la scène est redessinée (l'Atlas se ferme), puis l'Atlas se rouvre dessus. */
+  static async #onApplyScale() {
+    const m = this.overlay.measure, px = Math.hypot(m[1].x - m[0].x, m[1].y - m[0].y);
+    const km = Number(this.scaleKm), caseKm = Number(this.caseKm ?? (canvas.scene.grid.units === "km" ? canvas.scene.grid.distance : 5));
+    if (!(km > 0) || !(caseKm > 0) || !(px > 0)) return ui.notifications.warn(t("CADASTRE.Atlas.Scale.Bad"));
+    if (this.atlas.cells.some((c) => c)) {
+      const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: t("CADASTRE.Atlas.Scale.Title") }, content: `<p>${esc(t("CADASTRE.Atlas.Scale.Erase"))}</p>` });
+      if (!ok) return;
+    }
+    const scene = canvas.scene, { size, scale } = gridFromMeasure(px, km, caseKm, CONST.GRID_MIN_SIZE ?? 20);
+    const update = { "grid.size": size, "grid.distance": caseKm, "grid.units": "km", [`flags.${MODULE_ID}.atlas.rows`]: 0 };
+    if (scale > 1) Object.assign(update, { width: Math.round(scene.width * scale), height: Math.round(scene.height * scale) });
+    await this.close();
+    await scene.update(update);
+    if (!canvas.ready || canvas.scene?.id !== scene.id || canvas.grid.size !== size) await new Promise((ok) => Hooks.once("canvasReady", ok));
+    AtlasApp.openHere();
+  }
+
   _replaceHTML(result, content) {
     content.replaceChildren(result);
   }
@@ -449,6 +490,8 @@ export class AtlasApp extends ApplicationV2 {
   async #onChange(el) {
     const a = this.atlas, n = Number(el.dataset.n);
     if (el.name === "radius") this.radius = Number(el.value);
+    else if (el.name === "scaleKm") this.scaleKm = el.value;
+    else if (el.name === "caseKm") this.caseKm = el.value;
     else if (el.name === "alpha") { this.overlay.alpha = Number(el.value) / 100; this.overlay.draw(); }
     else if (el.name === "tol") a.tol = Number(el.value);
     else if (el.name === "key") { a.key = atlasKey(el.value); el.value = a.key; }
@@ -460,7 +503,11 @@ export class AtlasApp extends ApplicationV2 {
     if (["tol", "ruleColor", "ruleBiome", "key"].includes(el.name)) this.#save();
   }
 
-  static #onTool(event, target) { this.tool = target.dataset.tool; this.render(); }
+  static #onTool(event, target) {
+    this.tool = target.dataset.tool;
+    if (this.tool !== "measure" && this.overlay.measure) { this.overlay.measure = null; this.overlay.draw(); }
+    this.render();
+  }
   static #onBiome(event, target) { this.paint = Number(target.dataset.code); this.render(); }
   static #onDelRule(event, target) { this.atlas.rules.splice(Number(target.dataset.n), 1); this.#save(); this.render(); }
 
