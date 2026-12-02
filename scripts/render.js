@@ -191,13 +191,13 @@ function riverbedPattern(id) {
  * Eau peinte : fond profond, eau claire le long des rives (dégradé flou), galets du fond,
  * reflet sur le bord, berge de terre et trait d'encre autour.
  */
-/** Berge d'un marais : vase sombre plutôt que terre rouge, plus étroite. */
-const MARSH_BANK = { bank: "#4a4228", bankDark: "#2e2816", width: 0.36, deep: "#0f2620", shallow: "#2c4234", rim: "#6a7a5a" };
+/** Bord de l'eau d'un marais : vase sombre fondue dans une eau sombre. */
+const MARSH_BANK = { bankDark: "#2e2816", mud: "#3a3420", deep: "#0f2620", shallow: "#2c4234" };
 
 export function renderWater(map, prefix = "cad") {
   const rings = waterRings(map);
   const marsh = map.biome?.id === "marsh";
-  const bank = marsh ? MARSH_BANK.bank : WATER.bank, bankDark = marsh ? MARSH_BANK.bankDark : WATER.bankDark, bw = marsh ? MARSH_BANK.width : 0.56;
+  const bank = WATER.bank, bankDark = WATER.bankDark, bw = 0.56;
   const d = ringsPath(rings);
   if (!d) return "";
   // Traits de berge : sans les bords posés sur le bord de la carte, où l'eau continue.
@@ -219,7 +219,7 @@ export function renderWater(map, prefix = "cad") {
         + `<feDisplacementMap in="SourceGraphic" scale="0.22" xChannelSelector="R" yChannelSelector="G"/></filter>`
       + riverbedPattern(id("bed"))
     + `</defs>`
-    + `<g clip-path="url(#${prefix}-clip)">`
+    + (marsh ? marshEdge() : `<g clip-path="url(#${prefix}-clip)">`
     // Berge : bande de terre cerclée d'encre côté rive, plus sombre près de l'eau.
     + `<g${mask}><g filter="url(#${id("rough")})">`
       + `<path d="${e}" stroke="${WATER.ink}" stroke-width="${bw + 0.1}" ${round}/>`
@@ -227,13 +227,29 @@ export function renderWater(map, prefix = "cad") {
       + `<path d="${e}" stroke="${bankDark}" stroke-width="0.22" ${round}/>`
     + `</g></g>`
     + `<g clip-path="url(#${id("clip")})">`
-      + `<path d="${d}" fill="${marsh ? MARSH_BANK.deep : WATER.deep}"/>`
+      + `<path d="${d}" fill="${WATER.deep}"/>`
       + `<path d="${d}" fill="url(#${id("bed")})"/>`
-      + `<path d="${e}" stroke="${marsh ? MARSH_BANK.shallow : WATER.shallow}" stroke-width="1.5" stroke-opacity="0.9" ${round} filter="url(#${id("soft")})"/>`
-      + `<path d="${e}" stroke="${marsh ? MARSH_BANK.rim : WATER.rim}" stroke-width="0.32" stroke-opacity="0.75" ${round} filter="url(#${id("rimblur")})"/>`
+      + `<path d="${e}" stroke="${WATER.shallow}" stroke-width="1.5" stroke-opacity="0.9" ${round} filter="url(#${id("soft")})"/>`
+      + `<path d="${e}" stroke="${WATER.rim}" stroke-width="0.32" stroke-opacity="0.75" ${round} filter="url(#${id("rimblur")})"/>`
     + `</g>`
     + `<path d="${e}" stroke="${WATER.ink}" stroke-width="0.04" stroke-opacity="0.7" ${round}${mask}/>`
-    + `</g>`;
+    + `</g>`);
+
+  /**
+   * Marais : pas de berge ni de trait d'encre. La vase s'assombrit vers l'eau (ombre floue des deux
+   * côtés du bord), puis l'eau commence par une vase noyée qui fond dans l'eau profonde ; l'eau
+   * animée devient transparente contre le bord (uMarsh) et laisse voir ce fondu.
+   */
+  function marshEdge() {
+    return `<defs><filter id="${id("fade")}" ${r}><feGaussianBlur stdDeviation="0.35"/></filter></defs>`
+      + `<g clip-path="url(#${prefix}-clip)">`
+      + `<path d="${e}" stroke="${MARSH_BANK.bankDark}" stroke-width="1.1" stroke-opacity="0.45" ${round} filter="url(#${id("fade")})"/>`
+      + `<g clip-path="url(#${id("clip")})">`
+        + `<path d="${d}" fill="${MARSH_BANK.deep}"/><path d="${d}" fill="url(#${id("bed")})"/>`
+        + `<path d="${e}" stroke="${MARSH_BANK.shallow}" stroke-width="2.4" stroke-opacity="0.9" ${round} filter="url(#${id("soft")})"/>`
+        + `<path d="${e}" stroke="${MARSH_BANK.mud}" stroke-width="1.2" stroke-opacity="0.95" ${round} filter="url(#${id("fade")})"/>`
+      + `</g></g>`;
+  }
 }
 
 /** Contours de l'eau en traits ouverts, sans les bords qui longent le bord de la carte. */

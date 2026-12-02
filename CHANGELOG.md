@@ -7,6 +7,7 @@
 - **Outil Falaise** (touche **F**) : trace le pied à main levée ou à la plume ; la paroi monte du côté choisi jusqu'au plateau. Réglages : hauteur de la paroi (cases), côté du plateau, roche grise ou grès rouge, mur Foundry au pied (oui / non). Boutons pour retourner ou supprimer la dernière falaise tracée ; Ctrl+Z annule.
 - Export : un **mur Foundry suit le pied** de chaque falaise (sauf si « Mur au pied » est sur Non) ; il n'est pas dessiné sur la carte.
 - Rien ne pousse sur une paroi : les plantes d'un biome (appliqué ou peint) qui tomberaient dessus ou la déborderaient ne sont pas semées, et une falaise tracée ou retournée retire celles du biome qui se trouvent sur sa paroi (les objets posés à la main restent).
+- **Marais** : plus de berge texturée ni de trait d'encre autour de l'eau. La vase s'assombrit vers l'eau et s'y fond ; l'eau animée devient transparente contre le bord et n'a plus de liseré clair. Les scènes déjà exportées gardent l'ancien bord de l'eau animée jusqu'à leur réexport.
 - Léger : seule la partie d'une falaise qui touche la carte est dessinée (le contour d'un canyon court loin hors de la carte), en tracés compacts ; dans l'éditeur, les falaises ne sont redessinées que quand elles changent, pas à chaque coup de pinceau.
 
 ## 0.2.12

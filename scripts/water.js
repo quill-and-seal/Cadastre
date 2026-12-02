@@ -149,7 +149,9 @@ export function waterFlag(map) {
   const coast = coastSegments(map, water);
   // Outil Eau : profondeur retouchée, types d'eau par zones, courants tracés, eau calme.
   const data = normalizeWaterData(map.waterData);
-  return { v: 1, width: map.width, height: map.height, water: normalizeWater(map.water), rings: water, rivers, masks, rocks, coast, data };
+  // Marais : l'eau boueuse se fond dans la vase, sans liseré.
+  const marsh = map.biome?.id === "marsh" ? 1 : 0;
+  return { v: 1, width: map.width, height: map.height, water: normalizeWater(map.water), rings: water, rivers, masks, rocks, coast, data, marsh };
 }
 
 /* -------------------------------------------- */
@@ -223,7 +225,7 @@ export function buildField(flag, { hideMasked = false } = {}) {
   const R = FIELD_RES;
   const W = Math.ceil(flag.width * R), H = Math.ceil(flag.height * R);
   const size = W * H;
-  const field = { W, H, R, width: flag.width, height: flag.height, n: new Float32Array(size).fill(1), vx: new Float32Array(size), vy: new Float32Array(size), a: new Float32Array(size), block: new Uint8Array(size), cells: [] };
+  const field = { W, H, R, width: flag.width, height: flag.height, n: new Float32Array(size).fill(1), vx: new Float32Array(size), vy: new Float32Array(size), a: new Float32Array(size), block: new Uint8Array(size), cells: [], marsh: flag.marsh ? 1 : 0 };
 
   // Berge : segments des contours de l'eau.
   const shore = [];
@@ -1217,6 +1219,8 @@ uniform float uShadeK;
 uniform vec2 uMapSize;
 uniform vec4 uBedRect;
 uniform float uTime, uGlow, uAlpha, uPPC;
+// Marais : l'eau boueuse n'a ni liseré clair ni écume, et devient transparente contre la berge.
+uniform float uMarsh;
 ${COMMON}
 ${COAST_GLSL}
 float caustic(vec2 q, float fine) {
@@ -1369,7 +1373,8 @@ void main() {
     col = mix(col, green, max(mat * 0.85, disc * 0.95));
   }
   // Liseré d'eau claire et d'écume contre la berge (pas sur une côte : la vague le remplace).
-  float bank = 1.0 - cwk;
+  float mud = uMarsh * tw.z;
+  float bank = (1.0 - cwk) * (1.0 - mud);
   col = mix(col, shallow * 1.2, smoothstep(0.86, 0.98, n) * 0.5 * bank);
   col = mix(col, vec3(0.86, 0.92, 0.90), smoothstep(0.955, 0.995, n) * (0.35 + 0.4 * mix(0.5, noise(px / 4.0 - uTime * 3.0), tiny)) * bank);
   if (cwk > 0.0) {
@@ -1399,7 +1404,7 @@ void main() {
   // Ombre portée des rochers (précalculée avec le fond).
   col *= bedT.a;
   // Près d'une côte, l'eau va jusqu'au rivage, sans laisser voir la berge dessinée.
-  float alpha = max(a, cwk) * uAlpha;
+  float alpha = max(a, cwk) * uAlpha * (1.0 - mud * smoothstep(0.7, 1.0, n));
   gl_FragColor = vec4(col * alpha, alpha);
 }`;
 
@@ -1510,6 +1515,7 @@ export function surfaceUniforms(field, settings, bedRect) {
     uPeriod: settings.period,
     uWaveDir: new Float32Array(field.coast?.dir ?? [0, 0]),
     uPPC: 100,
-    uAlpha: 1
+    uAlpha: 1,
+    uMarsh: field.marsh ? 1 : 0
   };
 }

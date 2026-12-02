@@ -55,7 +55,7 @@ export class WaterRenderer {
     this.surface = program(gl, SURFACE_VERT, SURFACE_FRAG);
     this.bed = program(gl, SURFACE_VERT, BED_FRAG);
     this.floats = program(gl, FLOAT_VERT, FLOAT_FRAG);
-    this.uS = uniformsOf(gl, this.surface, ["projectionMatrix", "translationMatrix", "uField", "uBed", "uMapSize", "uBedRect", "uTime", "uGlow", "uAlpha", "uPPC", "uWater", "uCoast", "uWaves", "uPeriod", "uWaveDir"]);
+    this.uS = uniformsOf(gl, this.surface, ["projectionMatrix", "translationMatrix", "uField", "uBed", "uMapSize", "uBedRect", "uTime", "uGlow", "uAlpha", "uPPC", "uWater", "uCoast", "uWaves", "uPeriod", "uWaveDir", "uMarsh"]);
     this.uB = uniformsOf(gl, this.bed, ["projectionMatrix", "translationMatrix", "uRocks", "uRockN"]);
     this.uF = uniformsOf(gl, this.floats, ["projectionMatrix", "translationMatrix", "uMinWidth", "uAlpha"]);
     this.aS = gl.getAttribLocation(this.surface, "aVertexPosition");
@@ -180,6 +180,7 @@ export class WaterRenderer {
     gl.uniform1i(this.uS.uWater, 3);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1f(this.uS.uWaves, u.uWaves);
+    gl.uniform1f(this.uS.uMarsh, u.uMarsh);
     gl.uniform1f(this.uS.uPeriod, u.uPeriod);
     gl.uniform2fv(this.uS.uWaveDir, u.uWaveDir);
     gl.uniform2fv(this.uS.uMapSize, u.uMapSize);
