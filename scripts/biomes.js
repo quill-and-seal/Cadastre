@@ -14,6 +14,7 @@ import { waterRings } from "./render.js";
 import { flattenNodes } from "./curves.js";
 import { paintZone } from "./water-data.js";
 import { generateCurrents } from "./current-gen.js";
+import { onCliffFace } from "./cliff.js";
 
 /**
  * Biomes, à densité réelle (1 case = 1,5 m, un hectare = 4 444 cases). density : plantes par case
@@ -285,7 +286,14 @@ export function sowBiome(map, rings, biomeId, rand, { density = 1 } = {}) {
   M.paintArea(map, rings, biome.soil);
   addGrass(map, rings, biome, rand);
   addPuddles(map, rings, biome, rand, density);
-  return sowLayers(map, rings, biome, rand, density, false, rings);
+  const start = map.props.length, count = sowLayers(map, rings, biome, rand, density, false, rings);
+  if (count <= 0 || !map.cliffs?.length) return count;
+  // Rien ne pousse sur une paroi : on retire ce qui vient d'être semé dessus.
+  const onFace = onCliffFace(map.cliffs), fresh = map.props.slice(start);
+  const kept = fresh.filter((p) => { const def = TREE_BY_TYPE.get(p.type); return !onFace(p.x, p.y, def ? treeRadius(def, p.k) * 0.7 : 0.3); });
+  map.props.length = start;
+  map.props.push(...kept);
+  return count - (fresh.length - kept.length);
 }
 
 /** Sols où rien ne pousse : eau, sols construits, plages et roche. */
@@ -352,7 +360,24 @@ export function applyBiome(map, biomeId, rand, { density = 1 } = {}) {
   // Les parcelles (blé…) se peignent par-dessus l'herbe des bordures.
   if (biome.farm) ZONES.set(map, addFarm(map, rand, biome.farm));
   addPuddles(map, biomeArea(map), biome, rand, density);
-  return sowLayers(map, biomeArea(map), biome, rand, density, true, null);
+  const count = sowLayers(map, biomeArea(map), biome, rand, density, true, null);
+  return count - clearCliffFaces(map, map.cliffs);
+}
+
+/**
+ * Retire les plantes semées par un biome (`b`) qui poussent sur la paroi de ces falaises (ou la
+ * débordent). Les objets posés à la main restent.
+ * @returns {number} le nombre retiré
+ */
+export function clearCliffFaces(map, cliffs) {
+  if (!cliffs?.length) return 0;
+  const onFace = onCliffFace(cliffs), before = map.props.length;
+  map.props = map.props.filter((p) => {
+    if (!p.b) return true;
+    const def = TREE_BY_TYPE.get(p.type);
+    return !onFace(p.x, p.y, def ? treeRadius(def, p.k) * 0.7 : 0.3);
+  });
+  return before - map.props.length;
 }
 
 /** Zones d'un biome en plusieurs parties (canyon : fond, pied des parois, plateau), le temps du semis. */

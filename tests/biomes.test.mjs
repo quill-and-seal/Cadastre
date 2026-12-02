@@ -175,6 +175,24 @@ test("falaises : normalisées, dessinées, mur au pied seulement si demandé", a
   const back = M.normalizeMap({ ...map, cliffs: [{ nodes: [{ x: 1, y: 1 }], width: 3 }, { nodes: [{ x: 1, y: 1 }, { x: 5, y: 1 }], width: "x" }] });
   assert.equal(back.cliffs.length, 1);
   assert.equal(back.cliffs[0].width, 3);
+  // Hors de la carte : rien n'est dessiné ; à cheval : seulement la partie visible.
+  const { renderCliffs, onCliffFace } = await import("../scripts/cliff.js");
+  const far = M.createMap({ name: "f", width: 10, height: 10 });
+  M.addCliff(far, [{ x: 30, y: 30 }, { x: 40, y: 30 }], { seed: 1 });
+  assert.equal(renderCliffs(far), "");
+  const half = M.createMap({ name: "h", width: 10, height: 10 });
+  const hc = M.addCliff(half, [{ x: 0, y: 5 }, { x: 40, y: 5 }], { seed: 1 });
+  assert.ok(renderCliffs(half).length < cliffSVG(hc).length / 2);
+  // Sur la paroi (side 1 : plateau à droite d'un tracé vers l'est, donc au sud), pas au pied ni au-delà.
+  const face = onCliffFace([hc]);
+  assert.ok(face(5, 6.5));
+  assert.ok(!face(5, 3.5));
+  assert.ok(!face(5, 11));
+  // Les plantes d'un biome sur la paroi partent, celles posées à la main restent.
+  const B = await import("../scripts/biomes.js");
+  half.props = [{ id: "p1", type: "tree-boulder", x: 5, y: 6.5, k: 1, a: 0, b: 1 }, { id: "p2", type: "tree-boulder", x: 6, y: 6.5, k: 1, a: 0 }, { id: "p3", type: "tree-boulder", x: 5, y: 2, k: 1, a: 0, b: 1 }];
+  assert.equal(B.clearCliffFaces(half, half.cliffs), 1);
+  assert.deepEqual(half.props.map((p) => p.id), ["p2", "p3"]);
 });
 
 test("biomes : paysages agricoles — parcelles, rangs, chemins, haies", async () => {

@@ -285,8 +285,8 @@
       "CliffWidth": "Face height (cells)",
       "CliffSide": "Plateau",
       "CliffSides": {
-        "1": "Left of the line",
-        "-1": "Right of the line"
+        "-1": "Left of the line",
+        "1": "Right of the line"
       },
       "CliffRock": "Rock",
       "CliffRocks": {

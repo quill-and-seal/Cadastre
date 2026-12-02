@@ -285,8 +285,8 @@
       "CliffWidth": "Hauteur de la paroi (cases)",
       "CliffSide": "Plateau",
       "CliffSides": {
-        "1": "À gauche du tracé",
-        "-1": "À droite du tracé"
+        "-1": "À gauche du tracé",
+        "1": "À droite du tracé"
       },
       "CliffRock": "Roche",
       "CliffRocks": {

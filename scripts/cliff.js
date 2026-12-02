@@ -9,8 +9,8 @@
  * Bords déchiquetés et strates viennent d'un bruit tiré de la graine de la falaise : la même
  * falaise se dessine toujours pareil.
  *
- * Données : map.cliffs = [{ id, nodes: [{x, y}], closed, width, side (1 : à gauche du tracé,
- * -1 : à droite), rock ("grey" | "red"), wall (un mur Foundry au pied), seed, b ? }]
+ * Données : map.cliffs = [{ id, nodes: [{x, y}], closed, width, side (1 : à droite du tracé à
+ * l'écran, y vers le bas ; -1 : à gauche), rock ("grey" | "red"), wall (un mur Foundry au pied), seed, b ? }]
  */
 
 import { mulberry32 } from "./catalog.js";
@@ -76,18 +76,50 @@ export function cliffGeometry(cliff) {
   return { foot, rim, lit, n };
 }
 
-const f2 = (v) => Math.round(v * 1000) / 1000;
-const pathOf = (pts, close = true) => pts.map(([x, y], i) => `${i ? "L" : "M"}${f2(x)} ${f2(y)}`).join("") + (close ? "Z" : "");
+/** Nombre au centième de case (1 px à 100 px par case), sans zéro de tête : « .12 », « -.5 ». */
+const num = (v) => {
+  const s = String(Math.round(v * 100) / 100);
+  return s.startsWith("0.") ? s.slice(1) : s.startsWith("-0.") ? `-${s.slice(2)}` : s;
+};
+const pair = (x, y) => `${num(x)}${y < -0.004 ? "" : " "}${num(y)}`;
+/** Tracé en coordonnées relatives (le plus court), arrondies sans dérive. */
+const pathOf = (pts, close = true) => {
+  let d = "", px = 0, py = 0;
+  pts.forEach(([x, y], i) => {
+    const rx = Math.round(x * 100) / 100, ry = Math.round(y * 100) / 100;
+    d += i ? `l${pair(rx - px, ry - py)}` : `M${pair(rx, ry)}`;
+    px = rx; py = ry;
+  });
+  return d + (close ? "Z" : "");
+};
 const shade = (hex, dk, cool) => {
   const h = Number.parseInt(hex.slice(1), 16), m = 1 - Math.max(0, Math.min(0.9, dk));
   return `rgb(${Math.round((h >> 16) * m)},${Math.round(((h >> 8) & 255) * m)},${Math.min(255, Math.round((h & 255) * m + cool))})`;
 };
 
-/** SVG d'une falaise (coordonnées en cases). */
-export function cliffSVG(cliff) {
+/**
+ * SVG d'une falaise (coordonnées en cases). `bounds` ({x0, y0, x1, y1}) : seule la partie qui
+ * touche ce cadre est dessinée (le contour d'un canyon court loin hors de la carte). Le dessin
+ * d'une partie ne dépend pas du cadre : les tirages au sort sont faits partout, même hors cadre.
+ */
+export function cliffSVG(cliff, bounds) {
   const { foot, rim, lit, n } = cliffGeometry(cliff);
   if (foot.length < 2) return "";
-  const N = foot.length, r = mulberry32((cliff.seed ?? 1) * 7 + 3), colors = CLIFF_ROCKS[cliff.rock] ?? CLIFF_ROCKS.grey;
+  const N = foot.length;
+  const inside = ([x, y]) => !bounds || (x >= bounds.x0 - 1 && x <= bounds.x1 + 1 && y >= bounds.y0 - 1 && y <= bounds.y1 + 1);
+  const vis = foot.map((p, i) => inside(p) || inside(rim[i]));
+  // Tronçons visibles [a, b], d'un échantillon de plus de chaque côté.
+  const runs = [];
+  for (let i = 0; i < N; i++) {
+    if (!vis[i]) continue;
+    const a = Math.max(0, i - 1);
+    while (i < N && vis[i]) i++;
+    runs.push([a, Math.min(N - 1, i)]);
+  }
+  if (!runs.length) return "";
+  const lines = (pts) => runs.map(([a, b]) => pathOf(pts.slice(a, b + 1), false)).join("");
+  const seen = (i0, i1) => runs.some(([a, b]) => a <= i1 && b >= i0);
+  const r = mulberry32((cliff.seed ?? 1) * 7 + 3), colors = CLIFF_ROCKS[cliff.rock] ?? CLIFF_ROCKS.grey;
   // Limites des strates, de 0 (bord du plateau) à 1 (pied), un peu déchiquetées.
   const cuts = [0];
   for (let k = 1; k < STRATA; k++) cuts.push(k / STRATA + (r() - 0.5) * 0.06);
@@ -106,11 +138,13 @@ export function cliffSVG(cliff) {
   }
   for (const [grow, op] of [[1, 0.22], [1.25, 0.06], [1.5, 0.05]]) {
     const outer = foot.map(([x, y], i) => [x - n[i][0] * shadow[i] * grow, y - n[i][1] * shadow[i] * grow]);
-    out += `<path d="${pathOf([...foot, ...outer.reverse()])}" fill="rgb(30,12,40)" fill-opacity="${op}"/>`;
+    const d = runs.map(([a, b]) => pathOf([...foot.slice(a, b + 1), ...outer.slice(a, b + 1).reverse()])).join("");
+    out += `<path d="${d}" fill="rgb(30,12,40)" fill-opacity="${op}"/>`;
   }
   // Strates, par tronçons : chacun a la lumière de son orientation.
   for (let i0 = 0; i0 < N - 1; i0 += CHUNK) {
     const i1 = Math.min(N - 1, i0 + CHUNK + 1), mid = Math.min(N - 1, i0 + (CHUNK >> 1)), l = lit[mid];
+    if (!seen(i0, i1)) continue;
     for (let k = 0; k < STRATA; k++) {
       const top = [], bot = [];
       for (let i = i0; i <= i1; i++) { top.push(at(k, i)); bot.push(at(k + 1, i)); }
@@ -122,7 +156,7 @@ export function cliffSVG(cliff) {
   // Arêtes des strates : rebord clair, ombre sombre juste dessous.
   for (let k = 1; k < STRATA; k++) {
     const line = Array.from({ length: N }, (_, i) => at(k, i));
-    out += `<path d="${pathOf(line, false)}" fill="none" stroke="rgb(255,228,196)" stroke-opacity="0.22" stroke-width="0.025"/>`;
+    out += `<path d="${lines(line)}" fill="none" stroke="rgb(255,228,196)" stroke-opacity="0.22" stroke-width="0.025"/>`;
   }
   // Fissures en coin : larges au bord du plateau, fines plus bas ; leur lèvre accroche la lumière.
   let cracks = "", lips = "";
@@ -135,6 +169,7 @@ export function cliffSVG(cliff) {
       const ux = tx / tl, uy = ty / tl, x = rim[j][0] + (foot[j][0] - rim[j][0]) * t + ux * off, y = rim[j][1] + (foot[j][1] - rim[j][1]) * t + uy * off, w = w0 * (1 - (t / len) * 0.85);
       L.push([x - ux * w / 2, y - uy * w / 2]); R.push([x + ux * w / 2, y + uy * w / 2]);
     }
+    if (!vis[i]) continue;
     cracks += pathOf([...L, ...R.reverse()]);
     lips += pathOf(L, false);
   }
@@ -143,19 +178,46 @@ export function cliffSVG(cliff) {
   let dark = "", light = "";
   for (let i = 0; i < N; i += 1 + Math.floor(r() * 2)) {
     const t0 = r() * 0.6, t1 = Math.min(1, t0 + 0.15 + r() * 0.4), a = [rim[i][0] + (foot[i][0] - rim[i][0]) * t0, rim[i][1] + (foot[i][1] - rim[i][1]) * t0], b = [rim[i][0] + (foot[i][0] - rim[i][0]) * t1, rim[i][1] + (foot[i][1] - rim[i][1]) * t1];
-    const d = `M${f2(a[0])} ${f2(a[1])}L${f2(b[0])} ${f2(b[1])}`;
-    if (r() < 0.5) dark += d; else light += d;
+    const d = pathOf([a, b], false);
+    const isDark = r() < 0.5;
+    if (!vis[i]) continue;
+    if (isDark) dark += d; else light += d;
   }
   out += `<path d="${dark}" stroke="rgb(0,0,0)" stroke-opacity="0.1" stroke-width="0.016" fill="none"/><path d="${light}" stroke="rgb(255,230,200)" stroke-opacity="0.08" stroke-width="0.016" fill="none"/>`;
   // Bord du plateau : liseré clair, ombre fine juste dessous ; pied : ligne sombre.
   const under = rim.map(([x, y], i) => [x - n[i][0] * 0.05, y - n[i][1] * 0.05]);
-  out += `<path d="${pathOf(rim, false)}" fill="none" stroke="rgb(255,236,206)" stroke-opacity="0.6" stroke-width="0.05" stroke-linejoin="round"/>`
-    + `<path d="${pathOf(under, false)}" fill="none" stroke="rgb(20,8,4)" stroke-opacity="0.45" stroke-width="0.03"/>`
-    + `<path d="${pathOf(foot, false)}" fill="none" stroke="rgb(10,4,2)" stroke-opacity="0.5" stroke-width="0.04"/>`;
+  out += `<path d="${lines(rim)}" fill="none" stroke="rgb(255,236,206)" stroke-opacity="0.6" stroke-width="0.05" stroke-linejoin="round"/>`
+    + `<path d="${lines(under)}" fill="none" stroke="rgb(20,8,4)" stroke-opacity="0.45" stroke-width="0.03"/>`
+    + `<path d="${lines(foot)}" fill="none" stroke="rgb(10,4,2)" stroke-opacity="0.5" stroke-width="0.04"/>`;
   return `<g class="cad-cliff">${out}</g>`;
+}
+
+/**
+ * Test « sur la paroi » : (x, y, pad) → vrai si le point est entre le pied et le bord du plateau
+ * d'une de ces falaises, à `pad` cases près (le rayon d'une plante). On prend l'échantillon du
+ * pied le plus proche et on mesure le long de sa normale.
+ */
+export function onCliffFace(cliffs) {
+  const geo = (cliffs ?? []).map((c) => {
+    const { foot, rim, n } = cliffGeometry(c);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of [...foot, ...rim]) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    return { foot, n, w: foot.map((p, i) => Math.hypot(rim[i][0] - p[0], rim[i][1] - p[1])), box: [x0, y0, x1, y1] };
+  });
+  return (x, y, pad = 0) => geo.some(({ foot, n, w, box }) => {
+    if (x < box[0] - pad || y < box[1] - pad || x > box[2] + pad || y > box[3] + pad) return false;
+    let best = Infinity, k = -1;
+    for (let i = 0; i < foot.length; i++) {
+      const d = (foot[i][0] - x) ** 2 + (foot[i][1] - y) ** 2;
+      if (d < best) { best = d; k = i; }
+    }
+    const t = (x - foot[k][0]) * n[k][0] + (y - foot[k][1]) * n[k][1];
+    return t > -pad && t < w[k] + pad;
+  });
 }
 
 /** Toutes les falaises d'une carte. */
 export function renderCliffs(map) {
-  return (map.cliffs ?? []).map(cliffSVG).join("");
+  const bounds = { x0: 0, y0: 0, x1: map.width, y1: map.height };
+  return (map.cliffs ?? []).map((c) => cliffSVG(c, bounds)).join("");
 }

@@ -106,7 +106,8 @@ export function renderDefs(map, prefix = "cad", resolve = defaultResolve, ground
  * fondu qui déborde sur leurs voisins (l'herbe qui mange la terre). Les sols construits
  * (dalles, plancher, pavés) gardent un bord net.
  */
-export function renderTerrains(map, prefix = "cad", { feather = true } = {}) {
+/** `cliffs` : false pour dessiner les falaises à part (l'éditeur ne les refait que si elles changent). */
+export function renderTerrains(map, prefix = "cad", { feather = true, cliffs: withCliffs = true } = {}) {
   // Biome de la carte : son sol couvre toute la carte, sous les sols peints.
   const soil = map.biome && BIOME_SOILS[map.biome.id];
   let base = soil ? `<rect width="${map.width}" height="${map.height}" fill="${terrainFill(prefix, soil)}"/>` : "", soft = "";
@@ -126,7 +127,7 @@ export function renderTerrains(map, prefix = "cad", { feather = true } = {}) {
       + `</g>`;
   }
   // Falaises par-dessus les sols. Les bords fondus ne débordent pas hors de la carte.
-  const cliffs = renderCliffs(map);
+  const cliffs = withCliffs ? renderCliffs(map) : "";
   return base || soft || cliffs ? `<g clip-path="url(#${prefix}-clip)">${base}${soft}${cliffs}</g>` : "";
 }
 

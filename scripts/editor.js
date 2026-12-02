@@ -5,14 +5,14 @@
 import { TERRAINS, PROPS, mulberry32 } from "./catalog.js";
 import { TREES, TREE_PREFIX, TREE_BY_TYPE, pickTreeKind, treeRadius } from "./trees.js";
 import { treeSprites } from "./tree-sprites.js";
-import { BIOMES, sowBiome, applyBiome, pruneBiome } from "./biomes.js";
+import { BIOMES, sowBiome, applyBiome, pruneBiome, clearCliffFaces } from "./biomes.js";
 import { onGroundTile } from "./ground-tiles.js";
 import * as M from "./model.js";
 import * as P from "./poly.js";
 import { flattenNodes, rectNodes, ellipseNodes, smoothNodes, rdp, cleanNode, polylineLength } from "./curves.js";
 import { ringsPath as ringsPathD } from "./render.js";
 import { renderPaths, renderWater } from "./render.js";
-import { cliffSVG } from "./cliff.js";
+import { cliffSVG, renderCliffs } from "./cliff.js";
 import { WindPreview } from "./wind-preview.js";
 import { WindPreviewLegacy } from "./wind-preview-legacy.js";
 import { legacyGrass } from "./wind-layer.js";
@@ -217,6 +217,7 @@ export class MapEditor {
             <g class="cad-world">
               <rect class="cad-bg"></rect>
               <g class="cad-terrain"></g>
+              <g class="cad-cliffs"></g>
               <g class="cad-water"></g>
               <defs class="cad-extra-defs"></defs>
             </g>
@@ -301,7 +302,7 @@ export class MapEditor {
     const $ = (sel) => this.root.querySelector(sel);
     this.el = {
       viewport: $(".cad-viewport"), svg: $(".cad-svg"), defs: $(".cad-defs"), world: $(".cad-world"), worldMid: $(".cad-world-mid"), svgMid: $(".cad-svg-mid"), water: $(".cad-water"), worldTop: $(".cad-world-top"), svgTop: $(".cad-svg-top"),
-      bg: $(".cad-bg"), terrain: $(".cad-terrain"), paths: $(".cad-paths"), props: $(".cad-props"), walls: $(".cad-walls"),
+      bg: $(".cad-bg"), terrain: $(".cad-terrain"), cliffs: $(".cad-cliffs"), paths: $(".cad-paths"), props: $(".cad-props"), walls: $(".cad-walls"),
       grid: $(".cad-grid"), border: $(".cad-border"), overlay: $(".cad-overlay"), extraDefs: $(".cad-extra-defs"),
       toolOptions: $(".cad-tool-options"), mapOptions: $(".cad-map-options"),
       coords: $(".cad-coords"), hint: $(".cad-hint"), dirty: $(".cad-dirty"),
@@ -412,7 +413,14 @@ export class MapEditor {
       this.el.grid.innerHTML = renderGrid(map, 0.14);
     }
     this.el.bg.setAttribute("fill", map.background);
-    if (full || terrain) this.el.terrain.innerHTML = renderTerrains(map, prefix);
+    if (full || terrain) this.el.terrain.innerHTML = renderTerrains(map, prefix, { cliffs: false });
+    // Falaises : un dessin lourd, refait seulement quand elles (ou la taille de la carte) changent.
+    const cliffSig = `${prefix}|${map.width}|${map.height}|${JSON.stringify(map.cliffs ?? [])}`;
+    if (cliffSig !== this._cliffSig) {
+      this._cliffSig = cliffSig;
+      const cliffs = renderCliffs(map);
+      this.el.cliffs.innerHTML = cliffs ? `<g clip-path="url(#${prefix}-clip)">${cliffs}</g>` : "";
+    }
     this.el.water.innerHTML = renderWater(map, prefix);
     this.el.paths.innerHTML = renderPaths(map, prefix);
     if (!this.animateWater) this.el.svg.pauseAnimations?.();
@@ -698,7 +706,7 @@ export class MapEditor {
       case "cliff":
         html = title("CADASTRE.Panel.WallMode") + segmented("cliffMode", ["pen", "free"], "CADASTRE.Panel.WallModes")
           + title("CADASTRE.Panel.CliffWidth") + slider("cliffWidth", o.cliffWidth, 0.5, 12, 0.5)
-          + title("CADASTRE.Panel.CliffSide") + segmented("cliffSide", ["1", "-1"], "CADASTRE.Panel.CliffSides")
+          + title("CADASTRE.Panel.CliffSide") + segmented("cliffSide", ["-1", "1"], "CADASTRE.Panel.CliffSides")
           + title("CADASTRE.Panel.CliffRock") + segmented("cliffRock", ["grey", "red"], "CADASTRE.Panel.CliffRocks")
           + title("CADASTRE.Panel.CliffWall") + segmented("cliffWall", ["1", "0"], "CADASTRE.Panel.CliffWalls")
           + (this.map.cliffs?.some((c) => !c.b)
@@ -1222,7 +1230,10 @@ export class MapEditor {
         const last = this.map.cliffs.findLast((c) => !c.b);
         if (!last) return;
         this._begin();
-        if (b.dataset.action === "cliff-flip") last.side = -last.side;
+        if (b.dataset.action === "cliff-flip") {
+          last.side = -last.side;
+          clearCliffFaces(this.map, [last]);
+        }
         else this.map.cliffs = this.map.cliffs.filter((c) => c !== last);
         this._commit(true);
         return this._renderPanel();
@@ -2157,7 +2168,10 @@ export class MapEditor {
     if (closed && points.length > 2 && dist(points[0], points.at(-1)) < 0.01) points = points.slice(0, -1);
     const { nodes, ...opts } = this._cliffSpec(points.map(([x, y]) => ({ x, y })), closed);
     this._begin();
-    this._commit(!!M.addCliff(this.map, nodes, opts));
+    const cliff = M.addCliff(this.map, nodes, opts);
+    // Les plantes d'un biome ne poussent pas sur la nouvelle paroi.
+    if (cliff) clearCliffFaces(this.map, [cliff]);
+    this._commit(!!cliff);
     this._renderPanel();
   }
 
