@@ -62,6 +62,8 @@ export function createMap({ name = "", width = 30, height = 20, gridSize = DEFAU
     rooms: [],
     walls: [],
     paths: [],
+    // Falaises : parois à pic dessinées le long de leur pied (cliff.js).
+    cliffs: [],
     doors: [],
     props: [],
     assets: {},
@@ -151,6 +153,15 @@ export function normalizeMap(raw) {
     if (nodes.length < 2) continue;
     // cliff : pied de falaise (canyon), un mur pour Foundry mais rien de dessiné ; b : posé par un biome.
     map.walls.push({ id: uid(w.id, "w"), closed: !!w.closed && nodes.length > 2, nodes, ...(w.cliff ? { cliff: true } : {}), ...(w.b ? { b: 1 } : {}) });
+  }
+  for (const c of Array.isArray(src.cliffs) ? src.cliffs : []) {
+    const nodes = cleanNodes(c?.nodes).map(({ x, y }) => ({ x, y }));
+    if (nodes.length < 2) continue;
+    map.cliffs.push({
+      id: uid(c.id, "f"), closed: !!c.closed && nodes.length > 2, nodes,
+      width: round3(clamp(c.width, 0.5, 12, 3)), side: c.side === -1 ? -1 : 1, rock: c.rock === "red" ? "red" : "grey",
+      wall: c.wall !== false, seed: Number.isInteger(c.seed) ? c.seed : 1, ...(c.b ? { b: 1 } : {})
+    });
   }
   for (const q of Array.isArray(src.paths) ? src.paths : []) {
     const nodes = cleanNodes(q?.nodes);
@@ -317,6 +328,23 @@ export function addWall(map, nodes, closed = false) {
   const wall = { id: nextId(map, "w"), closed: !!closed && clean.length > 2, nodes: clean };
   map.walls.push(wall);
   return wall;
+}
+
+/**
+ * Falaise le long d'un pied (nœuds), qui monte du côté `side` (1 : à gauche du tracé) sur `width` cases.
+ * @param {{width?:number, side?:1|-1, rock?:"grey"|"red", wall?:boolean, closed?:boolean, seed?:number}} [o]
+ */
+export function addCliff(map, nodes, { width = 3, side = 1, rock = "grey", wall = true, closed = false, seed } = {}) {
+  const clean = cleanNodes(nodes).map(({ x, y }) => ({ x, y }));
+  if (clean.length < 2) return null;
+  map.cliffs ??= [];
+  const cliff = {
+    id: nextId(map, "f"), closed: !!closed && clean.length > 2, nodes: clean, width: round3(clamp(width, 0.5, 12, 3)),
+    side: side === -1 ? -1 : 1, rock: rock === "red" ? "red" : "grey", wall: wall !== false,
+    seed: Number.isInteger(seed) ? seed : Math.floor(Math.random() * 2 ** 31)
+  };
+  map.cliffs.push(cliff);
+  return cliff;
 }
 
 /**

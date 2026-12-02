@@ -56,7 +56,8 @@
       "path": "Chemin (9)",
       "trees": "Arbres (0)",
       "biome": "Biome (B)",
-      "water": "Eau (W)"
+      "water": "Eau (W)",
+      "cliff": "Falaise (F)"
     },
     "Hints": {
       "select": "Clic : sélectionner, glisser : déplacer. Mur sélectionné : glisse nœuds et poignées (Alt : poignées indépendantes), double-clic sur un nœud : coin ↔ courbe, double-clic sur le mur : nouveau nœud. Suppr : effacer, Ctrl+D : dupliquer. Objet sélectionné : coins pour l'échelle, rond pour tourner (par 15°, Alt : libre).",
@@ -71,7 +72,8 @@
       "path": "Route, quai : trace la courbe à la plume (clic : coin, clic-glisser : courbe, Entrée : finir) ou à main levée. Largeur, sol et bordure dans le panneau. Avec la sélection, glisse ses points pour le redessiner. Les rivières se tracent avec l'outil Eau.",
       "trees": "Clic : un arbre. Glisser : sème des arbres dans la zone du pinceau, espacés selon la densité. Chaque arbre est unique ; la sélection permet ensuite de le déplacer, le tourner, le redimensionner.",
       "biome": "Choisis un biome puis « Appliquer à toute la carte » : son sol devient le fond de la carte et sa végétation est semée partout où elle peut pousser (pas dans l'eau, les pièces, les chemins ni sur les sols construits). Les petites plantes restent sous les arbres. Glisser sur la carte peint le biome sur une seule zone.",
-      "water": "Étendue : peins, remplis, dessine ou trace une rivière (Alt : efface). Profondeur et type : pinceau qui creuse ou remonte le fond (Alt : l'inverse), ou peint un type d'eau. Courants : glisse pour tracer un courant dans son sens, clic sur une rivière pour régler le sien."
+      "water": "Étendue : peins, remplis, dessine ou trace une rivière (Alt : efface). Profondeur et type : pinceau qui creuse ou remonte le fond (Alt : l'inverse), ou peint un type d'eau. Courants : glisse pour tracer un courant dans son sens, clic sur une rivière pour régler le sien.",
+      "cliff": "Trace le pied de la falaise, à main levée ou à la plume (clic : coin, clic-glisser : courbe, Entrée : finir, clic sur le premier point : fermer). La paroi monte du côté choisi jusqu'au plateau ; un mur Foundry suit le pied. Ctrl+Z pour annuler."
     },
     "Panel": {
       "Terrain": "Sol",
@@ -279,7 +281,25 @@
         "calm": "Peins une zone sans courant (Alt : l'efface).",
         "erase": "Efface les courants tracés et l'eau calme sous la gomme."
       },
-      "River": "Rivière choisie"
+      "River": "Rivière choisie",
+      "CliffWidth": "Hauteur de la paroi (cases)",
+      "CliffSide": "Plateau",
+      "CliffSides": {
+        "1": "À gauche du tracé",
+        "-1": "À droite du tracé"
+      },
+      "CliffRock": "Roche",
+      "CliffRocks": {
+        "grey": "Grise",
+        "red": "Grès rouge"
+      },
+      "CliffWall": "Mur au pied",
+      "CliffWalls": {
+        "1": "Oui",
+        "0": "Non"
+      },
+      "CliffFlip": "Retourner la dernière",
+      "CliffDelete": "Supprimer la dernière"
     },
     "Biomes": {
       "broadleaf": "Forêt de feuillus",

@@ -12,6 +12,7 @@ import * as P from "./poly.js";
 import { flattenNodes, rectNodes, ellipseNodes, smoothNodes, rdp, cleanNode, polylineLength } from "./curves.js";
 import { ringsPath as ringsPathD } from "./render.js";
 import { renderPaths, renderWater } from "./render.js";
+import { cliffSVG } from "./cliff.js";
 import { WindPreview } from "./wind-preview.js";
 import { WindPreviewLegacy } from "./wind-preview-legacy.js";
 import { legacyGrass } from "./wind-layer.js";
@@ -61,6 +62,7 @@ export const TOOLS = [
   { id: "path", icon: "fa-route", key: "9" },
   { id: "water", icon: "fa-water", key: "w" },
   { id: "wall", icon: "fa-pen-nib", key: "5" },
+  { id: "cliff", icon: "fa-mountain", key: "f" },
   { id: "door", icon: "fa-door-open", key: "6" },
   { id: "prop", icon: "fa-chair", key: "7" },
   { id: "trees", icon: "fa-tree", key: "0" },
@@ -123,6 +125,12 @@ export class MapEditor {
       shapeTarget: "room",
       wallMode: "pen",
       pathMode: "pen",
+      // Outil Falaise : tracé du pied, hauteur de la paroi (cases), côté du plateau, roche, mur au pied.
+      cliffMode: "free",
+      cliffWidth: 3,
+      cliffSide: "1",
+      cliffRock: "grey",
+      cliffWall: "1",
       pathWidth: 2,
       pathTerrain: "cobble",
       pathEdge: "wood",
@@ -496,6 +504,16 @@ export class MapEditor {
         else if (p && !drag && o.pathMode === "pen") out += dot(this._snap(p), "cad-dot");
         break;
       }
+      case "cliff": {
+        // Aperçu : la falaise telle qu'elle sera dessinée, à demi transparente.
+        let pts = null;
+        if (drag?.kind === "freecliff" && drag.points.length > 1) pts = drag.points;
+        else if (this.pen?.purpose === "cliff" && this.pen.nodes.length > 1) pts = flattenNodes(this.pen.nodes, false, 0.05);
+        if (pts) out += `<g opacity="0.75">${cliffSVG(this._cliffSpec(pts.map(([x, y]) => ({ x, y })), false, 1))}</g>`;
+        if (this.pen) out += this._penPreview(px);
+        else if (p && !drag && o.cliffMode === "pen") out += dot(this._snap(p), "cad-dot");
+        break;
+      }
       case "water":
         out += this._waterOverlay(px, p, drag, { dot, disc });
         break;
@@ -676,6 +694,17 @@ export class MapEditor {
         break;
       case "wall":
         html = title("CADASTRE.Panel.WallMode") + segmented("wallMode", ["pen", "free"], "CADASTRE.Panel.WallModes");
+        break;
+      case "cliff":
+        html = title("CADASTRE.Panel.WallMode") + segmented("cliffMode", ["pen", "free"], "CADASTRE.Panel.WallModes")
+          + title("CADASTRE.Panel.CliffWidth") + slider("cliffWidth", o.cliffWidth, 0.5, 12, 0.5)
+          + title("CADASTRE.Panel.CliffSide") + segmented("cliffSide", ["1", "-1"], "CADASTRE.Panel.CliffSides")
+          + title("CADASTRE.Panel.CliffRock") + segmented("cliffRock", ["grey", "red"], "CADASTRE.Panel.CliffRocks")
+          + title("CADASTRE.Panel.CliffWall") + segmented("cliffWall", ["1", "0"], "CADASTRE.Panel.CliffWalls")
+          + (this.map.cliffs?.some((c) => !c.b)
+            ? `<div class="cad-row"><button type="button" data-action="cliff-flip"><i class="fa-solid fa-right-left"></i> ${esc(t("CADASTRE.Panel.CliffFlip"))}</button>`
+              + `<button type="button" data-action="cliff-delete" class="cad-danger"><i class="fa-solid fa-trash"></i> ${esc(t("CADASTRE.Panel.CliffDelete"))}</button></div>`
+            : "");
         break;
       case "path":
         html = title("CADASTRE.Panel.WallMode") + segmented("pathMode", ["pen", "free"], "CADASTRE.Panel.WallModes")
@@ -1144,7 +1173,7 @@ export class MapEditor {
     if (b.dataset.tool) return this._setTool(b.dataset.tool);
     if (b.dataset.opt) {
       this.opts[b.dataset.opt] = b.dataset.opt === "pathFlow" ? Number(b.dataset.val) : b.dataset.val;
-      if (["wallMode", "shapeMode", "pathMode", "waterMode", "waterExtent"].includes(b.dataset.opt)) this.pen = null;
+      if (["wallMode", "shapeMode", "pathMode", "cliffMode", "waterMode", "waterExtent"].includes(b.dataset.opt)) this.pen = null;
       this._renderPanel();
       return this._renderOverlay();
     }
@@ -1185,6 +1214,17 @@ export class MapEditor {
           if (!n) globalThis.ui?.notifications?.info?.(this.t("CADASTRE.Panel.CurrentsNone"));
         } else this.map.waterData.currents = this.map.waterData.currents.filter((c) => !c.gen);
         this._commit(JSON.stringify(this.map.waterData.currents) !== before, { terrain: false });
+        return this._renderPanel();
+      }
+      case "cliff-flip":
+      case "cliff-delete": {
+        // La dernière falaise tracée à la main (celles d'un biome partent avec lui).
+        const last = this.map.cliffs.findLast((c) => !c.b);
+        if (!last) return;
+        this._begin();
+        if (b.dataset.action === "cliff-flip") last.side = -last.side;
+        else this.map.cliffs = this.map.cliffs.filter((c) => c !== last);
+        this._commit(true);
         return this._renderPanel();
       }
       case "biome-apply":
@@ -1430,6 +1470,10 @@ export class MapEditor {
         if (o.pathMode === "pen") this._penDown(p, "path");
         else this.drag = { kind: "freepath", points: [p] };
         break;
+      case "cliff":
+        if (o.cliffMode === "pen") this._penDown(p, "cliff");
+        else this.drag = { kind: "freecliff", points: [p] };
+        break;
       case "water":
         this._waterDown(p, event);
         break;
@@ -1488,6 +1532,7 @@ export class MapEditor {
         break;
       case "freewall":
       case "freepath":
+      case "freecliff":
       case "current": {
         if (dist(drag.points.at(-1), p) > 0.08) drag.points.push(p);
         break;
@@ -1624,6 +1669,14 @@ export class MapEditor {
         this._commit(drag.changed, { terrain: false });
         break;
       }
+      case "freecliff": {
+        const pts = rdp(drag.points, 0.08);
+        if (pts.length < 2 || polylineLength(pts) < 0.5) break;
+        const closed = pts.length > 3 && dist(pts[0], pts.at(-1)) < 0.6;
+        if (closed) pts.pop();
+        this._createCliff(flattenNodes(smoothNodes(pts, closed), closed, 0.05), closed);
+        break;
+      }
       case "freepath": {
         const pts = rdp(drag.points, 0.05);
         if (pts.length < 2 || polylineLength(pts) < 0.3) break;
@@ -1718,6 +1771,9 @@ export class MapEditor {
       if (nodes.length >= 3) this._createShape(nodes);
     } else if (pen.purpose === "path") {
       if (nodes.length >= 2) this._createPath(nodes, closed && nodes.length >= 3);
+    } else if (pen.purpose === "cliff") {
+      closed = closed && nodes.length >= 3;
+      if (nodes.length >= 2) this._createCliff(flattenNodes(nodes, closed, 0.05), closed);
     } else if (nodes.length >= 2) {
       this._begin();
       this._commit(!!M.addWall(this.map, nodes, closed && nodes.length >= 3), { terrain: false });
@@ -2088,6 +2144,21 @@ export class MapEditor {
       if (p) out += disc(p, r, o.currentMode === "erase" ? "cad-brush-erase" : "cad-brush");
     } else if (p && !drag) out += dot(p, "cad-dot", 3);
     return out;
+  }
+
+  /** Réglages de l'outil Falaise appliqués à un tracé (points {x, y}). */
+  _cliffSpec(nodes, closed, seed) {
+    const o = this.opts;
+    return { nodes, closed, width: o.cliffWidth, side: Number(o.cliffSide), rock: o.cliffRock, wall: o.cliffWall === "1", seed };
+  }
+
+  /** Falaise le long d'une ligne de points [x, y] (son pied) ; le dessin change le fond. */
+  _createCliff(points, closed) {
+    if (closed && points.length > 2 && dist(points[0], points.at(-1)) < 0.01) points = points.slice(0, -1);
+    const { nodes, ...opts } = this._cliffSpec(points.map(([x, y]) => ({ x, y })), closed);
+    this._begin();
+    this._commit(!!M.addCliff(this.map, nodes, opts));
+    this._renderPanel();
   }
 
   _createPath(nodes, closed) {

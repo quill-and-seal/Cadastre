@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.13
+
+- **Falaises refaites** : la paroi n'est plus un sol en bandes mais un dessin qui suit son bord, comme vue d'en haut : strates parallèles au bord (plus sombres vers le pied), fissures qui descendent du plateau, stries d'érosion, liseré clair au bord du plateau, ombre portée sur le fond. Lumière fixe du nord-ouest, comme les sols et les rochers : une paroi tournée au soleil est claire, celle d'en face dans l'ombre. Bords déchiquetés tirés d'une graine : une falaise se dessine toujours pareil.
+- **Canyons** : leurs deux parois utilisent ces falaises (grès rouge ou roche grise), le long d'un fond au contour adouci. Des blocs ont aussi roulé **jusqu'au milieu du fond**, plus rares que ceux du pied.
+- **Outil Falaise** (touche **F**) : trace le pied à main levée ou à la plume ; la paroi monte du côté choisi jusqu'au plateau. Réglages : hauteur de la paroi (cases), côté du plateau, roche grise ou grès rouge, mur Foundry au pied (oui / non). Boutons pour retourner ou supprimer la dernière falaise tracée ; Ctrl+Z annule.
+- Export : un **mur Foundry suit le pied** de chaque falaise (sauf si « Mur au pied » est sur Non) ; il n'est pas dessiné sur la carte.
+
 ## 0.2.12
 
 - Atlas, règles de couleur : bouton **Couleur** (une règle de plus pour le biome choisi) et **Couleurs de départ** (ajoute celles des biomes qui n'ont encore aucune règle, par exemple les nouveaux, sans toucher aux tiennes).

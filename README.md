@@ -37,6 +37,7 @@ La façon la plus rapide de bâtir : pose l'emprise du bâtiment avec des **form
 | Remplir une pièce | 3 | Clic dans une pièce : le sol est posé jusqu'aux murs, portes fermées comprises. Clic dehors : tout ce qui n'est pas enclos (pratique pour l'herbe autour d'un bâtiment). Le survol montre la zone avant de cliquer. |
 | Forme | 4 | Rectangle, ellipse (**Maj** : carré, cercle) ou plume. Crée une **pièce** (sol + mur tout autour) ou **le sol seul**. Deux pièces qui se chevauchent n'en font qu'une : les murs à l'intérieur disparaissent, les courbes restent des courbes. |
 | Chemin | 9 | Route, quai, rivière : une courbe tracée à la plume ou à main levée devient une bande de sol, avec une bordure optionnelle de chaque côté (un quai pavé bordé de planches, un chemin de terre sans bord). Largeur, sol et bordure se règlent dans le panneau, puis sur le chemin sélectionné. Avec la sélection, ses points et poignées se déplacent comme ceux d'un mur. |
+| Falaise | F | Trace le **pied** d'une falaise, à main levée ou à la plume : la paroi monte du côté choisi (« Plateau ») sur la hauteur réglée, en grès rouge ou en roche grise, éclairée du nord-ouest. Un mur Foundry suit le pied à l'export (désactivable). « Retourner la dernière » change de côté, « Supprimer la dernière » l'enlève. |
 | Mur | 5 | **Plume** : clic pour un coin, clic-glisser pour une courbe, **Entrée** ou double-clic pour finir, clic sur le premier point pour fermer. **Main levée** : le tracé est lissé en courbe retouchable. |
 | Porte | 6 | Clic sur un mur, droit ou courbe : porte, ou porte secrète, de la largeur choisie. Avec la sélection, une porte glisse le long de son mur. |
 | Objet | 7 | Tonneau, caisse, coffre, table, chaise, lit, pilier, escalier. Angle et échelle libres : **R** et **Maj+R** tournent de 15°. |
@@ -176,8 +177,8 @@ L'**outil Biome** (touche B) fait de toute la carte un biome : choisis-le puis *
 | Taïga enneigée | Neige | Épicéas sous la neige, arbustes nains, rochers enneigés, souches et chablis |
 | Désert | Sable du désert (rides du vent, gravier) | Buissons secs très espacés, herbe sèche, blocs et éboulis, rares arbres morts |
 | Savane | Savane (terre ocre, herbe sèche) | Herbe sèche haute partout, acacias en parasol, buissons en bosquets, quelques blocs |
-| Canyon de grès | Grès (plateau), falaise de grès, sable au fond | Un fond qui traverse la carte entre deux parois à pic (mur Foundry au pied) ; blocs de grès tombés, herbe sèche et buissons secs |
-| Canyon rocheux | Éboulis (plateau), falaise grise, lit de galets au fond | Même forme ; blocs et éboulis au pied, touffes d'herbe au fond, genévriers et pins rabougris sur le plateau |
+| Canyon de grès | Grès (plateau), falaise de grès, sable au fond | Un fond qui traverse la carte entre deux falaises (mur Foundry au pied) ; blocs de grès tombés au pied et jusqu'au milieu, herbe sèche et buissons secs |
+| Canyon rocheux | Éboulis (plateau), falaise grise, lit de galets au fond | Même forme, falaises grises ; blocs et éboulis au pied, quelques blocs au milieu, touffes d'herbe au fond, genévriers et pins rabougris sur le plateau |
 | Vignoble | Herbe, chemins de terre | Rangs de vigne par parcelles (chacune dans son sens), coquelicots et herbes folles au bord |
 | Champs de lavande | Lit de galets (terre claire et caillouteuse) | Rangs de lavande par parcelles, chemins de terre, quelques chênes |
 | Champs de blé | Herbe (bordures), blé mûr (parcelles) | Chemins de terre, coquelicots, bleuets, un arbre isolé |

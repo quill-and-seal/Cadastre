@@ -34,12 +34,22 @@ export function buildWallData(map, { gridSize = map.gridSize, tolerance = EXPORT
       for (let k = 0; k + 1 < simple.length; k++) push(simple[k], simple[k + 1], DOOR.NONE);
     }
   }
+  // Pied des falaises : on ne l'escalade pas (la partie hors de la carte est laissée).
+  const inside = ([x, y]) => x >= 0 && y >= 0 && x <= map.width && y <= map.height;
+  for (const cliff of map.cliffs ?? []) {
+    if (cliff.wall === false) continue;
+    const pts = cliff.nodes.map((n) => [n.x, n.y]);
+    if (cliff.closed) pts.push(pts[0]);
+    for (let k = 0; k + 1 < pts.length; k++) if (inside(pts[k]) || inside(pts[k + 1])) push(clampPt(map, pts[k]), clampPt(map, pts[k + 1]), DOOR.NONE);
+  }
   for (const door of map.doors) {
     const ends = doorEnds(map, door);
     if (ends) push(ends.a, ends.b, door.kind === "secret" ? DOOR.SECRET : DOOR.DOOR);
   }
   return out;
 }
+
+const clampPt = (map, [x, y]) => [Math.min(map.width, Math.max(0, x)), Math.min(map.height, Math.max(0, y))];
 
 /**
  * Taille de l'image à produire : la scène fait `width × gridSize` px ; au-delà de `maxSide`,

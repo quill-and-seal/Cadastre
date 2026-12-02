@@ -120,27 +120,61 @@ test("marais : flaques d'eau, nénuphars sur l'eau seulement, roseaux près de l
   assert.equal(map.waterData.currents.filter((c) => c.b).length, 0, "courants du biome retirés");
 });
 
-test("biomes : canyons — fond, parois en deux bandes, murs invisibles au pied, rien ne pousse sur la paroi", async () => {
+test("biomes : canyons — fond, falaises le long du fond, murs au pied à l'export, rien ne pousse sur la paroi", async () => {
   const B = await import("../scripts/biomes.js");
   const M = await import("../scripts/model.js");
   const P = await import("../scripts/poly.js");
   const { mulberry32 } = await import("../scripts/catalog.js");
-  const { wallPieces } = await import("../scripts/render.js");
-  for (const [id, cliff, floor] of [["canyonsand", "redcliff", "desert"], ["canyonrock", "cliff", "gravel"]]) {
+  const { wallPieces, renderTerrains } = await import("../scripts/render.js");
+  const { buildWallData } = await import("../scripts/walls.js");
+  const near = (c, x, y) => Math.min(...c.nodes.map((a, k) => {
+    const b = c.nodes[(k + 1) % c.nodes.length], dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / l));
+    return Math.hypot(a.x + t * dx - x, a.y + t * dy - y);
+  }));
+  for (const [id, rock, floor] of [["canyonsand", "red", "desert"], ["canyonrock", "grey", "gravel"]]) {
     const map = M.createMap({ name: "t", width: 40, height: 30 });
     B.applyBiome(map, id, mulberry32(3));
-    for (const t of [cliff, `${cliff}top`, floor]) assert.ok(P.totalArea(map.terrains[t] ?? []) > 20, `${id} : ${t}`);
-    assert.ok(map.walls.length >= 2 && map.walls.every((w) => w.cliff && w.b), `${id} : murs au pied des parois`);
-    assert.equal(wallPieces(map).length, 0, "pas dessinés sur la carte");
-    const rock = [...map.terrains[cliff], ...map.terrains[`${cliff}top`]];
-    assert.equal(map.props.filter((p) => P.pointInRings(rock, p.x, p.y)).length, 0, "rien sur la paroi");
-    // Relu (sauvegarde) : les murs restent des pieds de falaise.
-    const back = M.normalizeMap(JSON.parse(JSON.stringify(map)));
-    assert.ok(back.walls.every((w) => w.cliff && w.b));
-    // Un autre biome les retire.
-    B.applyBiome(map, "desert", mulberry32(1));
+    assert.ok(P.totalArea(map.terrains[floor] ?? []) > 20, `${id} : fond`);
+    assert.ok(map.cliffs.length >= 1 && map.cliffs.every((c) => c.b && c.rock === rock && c.closed && c.wall), `${id} : falaises`);
     assert.equal(map.walls.length, 0);
+    assert.equal(wallPieces(map).length, 0, "pas de mur dessiné");
+    assert.ok(buildWallData(map).length > 10, "murs Foundry au pied");
+    assert.ok(renderTerrains(map).includes("cad-cliff"), "falaise dessinée");
+    // Hors du fond, rien à moins d'une paroi du pied.
+    const inFloor = (p) => P.pointInRings(map.terrains[floor], p.x, p.y);
+    const bad = map.props.filter((p) => !inFloor(p) && map.cliffs.some((c) => near(c, p.x, p.y) < c.width * 1.2));
+    assert.equal(bad.length, 0, "rien sur la paroi");
+    // Des blocs aussi loin du pied, vers le milieu du fond.
+    assert.ok(map.props.some((p) => /boulder/.test(p.type) && inFloor(p) && map.cliffs.every((c) => near(c, p.x, p.y) > 3)), "blocs au milieu");
+    // Relu (sauvegarde) : les falaises restent celles du biome.
+    const back = M.normalizeMap(JSON.parse(JSON.stringify(map)));
+    assert.deepEqual(back.cliffs, map.cliffs);
+    // Un autre biome les retire ; une falaise tracée à la main reste.
+    M.addCliff(map, [{ x: 1, y: 1 }, { x: 8, y: 2 }], { width: 2, rock: "red", seed: 4 });
+    B.applyBiome(map, "desert", mulberry32(1));
+    assert.equal(map.cliffs.length, 1);
+    assert.ok(!map.cliffs[0].b);
   }
+});
+
+test("falaises : normalisées, dessinées, mur au pied seulement si demandé", async () => {
+  const M = await import("../scripts/model.js");
+  const { cliffSVG } = await import("../scripts/cliff.js");
+  const { buildWallData } = await import("../scripts/walls.js");
+  const map = M.createMap({ name: "t", width: 20, height: 20 });
+  const c = M.addCliff(map, [{ x: 2, y: 10 }, { x: 10, y: 9 }, { x: 18, y: 11 }], { width: 99, side: 5, rock: "blue", seed: 7 });
+  assert.equal(c.width, 12);
+  assert.equal(c.side, 1);
+  assert.equal(c.rock, "grey");
+  assert.ok(cliffSVG(c).length > 1000);
+  assert.equal(cliffSVG(c), cliffSVG({ ...c }), "même graine, même dessin");
+  assert.ok(buildWallData(map).length >= 2);
+  c.wall = false;
+  assert.equal(buildWallData(map).length, 0);
+  const back = M.normalizeMap({ ...map, cliffs: [{ nodes: [{ x: 1, y: 1 }], width: 3 }, { nodes: [{ x: 1, y: 1 }, { x: 5, y: 1 }], width: "x" }] });
+  assert.equal(back.cliffs.length, 1);
+  assert.equal(back.cliffs[0].width, 3);
 });
 
 test("biomes : paysages agricoles — parcelles, rangs, chemins, haies", async () => {

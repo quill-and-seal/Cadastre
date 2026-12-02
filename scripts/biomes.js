@@ -228,13 +228,15 @@ export const BIOMES = [
     ]
   },
   {
-    // Canyon de grès : un fond de sable qui serpente entre deux parois rouges à pic, le plateau de
-    // grès au-dessus. Blocs effondrés au pied des parois, herbe sèche et buissons secs au fond,
-    // presque rien sur la dalle.
+    // Canyon de grès : un fond de sable qui serpente entre deux falaises de grès rouge, le plateau
+    // de grès au-dessus. Blocs effondrés au pied des parois, d'autres qui ont roulé jusqu'au milieu,
+    // herbe sèche et buissons secs au fond, presque rien sur la dalle.
     id: "canyonsand", soil: BIOME_SOILS.canyonsand, swatch: ["#c06a40", "#d8b47a"],
-    canyon: { floor: [6, 12], wall: [2.5, 4.5], floorSoil: "desert", cliff: "redcliff" },
+    canyon: { floor: [7, 12], wall: [2.5, 4.5], floorSoil: "desert", rock: "red" },
     layers: [
       { kinds: [["redboulder", 1]], zone: "foot", density: 0.04, size: [0.3, 1.2], spacing: 0.8, clump: 0.6 },
+      // Des blocs ont roulé plus loin : quelques-uns jusqu'au milieu du fond.
+      { kinds: [["redboulder", 1]], zone: "floor", density: 0.008, size: [0.2, 0.7], spacing: 0.9, clump: 0.5 },
       { kinds: [["dryshrub", 1]], zone: "floor", density: 0.01, size: [0.6, 1.2], spacing: 1, clump: 0.5 },
       { kinds: [["drygrass", 1]], zone: "floor", density: 0.03, size: [0.6, 1.2], spacing: 0.8, clump: 0.7 },
       { kinds: [["dryshrub", 1]], zone: "rim", density: 0.003, size: [0.5, 1.0], spacing: 1.2 },
@@ -243,15 +245,17 @@ export const BIOMES = [
     ]
   },
   {
-    // Canyon rocheux : un lit de torrent à sec, galets et graviers, entre deux parois grises
-    // fracturées ; le plateau d'éboulis au-dessus. Blocs et éboulis au pied des parois,
-    // genévriers, touffes d'herbe et pins rabougris là où la terre tient.
+    // Canyon rocheux : un lit de torrent à sec, galets et graviers, entre deux falaises grises ; le
+    // plateau d'éboulis au-dessus. Blocs et éboulis au pied des parois, d'autres qui ont roulé
+    // jusqu'au milieu ; genévriers, touffes d'herbe et pins rabougris là où la terre tient.
     id: "canyonrock", soil: BIOME_SOILS.canyonrock, swatch: ["#4a4744", "#948a74"],
-    canyon: { floor: [8, 14], wall: [3, 5], floorSoil: "gravel", cliff: "cliff" },
+    canyon: { floor: [8, 14], wall: [3, 5], floorSoil: "gravel", rock: "grey" },
     layers: [
       { kinds: [["pine", 1]], canopy: true, zone: "rim", density: 0.002, size: [0.4, 0.75], spacing: 0.6 },
       { kinds: [["boulder", 1]], zone: "foot", density: 0.05, size: [0.3, 1.3], spacing: 0.8, clump: 0.6 },
       { kinds: [["scree", 1]], zone: "foot", density: 0.04, size: [0.6, 1.3], spacing: 0.8, clump: 0.7 },
+      // Des blocs ont roulé plus loin : quelques-uns jusqu'au milieu du fond.
+      { kinds: [["boulder", 1]], zone: "floor", density: 0.009, size: [0.2, 0.75], spacing: 0.9, clump: 0.5 },
       { kinds: [["grasstuft", 1]], zone: "floor", density: 0.02, size: [0.5, 1.0], spacing: 0.8, clump: 0.7 },
       { kinds: [["juniper", 1]], zone: "rim", density: 0.008, size: [0.5, 1.0], spacing: 0.8 },
       { kinds: [["grasstuft", 1]], zone: "rim", density: 0.05, size: [0.5, 1.1], spacing: 0.7, clump: 0.7 },
@@ -338,6 +342,7 @@ export function applyBiome(map, biomeId, rand, { density = 1 } = {}) {
   map.props = map.props.filter((p) => !p.b);
   map.paths = (map.paths ?? []).filter((q) => !q.b);
   map.walls = (map.walls ?? []).filter((w) => !w.b);
+  map.cliffs = (map.cliffs ?? []).filter((c) => !c.b);
   if (map.waterData) map.waterData.currents = map.waterData.currents.filter((c) => !c.b);
   const biome = BIOME_BY_ID.get(biomeId);
   if (!biome) { map.biome = null; return 0; }
@@ -354,11 +359,32 @@ export function applyBiome(map, biomeId, rand, { density = 1 } = {}) {
 const ZONES = new WeakMap();
 
 /**
- * Canyon : un fond qui traverse la carte en serpentant (largeur floor, en cases), bordé de deux
- * parois à pic (largeur wall) ; le plateau au-dessus est le sol du biome. Le fond et les parois
- * ont leurs sols ; un mur suit le pied de chaque paroi (on ne l'escalade pas). Bords irréguliers :
- * le fond et les parois sont faits de taches le long de l'axe.
- * @returns {{floor, foot, rim}}  zones de semis (anneaux)
+ * Anneau rééchantillonné tous les `step` et lissé par moyenne glissante (±`half` points, `passes` fois).
+ * @param {[number, number][]} pts
+ */
+function smoothRing(pts, step, half, passes) {
+  const out = [];
+  for (let k = 0; k < pts.length; k++) {
+    const [ax, ay] = pts[k], [bx, by] = pts[(k + 1) % pts.length], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / step));
+    for (let i = 0; i < n; i++) out.push([ax + (bx - ax) * i / n, ay + (by - ay) * i / n]);
+  }
+  let cur = out;
+  for (let p = 0; p < passes; p++) {
+    const N = cur.length;
+    cur = cur.map((_, k) => {
+      let x = 0, y = 0;
+      for (let d = -half; d <= half; d++) { const q = cur[(k + d + N) % N]; x += q[0]; y += q[1]; }
+      return [x / (2 * half + 1), y / (2 * half + 1)];
+    });
+  }
+  return cur;
+}
+
+/**
+ * Canyon : un fond qui traverse la carte en serpentant (largeur floor, en cases), fait de taches le
+ * long d'un axe ; tout autour, le plateau (le sol du biome). Le bord du fond est le pied d'une
+ * falaise (cliff.js) qui monte vers le plateau sur `wall` cases, avec un mur Foundry au pied.
+ * @returns {{floor, foot, rim}}  zones de semis (anneaux) : le fond, le pied des parois, le plateau
  */
 function addCanyon(map, rand, c) {
   const W = map.width, H = map.height;
@@ -366,31 +392,26 @@ function addCanyon(map, rand, c) {
   const L = Math.hypot(W, H) / 2 + 6, off = (rand() - 0.5) * Math.min(W, H) * 0.2;
   const amp = 1 + rand() * 3, freq = 0.06 + rand() * 0.06, ph = rand() * 6.28;
   const fr = (c.floor[0] + rand() * (c.floor[1] - c.floor[0])) / 2, wr = c.wall[0] + rand() * (c.wall[1] - c.wall[0]);
-  let floor = [], mid = [], outer = [];
+  let floor = [];
   for (let s = -L; s <= L + 0.01; s += 1.6) {
     const side = off + amp * Math.sin(s * freq + ph), x = W / 2 + ca * s - sa * side, y = H / 2 + sa * s + ca * side;
-    const f = fr * (0.8 + rand() * 0.4);
-    const w = wr * (0.75 + rand() * 0.5), el = 0.85 + rand() * 0.15;
-    floor = poly.union(floor, [blob(x, y, f, rand, el)]);
-    // Paroi en deux bandes : l'à-pic (dans l'ombre) contre le fond, la corniche (au soleil) au-dessus.
-    mid = poly.union(mid, [blob(x, y, f + w * (0.45 + rand() * 0.15), rand, el)]);
-    outer = poly.union(outer, [blob(x, y, f + w, rand, el)]);
+    floor = poly.union(floor, [blob(x, y, fr * (0.8 + rand() * 0.4), rand, 0.85 + rand() * 0.15)]);
   }
-  const all = poly.rectRings(0, 0, W, H);
-  const inFloor = poly.intersection(floor, all);
-  M.paintArea(map, poly.intersection(poly.difference(outer, mid), all), `${c.cliff}top`);
-  M.paintArea(map, poly.intersection(poly.difference(mid, floor), all), c.cliff);
-  M.paintArea(map, inFloor, c.floorSoil);
-  // Murs au pied des parois : le contour du fond, sans ce qui sort de la carte.
+  // Contour adouci : les taches laissent des creux anguleux où une paroi se replierait sur elle-même.
+  floor = poly.normalizeRings(floor.map((ring) => poly.pointsRing(smoothRing(poly.ringPoints(ring), 0.4, 5, 2))));
+  const all = poly.rectRings(0, 0, W, H), inFloor = poly.intersection(floor, all);
+  // Le sol du fond passe un peu sous le pied : pas de plateau entre la paroi et le fond.
+  M.paintArea(map, poly.intersection(poly.offsetRings(floor, 0.4), all), c.floorSoil);
+  // Une falaise par contour du fond, qui monte vers l'extérieur (le plateau).
   for (const ring of floor) {
-    const pts = poly.ringPoints(ring).filter((_, k) => k % 2 === 0);
-    for (const piece of poly.clipPolyline(pts, true, all, { inside: true })) {
-      if (piece.length < 2) continue;
-      const w = M.addWall(map, piece.map(([x, y]) => ({ x, y })));
-      if (w) { w.b = 1; w.cliff = true; }
-    }
+    const pts = poly.ringPoints(ring);
+    if (pts.length < 3) continue;
+    const cliff = M.addCliff(map, pts.map(([x, y]) => ({ x, y })), { width: wr, side: poly.ringArea(ring) > 0 ? -1 : 1, rock: c.rock, closed: true, seed: Math.floor(rand() * 2 ** 31) });
+    if (cliff) cliff.b = 1;
   }
-  return { floor: inFloor, foot: poly.difference(inFloor, poly.offsetRings(inFloor, -2.5)), rim: poly.difference(all, outer) };
+  // La paroi déborde un peu de sa largeur (bord déchiqueté) : le plateau commence au-delà.
+  const face = poly.offsetRings(floor, wr * 1.35 + 0.6);
+  return { floor: inFloor, foot: poly.difference(inFloor, poly.offsetRings(inFloor, -2.5)), rim: poly.difference(all, face) };
 }
 
 /**

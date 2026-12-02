@@ -2,6 +2,7 @@
  * Rendu SVG d'une carte. Le même rendu sert à l'éditeur et à l'image exportée.
  * Coordonnées SVG en cases : une case = 1 unité.
  */
+import { renderCliffs } from "./cliff.js";
 import { TERRAINS, PROP_BY_ID, mulberry32, BIOME_SOILS } from "./catalog.js";
 import { groundTile } from "./ground-tiles.js";
 import { wallPoints, doorEnds } from "./model.js";
@@ -124,8 +125,9 @@ export function renderTerrains(map, prefix = "cad", { feather = true } = {}) {
       + (over ? `<path d="${d}" fill="${over}" stroke="${over}" stroke-width="${FEATHER * 2}" stroke-linejoin="round"/>` : "")
       + `</g>`;
   }
-  // Les bords fondus ne débordent pas hors de la carte.
-  return base || soft ? `<g clip-path="url(#${prefix}-clip)">${base}${soft}</g>` : "";
+  // Falaises par-dessus les sols. Les bords fondus ne débordent pas hors de la carte.
+  const cliffs = renderCliffs(map);
+  return base || soft || cliffs ? `<g clip-path="url(#${prefix}-clip)">${base}${soft}${cliffs}</g>` : "";
 }
 
 /* -------------------------------------------- */
