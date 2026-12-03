@@ -11,6 +11,7 @@
  *   length   : longueur des brins, en pixels pour une case de 100 px
  *   angle    : écart des brins autour du sens du vent, en degrés
  *   jitter   : désordre de la grille des brins (0 : grille régulière, 1 : très désordonnée)
+ *   soil     : animation des sols naturels (soil.js), de 0 (figés) à 1
  */
 import * as poly from "./poly.js";
 import { waterRings } from "./render.js";
@@ -18,11 +19,11 @@ import { propDef } from "./model.js";
 import { flattenNodes } from "./curves.js";
 import { WAVES, REF_PPC } from "./grass.js";
 
-export const WIND_DEFAULT = { dir: 40, strength: 0.6, waves: "mix", speed: 0.5, gap: 2.5, length: 24, angle: 25, jitter: 0 };
+export const WIND_DEFAULT = { dir: 40, strength: 0.6, waves: "mix", speed: 0.5, gap: 2.5, length: 24, angle: 25, jitter: 0, soil: 0.6 };
 
 /** Bornes des réglages. */
 export const WIND_LIMITS = {
-  strength: [0, 1], speed: [0.1, 3], gap: [1.5, 12], length: [4, 40], angle: [0, 70], jitter: [0, 1]
+  strength: [0, 1], speed: [0.1, 3], gap: [1.5, 12], length: [4, 40], angle: [0, 70], jitter: [0, 1], soil: [0, 1]
 };
 
 /** Niveaux d'effet, choisis par chaque joueur. */
@@ -40,7 +41,7 @@ export function normalizeWind(raw) {
     const n = Number(src[key]);
     out[key] = src[key] === null || src[key] === "" || !Number.isFinite(n) ? WIND_DEFAULT[key] : r3(Math.min(max, Math.max(min, n)));
   }
-  return { dir: out.dir, strength: out.strength, waves: out.waves, speed: out.speed, gap: out.gap, length: out.length, angle: out.angle, jitter: out.jitter };
+  return { dir: out.dir, strength: out.strength, waves: out.waves, speed: out.speed, gap: out.gap, length: out.length, angle: out.angle, jitter: out.jitter, soil: out.soil };
 }
 
 /* -------------------------------------------- */
@@ -70,8 +71,15 @@ export function propRings(map, p) {
  */
 export function grassZone(map) {
   // Les pointes des brins débordent de leur pied : marge d'une longueur de brin.
-  const tip = normalizeWind(map.wind).length / REF_PPC;
-  let zone = map.terrains?.grass ?? [];
+  return standingZone(map, map.terrains?.grass ?? [], normalizeWind(map.wind).length / REF_PPC);
+}
+
+/**
+ * Une zone de sol moins ce qui est posé dessus dans l'image de fond (eau, chemins, murs, pièces,
+ * objets), avec une marge `tip` (cases) : un calque animé ne doit pas passer par-dessus.
+ */
+export function standingZone(map, rings, tip) {
+  let zone = rings;
   if (!zone.length) return [];
   const cut = (rings) => { if (rings.length && zone.length) zone = poly.difference(zone, rings); };
   // Marges : la berge déborde de 0,3 case autour de l'eau, un brin un peu autour de son pied.

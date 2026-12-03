@@ -61,6 +61,7 @@ Un seul modèle de carte vectoriel pour toutes les échelles : monde, région, v
 - ✅ Jungle, tailles et densités réelles pour tous les biomes (0.2.2).
 - ✅ Plaine, collines et lande, montagne, haute montagne enneigée, taïga enneigée, désert, savane, canyons de grès et rocheux, vignoble, lavande, champs de blé, verger, bocage ; rivière d'un lieu de l'Atlas (0.2.11).
 - ✅ Falaises dessinées le long de leur bord, outil Falaise, canyons refaits (0.2.13).
+- ✅ Sols au vent, sans répétition visible de loin (0.2.13).
 - À venir : berges de rivière, mangrove, plaine rocheuse, garrigue, oasis.
 
 ## 0.2 — Palisade, Vellum, étages, zones retouchables

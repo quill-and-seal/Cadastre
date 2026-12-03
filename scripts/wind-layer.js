@@ -14,6 +14,7 @@ import { MODULE_ID, log } from "./constants.js";
 import { startLegacyGrass, stopLegacyGrass } from "./wind-layer-legacy.js";
 import { refreshTrees } from "./tree-layer.js";
 import { refreshWater } from "./water-layer.js";
+import { refreshSoil } from "./soil-layer.js";
 import { diagLine, diagLoaded, refreshDiagnostic } from "./diagnostic.js";
 import { normalizeWind, WIND_LEVELS } from "./wind.js";
 import {
@@ -48,7 +49,7 @@ export function registerWind() {
       3: "CADASTRE.Settings.WindLevels.3"
     },
     default: WIND_LEVELS.FULL,
-    onChange: () => { refresh(); refreshTrees(); }
+    onChange: () => { refresh(); refreshTrees(); refreshSoil(); }
   });
   game.settings.register(MODULE_ID, "grassRender", {
     name: "CADASTRE.Settings.GrassRender",

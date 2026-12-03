@@ -102,6 +102,7 @@ L'herbe est une grille très serrée de brins, de simples traits dessinés par l
 | Longueur des brins | 24 px | Pour une case de 100 px. |
 | Angle des brins | ± 25° | Écart des brins autour du sens du vent : ils se croisent et cachent le sol. |
 | Désordre de la grille | 0 % | |
+| Animation des sols naturels | 60 % | Force des sols au vent (voir plus bas). 0 : sols figés. |
 
 Dans l'éditeur, l'herbe est toujours dessinée ; le bouton vent de la barre du haut l'anime, et la souris y écarte l'herbe comme le ferait un jeton. L'image de la scène exportée contient la même herbe, figée.
 
@@ -115,6 +116,21 @@ Dans Foundry, chaque joueur choisit son niveau dans les réglages du module (**V
 | Complet (par défaut) | En plus, l'herbe s'écarte au passage des jetons et se redresse derrière eux. |
 
 Les brins animés ne s'affichent que de près (plus de 180 pixels d'écran par case) : de plus loin, ils s'effacent en fondu et laissent l'herbe figée de l'image de fond, la même, nette à tous les zooms avec Vellum. Le réglage **Mode diagnostic (performances)** affiche en haut à gauche les images par seconde, les gels, le temps de chargement, la mémoire graphique et, pour les arbres, l'herbe et l'eau, ce qui est dessiné et le temps de calcul par image. Les brins ne poussent que sur le sol **herbe**, jamais sur l'eau, les chemins, les pièces ni sous ce qui est posé (arbres, objets, tentes de ta bibliothèque). Une scène prend son vent à l'export ; une scène exportée avant la 0.1.7 doit être réexportée pour avoir la nouvelle herbe.
+
+### Sols au vent
+
+Les sols naturels bougent aussi, avec les mêmes rafales que l'herbe :
+
+| Sols | Ce qui bouge |
+|---|---|
+| Blé | Les épis ploient et frémissent, des vagues claires courent sur le champ. |
+| Désert, sable, neige | De petits grains se détachent du haut des rides et voyagent doucement avec le vent (blancs sur la neige). |
+| Litière, aiguilles, jungle | Le tapis frémit, une feuille (une aiguille) glisse de temps en temps un peu plus loin. |
+| Savane, lande | Les herbes sèches ploient un peu ; un peu de poussière au ras du sol. |
+| Terre, gravier, éboulis, grès | Un peu de poussière au ras du sol pendant les rafales. |
+| Boue | De petits reflets d'humidité s'allument et s'éteignent (sans vent). |
+
+Dalles, plancher, pavés, roche et falaises ne bougent pas. Le calque redessine ces sols par-dessus l'image de fond sans que leur tuile se répète visiblement de loin ; les grains, feuilles et reflets s'effacent quand on dézoome (et ne sont plus calculés). Ils ne passent jamais sur l'eau, les chemins, les pièces, les objets posés ni les parois des falaises. Le niveau de chaque joueur (**Vent dans l'herbe et les sols**) vaut aussi pour eux : **Aucun** les fige, **Léger** garde le mouvement d'ensemble sans grains, feuilles ni reflets. Dans l'éditeur, le bouton vent les anime. Une scène exportée avant la 0.2.13 doit être réexportée.
 
 Le réglage **Herbe : rendu** permet de revenir à l'herbe d'avant les optimisations (**Comme en 0.1.8** : brins en rectangles, vent calculé pour chaque brin, tous les brins dessinés même de loin). Plus lourd ; il vaut aussi pour l'éditeur (à rouvrir) et l'image exportée.
 

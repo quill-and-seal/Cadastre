@@ -8,9 +8,9 @@ import { rectNodes } from "../scripts/curves.js";
 
 test("réglages du vent : valeurs par défaut et bornes", () => {
   assert.deepEqual(normalizeWind(null), WIND_DEFAULT);
-  assert.deepEqual(WIND_DEFAULT, { dir: 40, strength: 0.6, waves: "mix", speed: 0.5, gap: 2.5, length: 24, angle: 25, jitter: 0 });
+  assert.deepEqual(WIND_DEFAULT, { dir: 40, strength: 0.6, waves: "mix", speed: 0.5, gap: 2.5, length: 24, angle: 25, jitter: 0, soil: 0.6 });
   const w = normalizeWind({ dir: -90, strength: 3, waves: "tornade", speed: 0, gap: 100, length: 1, angle: 200, jitter: -1 });
-  assert.deepEqual(w, { dir: 270, strength: 1, waves: "mix", speed: 0.1, gap: 12, length: 4, angle: 70, jitter: 0 });
+  assert.deepEqual(w, { dir: 270, strength: 1, waves: "mix", speed: 0.1, gap: 12, length: 4, angle: 70, jitter: 0, soil: 0.6 });
   assert.equal(normalizeWind({ dir: 0 }).dir, 0);
   // Cartes d'avant la 0.1.7 : direction et force gardées, le reste par défaut.
   const old = normalizeWind({ dir: 90, strength: 0.3, gusts: 0.5, density: 45 });

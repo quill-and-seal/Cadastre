@@ -25,6 +25,7 @@ import {
 import { mergeAssets } from "./library.js";
 import { registerWater } from "./water-layer.js";
 import { registerWind } from "./wind-layer.js";
+import { registerSoil } from "./soil-layer.js";
 import { registerTrees } from "./tree-layer.js";
 import { registerSun, setSunTime, sunState } from "./sun.js";
 import { registerShade } from "./shade-layer.js";
@@ -40,7 +41,7 @@ import * as model from "./model.js";
 
 Hooks.once("init", () => {
   // Chaque partie s'enregistre à part : si l'une échoue, les autres (eau, vent) restent actives.
-  for (const [name, register] of [["bibliothèque", registerLibrarySettings], ["eau", registerWater], ["vent", registerWind], ["soleil", registerSun], ["ombres", registerShade], ["arbres", registerTrees], ["lucioles", registerFireflies], ["fond", registerBackground], ["diagnostic", registerDiagnostic], ["atlas", registerAtlas], ["synchro", registerSync]]) {
+  for (const [name, register] of [["bibliothèque", registerLibrarySettings], ["eau", registerWater], ["vent", registerWind], ["sols", registerSoil], ["soleil", registerSun], ["ombres", registerShade], ["arbres", registerTrees], ["lucioles", registerFireflies], ["fond", registerBackground], ["diagnostic", registerDiagnostic], ["atlas", registerAtlas], ["synchro", registerSync]]) {
     try {
       register();
     } catch (error) {

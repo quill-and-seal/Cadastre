@@ -12,6 +12,7 @@ import { bladeField as bladeFieldLegacy } from "./grass-legacy.js";
 import { paintStillGrass as paintStillGrassLegacy } from "./grass-gl-legacy.js";
 import { legacyGrass } from "./wind-layer.js";
 import { waterFlag, buildField, normalizeWater } from "./water.js";
+import { soilFlag } from "./soil.js";
 import { paintStillWater } from "./water-gl.js";
 import { buildWallData, textureScale } from "./walls.js";
 import { isEmpty } from "./model.js";
@@ -324,6 +325,10 @@ export async function exportMap(map, { scene = null, sourceId = null } = {}) {
   const wind = windFlag(map);
   if (wind) await scene.setFlag(MODULE_ID, "wind", wind);
   else if (scene.getFlag(MODULE_ID, "wind")) await scene.unsetFlag(MODULE_ID, "wind");
+  // Sols naturels au vent : animés par leur calque (soil-layer.js).
+  const soil = soilFlag(map);
+  if (soil) await scene.setFlag(MODULE_ID, "soil", soil);
+  else if (scene.getFlag(MODULE_ID, "soil")) await scene.unsetFlag(MODULE_ID, "soil");
   // Arbres générés : animés par le calque du module (tree-layer.js).
   if (tilesFlag) await scene.setFlag(MODULE_ID, "tiles", tilesFlag);
   else if (scene.getFlag(MODULE_ID, "tiles")) await scene.unsetFlag(MODULE_ID, "tiles");

@@ -214,6 +214,7 @@
       "WindLength": "Blade length (100 px cell)",
       "WindAngle": "Blade angle",
       "WindJitter": "Grid disorder",
+      "WindSoil": "Natural ground animation (grains, leaves, wheat)",
       "Water": "Water",
       "WaterTexture": "Default water type",
       "WaterTextures": {
@@ -428,11 +429,11 @@
       "BadJson": "Unreadable list file."
     },
     "Settings": {
-      "WindLevel": "Wind in the grass",
-      "WindLevelHint": "In scenes exported by Cadastre. Per-player setting: lower it on a low-end computer.",
+      "WindLevel": "Wind in grass and ground",
+      "WindLevelHint": "In scenes exported by Cadastre: grass, wheat, sand, leaf litter… Per-player setting: lower it on a weaker computer.",
       "WindLevels": {
-        "0": "None (still grass)",
-        "1": "Light (fewer animated blades)",
+        "0": "None (still grass and ground)",
+        "1": "Light (fewer animated blades, ground without grains or leaves)",
         "2": "Animated blades",
         "3": "Full (grass parts around tokens)"
       },

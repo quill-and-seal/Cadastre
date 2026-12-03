@@ -17,6 +17,7 @@ import { WindPreview } from "./wind-preview.js";
 import { WindPreviewLegacy } from "./wind-preview-legacy.js";
 import { legacyGrass } from "./wind-layer.js";
 import { WaterPreview } from "./water-preview.js";
+import { SoilPreview } from "./soil-preview.js";
 import { normalizeWater, WATER_TEXTURES } from "./water.js";
 import { WATER_TYPES, paintDepth, paintZone, paintCalm, addCurrent, eraseCurrents, currentSamples, CURRENT_SPEED } from "./water-data.js";
 import { normalizeWind } from "./wind.js";
@@ -32,7 +33,8 @@ const WIND_FIELDS = [
   ["windGap", "gap", 1.5, 12, 0.5, (v) => `${v} px`],
   ["windLength", "length", 4, 40, 1, (v) => `${v} px`],
   ["windAngle", "angle", 0, 70, 1, (v) => `± ${v}°`],
-  ["windJitter", "jitter", 0, 1, 0.05, pct]
+  ["windJitter", "jitter", 0, 1, 0.05, pct],
+  ["windSoil", "soil", 0, 1, 0.05, pct]
 ];
 
 /** Réglages de l'eau dans le panneau Carte. */
@@ -181,6 +183,8 @@ export class MapEditor {
     const refreshed = refreshMapAssets(this.map, this.library);
 
     this._build();
+    // Sols au vent d'abord : leur canevas passe sous celui de l'eau.
+    this.soilPreview = new SoilPreview(this);
     this.waterPreview = new WaterPreview(this);
     // Herbe « comme en 0.1.8 » si ce joueur l'a choisie dans les réglages du module.
     this.windPreview = legacyGrass() ? new WindPreviewLegacy(this) : new WindPreview(this);
@@ -377,6 +381,7 @@ export class MapEditor {
     if (this._treeRedraw) clearTimeout(this._treeRedraw);
     this.windPreview?.destroy();
     this.waterPreview?.destroy();
+    this.soilPreview?.destroy();
     for (const [target, type, fn, opts] of this._listeners) target.removeEventListener(type, fn, opts);
     this._listeners = [];
     if (this._frame) cancelAnimationFrame(this._frame);
@@ -426,6 +431,7 @@ export class MapEditor {
     if (!this.animateWater) this.el.svg.pauseAnimations?.();
     this.windPreview?.invalidate();
     this.waterPreview?.invalidate();
+    this.soilPreview?.invalidate();
     this._renderProps();
     this.el.walls.innerHTML = renderWalls(map, "editor", prefix);
     this.el.grid.style.display = this.showGrid ? "" : "none";

@@ -214,6 +214,7 @@
       "WindLength": "Longueur des brins (case de 100 px)",
       "WindAngle": "Angle des brins",
       "WindJitter": "Désordre de la grille",
+      "WindSoil": "Animation des sols naturels (grains, feuilles, blé)",
       "Water": "Eau",
       "WaterTexture": "Type d'eau par défaut",
       "WaterTextures": {
@@ -428,11 +429,11 @@
       "BadJson": "Fichier de liste illisible."
     },
     "Settings": {
-      "WindLevel": "Vent dans l'herbe",
-      "WindLevelHint": "Dans les scènes exportées par Cadastre. Réglage propre à chaque joueur : baisse-le sur un ordinateur peu puissant.",
+      "WindLevel": "Vent dans l'herbe et les sols",
+      "WindLevelHint": "Dans les scènes exportées par Cadastre : herbe, blé, sable, litière… Réglage propre à chaque joueur : baisse-le sur un ordinateur peu puissant.",
       "WindLevels": {
-        "0": "Aucun (herbe figée)",
-        "1": "Léger (moins de brins animés)",
+        "0": "Aucun (herbe et sols figés)",
+        "1": "Léger (moins de brins animés, sols sans grains ni feuilles)",
         "2": "Brins animés",
         "3": "Complet (l'herbe s'écarte au passage des jetons)"
       },
