@@ -280,4 +280,6 @@ cadastre.model;                    // fonctions du modèle de carte
 
 ## Licence
 
-MIT. Cadastre embarque une partie de [Clipper2](https://github.com/AngusJohnson/Clipper2) (portage [clipper2-js](https://github.com/IRobot1/clipper2-ts)) pour les opérations sur les zones, sous licence Boost : voir `scripts/vendor/clipper2.LICENSE.txt`.
+GPL-3.0 (voir `LICENSE`). Jusqu'à la version 0.2.13, Cadastre était sous licence MIT ; il passe en GPL-3.0 parce que son générateur de villes (`scripts/city/`) est un portage JavaScript de [TownGeneratorOS](https://github.com/watabou/TownGeneratorOS) de watabou, lui-même sous GPL-3.0. Merci à watabou.
+
+Cadastre embarque une partie de [Clipper2](https://github.com/AngusJohnson/Clipper2) (portage [clipper2-js](https://github.com/IRobot1/clipper2-ts)) pour les opérations sur les zones, sous licence Boost : voir `scripts/vendor/clipper2.LICENSE.txt`.

@@ -8,6 +8,8 @@
   - Temple, auberge avec cuisine, forge, maison commune près de la place ; puits et étals ; potagers derrière une partie des maisons ; **arbres dans les cours**.
   - **Champs** en parcelles autour (blé, terre cultivée en rangs, prés), puis le biome au-delà, sans grands arbres collés aux maisons.
   - Réglages : type, taille, nombre de routes, enceinte, maisons en bois, pierre ou mélange, mobilier oui / non, biome. Générer remplace le contenu de la carte (Ctrl+Z pour revenir) et l'agrandit au besoin (jusqu'à 200 × 160 cases pour un bourg).
+- **Ville** (nouveau type de l'outil Agglomération) : portage en JavaScript du générateur de villes de **watabou** ([TownGeneratorOS](https://github.com/watabou/TownGeneratorOS)). La ville se découpe en quartiers (artisans, marchands, patriciens, faubourgs, parcs…) autour d'une place du marché (fontaine ou statue, étals), avec cathédrale, parfois une citadelle, une **muraille** à tours et portes (ou une palissade, ou rien), des rues pavées, des centaines de maisons fermées avec porte, et des champs au-delà des murs. Le réglage Taille donne plus ou moins de quartiers ; la carte grandit jusqu'à 300 × 300 cases.
+- **Licence** : Cadastre passe de MIT à **GPL-3.0**, la licence du code de watabou dont la ville est tirée. Merci à watabou.
 - Cartes jusqu'à **300 × 300 cases** (450 m), au lieu de 120.
 - Plus rapide : la zone de semis d'un biome n'est plus recalculée plusieurs fois, et les murs d'une carte qui en a beaucoup sont réunis d'un coup (biome, remplissage d'une pièce).
 

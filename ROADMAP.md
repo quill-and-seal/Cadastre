@@ -88,7 +88,7 @@ Un seul modèle de carte vectoriel pour toutes les échelles : monde, région, v
 - ✅ Hameau, village, bourg à l'échelle des battlemaps : ovale, ruelles, place, maisons avec murs et portes, bâtiments spéciaux, cours arborées, enceinte avec tours, champs autour ; cartes jusqu'à 300 cases (0.2.14).
 - Grandes villes : carte « plan » à plus grande échelle, chaque bâtiment ouvre sa carte battlemap.
 - Lieux de l'Atlas générés en village.
-- Quartiers en Voronoï, réseau de rues, emprises de bâtiments.
+- ✅ Quartiers en Voronoï, réseau de rues, emprises de bâtiments, muraille et portes : type « Ville », portage du générateur de watabou (0.2.14).
 - Un bâtiment s'ouvre en carte d'intérieur (étages compris).
 
 ## 0.5 — Régions et monde

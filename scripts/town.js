@@ -20,8 +20,9 @@ import { applyBiome, BIOME_BY_ID } from "./biomes.js";
 import { TREE_PREFIX, TREE_BY_TYPE } from "./trees.js";
 import { rowSegments, parcels } from "./farm.js";
 import { MAX_CELLS as MAX } from "./constants.js";
+import { cityToMap } from "./city/to-map.js";
 
-export const SETTLEMENT_KINDS = ["hamlet", "village", "bourg"];
+export const SETTLEMENT_KINDS = ["hamlet", "village", "bourg", "city"];
 export const ENCLOSURES = ["none", "palisade", "wall"];
 export const MATERIALS = ["wood", "stone", "mix"];
 /** Biomes proposés autour : ceux qui ne redessinent pas la carte (parcelles, canyons, marais). */
@@ -62,6 +63,7 @@ const SPECIALS = {
 
 /** Réglages par défaut d'un type (routes, enceinte) pour le panneau. */
 export function settlementDefaults(kind) {
+  if (kind === "city") return { roads: 3, enclosure: "wall" };
   const k = KINDS[kind] ?? KINDS.village;
   return { roads: k.roads, enclosure: k.enclosure ?? "none" };
 }
@@ -216,6 +218,15 @@ const ovalDist = (ov, x, y) => {
  * @returns {{houses:number, specials:string[], gates:number, width:number, height:number}}
  */
 export function generateSettlement(map, rand, o = {}) {
+  // Ville : le modèle porté de TownGeneratorOS (quartiers, rues, muraille, citadelle).
+  if (o.kind === "city") {
+    clearMap(map);
+    const size = Math.min(1.5, Math.max(0.5, Number(o.size) || 1));
+    return cityToMap(map, 1 + Math.floor(rand() * 2147483000), {
+      patches: Math.round(15 * size), walls: o.enclosure ? o.enclosure !== "none" : undefined, palisade: o.enclosure === "palisade",
+      biome: o.biome === null || o.biome === "" ? null : TOWN_BIOMES.includes(o.biome) ? o.biome : "plains", material: o.material, grow: o.grow, density: o.density
+    });
+  }
   const kind = KINDS[o.kind] ? o.kind : "village", K = KINDS[kind];
   const size = Math.min(1.5, Math.max(0.5, Number(o.size) || 1));
   const material = MATERIALS.includes(o.material) ? o.material : "mix";
