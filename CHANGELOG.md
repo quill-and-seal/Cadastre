@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.14
+
+- **Outil Agglomération** (touche **V**) : génère un **hameau**, un **village** ou un **bourg** à l'échelle des battlemaps (1 case = 1,5 m). Routes courbes depuis une place, ruelles, maisons tournées vers la rue (vraies pièces : sol, murs, porte), temple, auberge (avec cuisine), forge, maison commune, puits et étals sur la place, potagers derrière les maisons, enceinte en palissade ou muraille avec une porte sur chaque route, biome autour (sans grands arbres collés aux maisons). Réglages : type, taille, nombre de routes, enceinte, maisons en bois, pierre ou mélange, mobilier oui / non, biome. Générer remplace le contenu de la carte (Ctrl+Z pour revenir) et l'agrandit à la taille conseillée.
+
 ## 0.2.13
 
 - **Sols au vent** : les sols naturels bougent avec les mêmes rafales que l'herbe. Blé : épis qui ploient, vagues claires. Désert, sable, neige : de petits grains se détachent des crêtes des rides et voyagent doucement. Litière, aiguilles, jungle : le tapis frémit, une feuille glisse de temps en temps. Savane, lande : herbes sèches qui ploient, un peu de poussière ; terre, gravier, éboulis, grès : un peu de poussière. Boue : reflets d'humidité. Les dalles, planchers, pavés, roches et falaises ne bougent pas.

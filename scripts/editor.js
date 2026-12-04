@@ -7,6 +7,7 @@ import { TREES, TREE_PREFIX, TREE_BY_TYPE, pickTreeKind, treeRadius } from "./tr
 import { treeSprites } from "./tree-sprites.js";
 import { BIOMES, sowBiome, applyBiome, pruneBiome, clearCliffFaces } from "./biomes.js";
 import { onGroundTile } from "./ground-tiles.js";
+import { generateSettlement, settlementDefaults, SETTLEMENT_KINDS, ENCLOSURES, MATERIALS, TOWN_BIOMES } from "./town.js";
 import * as M from "./model.js";
 import * as P from "./poly.js";
 import { flattenNodes, rectNodes, ellipseNodes, smoothNodes, rdp, cleanNode, polylineLength } from "./curves.js";
@@ -69,6 +70,7 @@ export const TOOLS = [
   { id: "prop", icon: "fa-chair", key: "7" },
   { id: "trees", icon: "fa-tree", key: "0" },
   { id: "biome", icon: "fa-seedling", key: "b" },
+  { id: "town", icon: "fa-house-chimney", key: "v" },
   { id: "eraser", icon: "fa-eraser", key: "8" }
 ];
 /** Couleurs des types d'eau dans la palette (bord, large). */
@@ -155,6 +157,14 @@ export class MapEditor {
       biome: "broadleaf",
       biomeRadius: 3,
       biomeDensity: 1,
+      // Outil Agglomération : type, taille, routes, enceinte, matériau, mobilier, biome autour.
+      townKind: "village",
+      townSize: 1,
+      townRoads: "3",
+      townEnclosure: "none",
+      townMaterial: "mix",
+      townFurnish: "1",
+      townBiome: "plains",
       doorWidth: 1,
       doorKind: "door",
       propType: PROPS[0].id,
@@ -760,6 +770,24 @@ export class MapEditor {
           + (this.map.biome ? `<button type="button" data-action="biome-clear" class="cad-danger"><i class="fa-solid fa-xmark"></i> ${esc(t("CADASTRE.Panel.BiomeClear"))}</button>` : "") + `</div>`
           + title("CADASTRE.Panel.BiomeBrush") + slider("biomeRadius", o.biomeRadius, 0.5, 10, 0.25);
         break;
+      case "town": {
+        const biomes = ["", ...TOWN_BIOMES].map((id) => {
+          const b = BIOMES.find((x) => x.id === id);
+          return `<button type="button" data-opt="townBiome" data-val="${id}" class="${o.townBiome === id ? "active" : ""}">`
+            + (b ? `<svg viewBox="0 0 2 2"><rect width="2" height="2" fill="url(#${this.prefix}-t-${b.soil})"/><circle cx="1.25" cy="0.8" r="0.55" fill="${b.swatch[1]}" stroke="#13221a" stroke-width="0.06"/></svg>` : `<span class="cad-thumb cad-none"></span>`)
+            + `<span>${esc(t(b ? `CADASTRE.Biomes.${id}` : "CADASTRE.Town.NoBiome"))}</span></button>`;
+        }).join("");
+        html = title("CADASTRE.Town.Kind") + segmented("townKind", SETTLEMENT_KINDS, "CADASTRE.Town.Kinds")
+          + title("CADASTRE.Town.Size") + slider("townSize", o.townSize, 0.5, 1.5, 0.1)
+          + title("CADASTRE.Town.Roads") + segmented("townRoads", ["1", "2", "3", "4"], "CADASTRE.Town.RoadCount")
+          + title("CADASTRE.Town.Enclosure") + segmented("townEnclosure", ENCLOSURES, "CADASTRE.Town.Enclosures")
+          + title("CADASTRE.Town.Material") + segmented("townMaterial", MATERIALS, "CADASTRE.Town.Materials")
+          + title("CADASTRE.Town.Furnish") + segmented("townFurnish", ["1", "0"], "CADASTRE.Town.YesNo")
+          + title("CADASTRE.Town.Biome") + `<div class="cad-swatches">${biomes}</div>`
+          + `<p class="cad-note">${esc(t("CADASTRE.Town.Note"))}</p>`
+          + `<div class="cad-row"><button type="button" data-action="town-generate"><i class="fa-solid fa-wand-magic-sparkles"></i> ${esc(t("CADASTRE.Town.Generate"))}</button></div>`;
+        break;
+      }
       case "trees": {
         const kinds = ["mix", ...TREES.map((x) => x.id)];
         html = title("CADASTRE.Panel.TreeKind") + `<div class="cad-swatches cad-props">${kinds.map((k) => {
@@ -1187,6 +1215,12 @@ export class MapEditor {
     if (b.dataset.tool) return this._setTool(b.dataset.tool);
     if (b.dataset.opt) {
       this.opts[b.dataset.opt] = b.dataset.opt === "pathFlow" ? Number(b.dataset.val) : b.dataset.val;
+      // Un type d'agglomération ramène ses routes et son enceinte habituelles.
+      if (b.dataset.opt === "townKind") {
+        const d = settlementDefaults(b.dataset.val);
+        this.opts.townRoads = String(d.roads);
+        this.opts.townEnclosure = d.enclosure;
+      }
       if (["wallMode", "shapeMode", "pathMode", "cliffMode", "waterMode", "waterExtent"].includes(b.dataset.opt)) this.pen = null;
       this._renderPanel();
       return this._renderOverlay();
@@ -1242,6 +1276,21 @@ export class MapEditor {
         }
         else this.map.cliffs = this.map.cliffs.filter((c) => c !== last);
         this._commit(true);
+        return this._renderPanel();
+      }
+      case "town-generate": {
+        // Remplace le contenu de la carte (annulable) ; la carte grandit jusqu'à la taille conseillée.
+        const o = this.opts;
+        this._begin();
+        const res = generateSettlement(this.map, mulberry32((Date.now() ^ (Math.random() * 2 ** 32)) >>> 0), {
+          kind: o.townKind, size: o.townSize, roads: Number(o.townRoads), enclosure: o.townEnclosure,
+          material: o.townMaterial, furnish: o.townFurnish === "1", biome: o.townBiome || null
+        });
+        this.selection = null;
+        this._commit(true, { full: true });
+        this._syncMapFields();
+        this.fit();
+        globalThis.ui?.notifications?.info?.(this.t("CADASTRE.Town.Done", { houses: res.houses, specials: res.specials.length }));
         return this._renderPanel();
       }
       case "biome-apply":
