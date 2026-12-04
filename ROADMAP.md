@@ -85,7 +85,7 @@ Un seul modèle de carte vectoriel pour toutes les échelles : monde, région, v
 
 ## 0.4 — Villes et villages
 
-- ✅ Hameau, village, bourg à l'échelle des battlemaps : routes, place, maisons avec murs et portes, bâtiments spéciaux, jardins, enceinte (0.2.14).
+- ✅ Hameau, village, bourg à l'échelle des battlemaps : ovale, ruelles, place, maisons avec murs et portes, bâtiments spéciaux, cours arborées, enceinte avec tours, champs autour ; cartes jusqu'à 300 cases (0.2.14).
 - Grandes villes : carte « plan » à plus grande échelle, chaque bâtiment ouvre sa carte battlemap.
 - Lieux de l'Atlas générés en village.
 - Quartiers en Voronoï, réseau de rues, emprises de bâtiments.

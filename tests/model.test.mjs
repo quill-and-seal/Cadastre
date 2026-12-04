@@ -13,7 +13,7 @@ const area = (map, id) => totalArea(map.terrains[id] ?? []);
 
 test("une carte neuve est vide et bornée", () => {
   const map = createMap({ width: 1000, height: -3, gridSize: 7 });
-  assert.equal(map.width, 120);
+  assert.equal(map.width, 300);
   assert.equal(map.height, 4);
   assert.equal(map.gridSize, 50);
   assert.ok(isEmpty(map));

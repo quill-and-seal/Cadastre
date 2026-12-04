@@ -655,7 +655,7 @@
       },
       "Biome": "Surroundings",
       "NoBiome": "Nothing",
-      "Note": "Generating replaces everything on the map (Ctrl+Z to undo) and enlarges it if needed: hamlet 60 × 50 squares, village 96 × 80, market town 120 × 120. Each click gives a new settlement.",
+      "Note": "Generating replaces everything on the map (Ctrl+Z to undo) and enlarges it if needed: about 110 × 90 squares for a hamlet, 180 × 145 for a village, 200 × 160 for a market town (1 square = 1.5 m). The settlement fits in an oval (its enclosure, if any), with lanes, trees in the yards and fields around. Each click gives a new settlement.",
       "Generate": "Generate settlement",
       "Done": "Settlement generated: {houses} houses and {specials} special buildings."
     }

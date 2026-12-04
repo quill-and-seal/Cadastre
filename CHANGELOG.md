@@ -2,7 +2,14 @@
 
 ## 0.2.14
 
-- **Outil Agglomération** (touche **V**) : génère un **hameau**, un **village** ou un **bourg** à l'échelle des battlemaps (1 case = 1,5 m). Routes courbes depuis une place, ruelles, maisons tournées vers la rue (vraies pièces : sol, murs, porte), temple, auberge (avec cuisine), forge, maison commune, puits et étals sur la place, potagers derrière les maisons, enceinte en palissade ou muraille avec une porte sur chaque route, biome autour (sans grands arbres collés aux maisons). Réglages : type, taille, nombre de routes, enceinte, maisons en bois, pierre ou mélange, mobilier oui / non, biome. Générer remplace le contenu de la carte (Ctrl+Z pour revenir) et l'agrandit à la taille conseillée.
+- **Outil Agglomération** (touche **V**) : génère un **hameau** (5 à 9 maisons), un **village** (55 à 80 maisons) ou un **bourg** (120 à 170 maisons) à l'échelle des battlemaps (1 case = 1,5 m).
+  - Le village tient dans un **ovale**, entouré si on le veut d'une **palissade** ou d'une **muraille** (bande de pierre, tours rondes, une porte sur chaque route ou ruelle qui la traverse).
+  - Routes courbes depuis une place, **ruelles** en réseau à peu près en damier, maisons tournées vers la rue (vraies pièces : sol, murs, porte), mobilier en option.
+  - Temple, auberge avec cuisine, forge, maison commune près de la place ; puits et étals ; potagers derrière une partie des maisons ; **arbres dans les cours**.
+  - **Champs** en parcelles autour (blé, terre cultivée en rangs, prés), puis le biome au-delà, sans grands arbres collés aux maisons.
+  - Réglages : type, taille, nombre de routes, enceinte, maisons en bois, pierre ou mélange, mobilier oui / non, biome. Générer remplace le contenu de la carte (Ctrl+Z pour revenir) et l'agrandit au besoin (jusqu'à 200 × 160 cases pour un bourg).
+- Cartes jusqu'à **300 × 300 cases** (450 m), au lieu de 120.
+- Plus rapide : la zone de semis d'un biome n'est plus recalculée plusieurs fois, et les murs d'une carte qui en a beaucoup sont réunis d'un coup (biome, remplissage d'une pièce).
 
 ## 0.2.13
 

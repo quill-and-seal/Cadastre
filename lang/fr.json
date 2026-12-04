@@ -655,7 +655,7 @@
       },
       "Biome": "Autour",
       "NoBiome": "Rien",
-      "Note": "Générer remplace tout le contenu de la carte (Ctrl+Z pour revenir) et l'agrandit au besoin : hameau 60 × 50 cases, village 96 × 80, bourg 120 × 120. Chaque clic donne une nouvelle agglomération.",
+      "Note": "Générer remplace tout le contenu de la carte (Ctrl+Z pour revenir) et l'agrandit au besoin : environ 110 × 90 cases pour un hameau, 180 × 145 pour un village, 200 × 160 pour un bourg (1 case = 1,5 m). Le village tient dans un ovale (son enceinte, s'il en a une), avec des ruelles, des arbres dans les cours et des champs autour. Chaque clic donne une nouvelle agglomération.",
       "Generate": "Générer l'agglomération",
       "Done": "Agglomération générée : {houses} maisons et {specials} bâtiments spéciaux."
     }

@@ -356,11 +356,14 @@ export function applyBiome(map, biomeId, rand, { density = 1 } = {}) {
   if (!biome) { map.biome = null; return 0; }
   map.biome = { id: biome.id, density };
   if (biome.canyon) ZONES.set(map, addCanyon(map, rand, biome.canyon));
-  addGrass(map, biomeArea(map), biome, rand);
+  // La zone ne change qu'avec les parcelles (chemins) et les flaques (eau) : calculée une fois sinon.
+  let area = biomeArea(map);
+  addGrass(map, area, biome, rand);
   // Les parcelles (blé…) se peignent par-dessus l'herbe des bordures.
-  if (biome.farm) ZONES.set(map, addFarm(map, rand, biome.farm));
-  addPuddles(map, biomeArea(map), biome, rand, density);
-  const count = sowLayers(map, biomeArea(map), biome, rand, density, true, null);
+  if (biome.farm) { ZONES.set(map, addFarm(map, rand, biome.farm)); area = biomeArea(map); }
+  addPuddles(map, area, biome, rand, density);
+  if (biome.puddles) area = biomeArea(map);
+  const count = sowLayers(map, area, biome, rand, density, true, null);
   return count - clearCliffFaces(map, map.cliffs);
 }
 
