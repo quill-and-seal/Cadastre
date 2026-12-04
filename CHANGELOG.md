@@ -11,6 +11,7 @@
 - **Ville** (nouveau type de l'outil Agglomération) : portage en JavaScript du générateur de villes de **watabou** ([TownGeneratorOS](https://github.com/watabou/TownGeneratorOS)). La ville se découpe en quartiers (artisans, marchands, patriciens, faubourgs, parcs…) autour d'une place du marché (fontaine ou statue, étals), avec cathédrale, parfois une citadelle, une **muraille** à tours et portes (ou une palissade, ou rien), des rues pavées, des centaines de maisons fermées avec porte, et des champs au-delà des murs. Le réglage Taille donne plus ou moins de quartiers ; la carte grandit jusqu'à 300 × 300 cases.
 - **Licence** : Cadastre passe de MIT à **GPL-3.0**, la licence du code de watabou dont la ville est tirée. Merci à watabou.
 - Cartes jusqu'à **300 × 300 cases** (450 m), au lieu de 120.
+- Bibliothèque de géométrie (Clipper2) remplacée par le portage **clipper2-ts 3.0** : l'ancien pouvait tourner sans fin sur des cartes très chargées (grandes villes) et figer l'éditeur. Les opérations sur les zones sont aussi plus rapides.
 - Plus rapide : la zone de semis d'un biome n'est plus recalculée plusieurs fois, et les murs d'une carte qui en a beaucoup sont réunis d'un coup (biome, remplissage d'une pièce).
 
 ## 0.2.13
