@@ -68,7 +68,7 @@ export function cityToMap(map, seed, o = {}) {
     if (ward.kind === "market") { market(map, ward, to, rng); specials.add("market"); continue; }
     for (const b of ward.geometry) {
       if (b.length < 3 || Math.abs(G.square(b)) < 1.5 || !inMap(b)) continue;
-      const shape = G.shrinkEq(b, 0.3);
+      const shape = G.shrinkEq(b, 0.12);
       if (!shape || shape.length < 3 || Math.abs(G.square(shape)) < 1) continue;
       const pts = shape.map(to);
       const material = STONE_WARDS.has(ward.kind) ? "stone" : o.material === "stone" ? "stone" : o.material === "wood" ? "wood" : rng.bool(0.65) ? "wood" : "stone";

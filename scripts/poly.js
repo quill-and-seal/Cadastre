@@ -5,7 +5,16 @@
  * en cases. Règle de remplissage « non nul » : les trous tournent dans l'autre sens,
  * comme les rend Clipper2.
  */
-import { Clipper, Paths64, Path64, Point64, FillRule } from "./vendor/clipper2.js";
+import { Clipper as C2, FillRule } from "./vendor/clipper2.js";
+
+/* Chemins Clipper2 : tableaux de points entiers { x, y }. */
+const Paths64 = Array, Path64 = Array;
+class Point64 { constructor(x, y) { this.x = Math.round(x); this.y = Math.round(y); } }
+const Clipper = {
+  Union: (a, b, rule) => C2.union(a, b, rule),
+  Difference: (a, b, rule) => C2.difference(a, b, rule),
+  Intersect: (a, b, rule) => C2.intersect(a, b, rule)
+};
 import { rdp, round3 } from "./curves.js";
 
 /** Clipper2 travaille en entiers : 1 case = 1000 unités, soit une précision de 0,001 case. */
