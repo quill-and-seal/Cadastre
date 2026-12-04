@@ -779,7 +779,8 @@ export class MapEditor {
         }).join("");
         html = title("CADASTRE.Town.Kind") + segmented("townKind", SETTLEMENT_KINDS, "CADASTRE.Town.Kinds")
           + title("CADASTRE.Town.Size") + slider("townSize", o.townSize, 0.5, 1.5, 0.1)
-          + title("CADASTRE.Town.Roads") + segmented("townRoads", ["1", "2", "3", "4"], "CADASTRE.Town.RoadCount")
+          // La ville (watabou) trace ses rues elle-même : pas de choix du nombre de routes.
+          + (o.townKind === "city" ? "" : title("CADASTRE.Town.Roads") + segmented("townRoads", ["1", "2", "3", "4"], "CADASTRE.Town.RoadCount"))
           + title("CADASTRE.Town.Enclosure") + segmented("townEnclosure", ENCLOSURES, "CADASTRE.Town.Enclosures")
           + title("CADASTRE.Town.Material") + segmented("townMaterial", MATERIALS, "CADASTRE.Town.Materials")
           + title("CADASTRE.Town.Furnish") + segmented("townFurnish", ["1", "0"], "CADASTRE.Town.YesNo")
