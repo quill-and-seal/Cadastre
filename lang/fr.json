@@ -57,7 +57,8 @@
       "trees": "Arbres (0)",
       "biome": "Biome (B)",
       "water": "Eau (W)",
-      "cliff": "Falaise (F)"
+      "cliff": "Falaise (F)",
+      "town": "Agglomération (V)"
     },
     "Hints": {
       "select": "Clic : sélectionner, glisser : déplacer. Mur sélectionné : glisse nœuds et poignées (Alt : poignées indépendantes), double-clic sur un nœud : coin ↔ courbe, double-clic sur le mur : nouveau nœud. Suppr : effacer, Ctrl+D : dupliquer. Objet sélectionné : coins pour l'échelle, rond pour tourner (par 15°, Alt : libre).",
@@ -73,7 +74,8 @@
       "trees": "Clic : un arbre. Glisser : sème des arbres dans la zone du pinceau, espacés selon la densité. Chaque arbre est unique ; la sélection permet ensuite de le déplacer, le tourner, le redimensionner.",
       "biome": "Choisis un biome puis « Appliquer à toute la carte » : son sol devient le fond de la carte et sa végétation est semée partout où elle peut pousser (pas dans l'eau, les pièces, les chemins ni sur les sols construits). Les petites plantes restent sous les arbres. Glisser sur la carte peint le biome sur une seule zone.",
       "water": "Étendue : peins, remplis, dessine ou trace une rivière (Alt : efface). Profondeur et type : pinceau qui creuse ou remonte le fond (Alt : l'inverse), ou peint un type d'eau. Courants : glisse pour tracer un courant dans son sens, clic sur une rivière pour régler le sien.",
-      "cliff": "Trace le pied de la falaise, à main levée ou à la plume (clic : coin, clic-glisser : courbe, Entrée : finir, clic sur le premier point : fermer). La paroi monte du côté choisi jusqu'au plateau ; un mur Foundry suit le pied. Ctrl+Z pour annuler."
+      "cliff": "Trace le pied de la falaise, à main levée ou à la plume (clic : coin, clic-glisser : courbe, Entrée : finir, clic sur le premier point : fermer). La paroi monte du côté choisi jusqu'au plateau ; un mur Foundry suit le pied. Ctrl+Z pour annuler.",
+      "town": "Choisis le type d'agglomération et ses réglages, puis « Générer » : routes, place, maisons (pièces avec murs et portes), temple, auberge, forge, jardins, enceinte et biome autour. Tout se retouche ensuite avec les autres outils."
     },
     "Panel": {
       "Terrain": "Sol",
@@ -618,6 +620,44 @@
         "takeTheirs": "Remplacer ta version de « {name} » par celle du serveur ? Tes changements seront perdus (duplique la carte avant si tu veux les garder).",
         "remove": "Retirer « {name} » du serveur ? Les autres MJ gardent leur copie, mais elle ne sera plus partagée. Ta copie reste ici, non partagée."
       }
+    },
+    "Town": {
+      "Kind": "Type",
+      "Kinds": {
+        "hamlet": "Hameau",
+        "village": "Village",
+        "bourg": "Bourg"
+      },
+      "Size": "Taille (nombre de maisons)",
+      "Roads": "Routes depuis le centre",
+      "RoadCount": {
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4"
+      },
+      "Enclosure": "Enceinte",
+      "Enclosures": {
+        "none": "Aucune",
+        "palisade": "Palissade",
+        "wall": "Muraille"
+      },
+      "Material": "Maisons",
+      "Materials": {
+        "wood": "Bois",
+        "stone": "Pierre",
+        "mix": "Mélange"
+      },
+      "Furnish": "Mobilier dans les maisons",
+      "YesNo": {
+        "1": "Oui",
+        "0": "Non"
+      },
+      "Biome": "Autour",
+      "NoBiome": "Rien",
+      "Note": "Générer remplace tout le contenu de la carte (Ctrl+Z pour revenir) et l'agrandit au besoin : hameau 60 × 50 cases, village 96 × 80, bourg 120 × 120. Chaque clic donne une nouvelle agglomération.",
+      "Generate": "Générer l'agglomération",
+      "Done": "Agglomération générée : {houses} maisons et {specials} bâtiments spéciaux."
     }
   }
 }

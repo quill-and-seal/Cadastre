@@ -57,7 +57,8 @@
       "trees": "Trees (0)",
       "biome": "Biome (B)",
       "water": "Water (W)",
-      "cliff": "Cliff (F)"
+      "cliff": "Cliff (F)",
+      "town": "Settlement (V)"
     },
     "Hints": {
       "select": "Click: select, drag: move. Selected wall: drag nodes and handles (Alt: independent handles), double-click a node: corner ↔ curve, double-click the wall: new node. Del: delete, Ctrl+D: duplicate. Selected object: corners to scale, circle to rotate (by 15°, Alt: free).",
@@ -73,7 +74,8 @@
       "trees": "Click: one tree. Drag: scatters trees within the brush, spaced by density. Every tree is unique; select one afterwards to move, rotate or resize it.",
       "biome": "Pick a biome then “Apply to the whole map”: its ground becomes the map background and its vegetation is sown wherever it can grow (not in water, rooms, paths or on built floors). Small plants stay under the trees. Dragging on the map paints the biome on a single area.",
       "water": "Extent: paint, fill, draw or trace a river (Alt: erase). Depth and type: brush that deepens or raises the bed (Alt: the opposite), or paints a water type. Currents: drag to draw a current in its direction, click a river to set its own.",
-      "cliff": "Draw the foot of the cliff, freehand or with the pen (click: corner, click-drag: curve, Enter: finish, click the first point: close). The face rises on the chosen side up to the plateau; a Foundry wall follows the foot. Ctrl+Z to undo."
+      "cliff": "Draw the foot of the cliff, freehand or with the pen (click: corner, click-drag: curve, Enter: finish, click the first point: close). The face rises on the chosen side up to the plateau; a Foundry wall follows the foot. Ctrl+Z to undo.",
+      "town": "Pick a settlement type and its settings, then Generate: roads, square, houses (rooms with walls and doors), temple, inn, forge, gardens, enclosure and surroundings. Everything can then be edited with the other tools."
     },
     "Panel": {
       "Terrain": "Floor",
@@ -618,6 +620,44 @@
         "takeTheirs": "Replace your version of “{name}” with the server's? Your changes will be lost (duplicate the map first to keep them).",
         "remove": "Remove “{name}” from the server? Other GMs keep their copy, but it will no longer be shared. Your copy stays here, not shared."
       }
+    },
+    "Town": {
+      "Kind": "Type",
+      "Kinds": {
+        "hamlet": "Hamlet",
+        "village": "Village",
+        "bourg": "Market town"
+      },
+      "Size": "Size (number of houses)",
+      "Roads": "Roads from the centre",
+      "RoadCount": {
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4"
+      },
+      "Enclosure": "Enclosure",
+      "Enclosures": {
+        "none": "None",
+        "palisade": "Palisade",
+        "wall": "Stone wall"
+      },
+      "Material": "Houses",
+      "Materials": {
+        "wood": "Wood",
+        "stone": "Stone",
+        "mix": "Mixed"
+      },
+      "Furnish": "Furniture in houses",
+      "YesNo": {
+        "1": "Yes",
+        "0": "No"
+      },
+      "Biome": "Surroundings",
+      "NoBiome": "Nothing",
+      "Note": "Generating replaces everything on the map (Ctrl+Z to undo) and enlarges it if needed: hamlet 60 × 50 squares, village 96 × 80, market town 120 × 120. Each click gives a new settlement.",
+      "Generate": "Generate settlement",
+      "Done": "Settlement generated: {houses} houses and {specials} special buildings."
     }
   }
 }
