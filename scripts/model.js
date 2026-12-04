@@ -775,13 +775,14 @@ export const FILL_WALL_RADIUS = 0.08;
 
 /** Zone occupée par les murs (portes fermées comprises), épaissie de `radius`. */
 export function wallBarrier(map, radius = FILL_WALL_RADIUS) {
-  let barrier = [];
+  // Tous les traits d'un coup : une union par mur coûterait le carré du nombre de murs.
+  const strokes = [];
   for (const wall of map.walls) {
     const pts = wallPoints(wall);
     if (pts.length < 2) continue;
-    barrier = poly.union(barrier, poly.strokeRings(wall.closed ? [...pts, pts[0]] : pts, radius));
+    strokes.push(...poly.strokeRings(wall.closed ? [...pts, pts[0]] : pts, radius));
   }
-  return barrier;
+  return strokes.length ? poly.union([], strokes) : [];
 }
 
 /**

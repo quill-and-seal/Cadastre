@@ -5,7 +5,7 @@ export const FORMAT_VERSION = 2;
 
 /** Limites de taille d'une carte, en cases (la grille reste une aide). */
 export const MIN_CELLS = 4;
-export const MAX_CELLS = 120;
+export const MAX_CELLS = 300;
 
 /** Taille d'une case dans la scène exportée, en pixels. */
 export const DEFAULT_GRID_SIZE = 100;
