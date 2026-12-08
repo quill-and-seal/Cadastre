@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.15
+
+- **Atlas : plusieurs cases d'un coup.** Avec l'outil Choisir, **Maj+clic** (ou Maj+glisser) ajoute des cases à la sélection, Maj+clic sur une case choisie la retire. **Générer N cases** crée un lieu au centre de chacune, avec la progression affichée ; les cases qui ont déjà un lieu sont passées (sauf avec « Plusieurs lieux par case »), comme celles d'eau ou sans biome, qui restent sélectionnées.
+
 ## 0.2.14
 
 - **Outil Agglomération** (touche **V**) : génère un **hameau** (5 à 9 maisons), un **village** (55 à 80 maisons) ou un **bourg** (120 à 170 maisons) à l'échelle des battlemaps (1 case = 1,5 m).

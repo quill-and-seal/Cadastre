@@ -556,6 +556,8 @@ export class AtlasApp extends ApplicationV2 {
       undo: AtlasApp.#onUndo,
       clear: AtlasApp.#onClear,
       generate: AtlasApp.#onGenerate,
+      generateCells: AtlasApp.#onGenerateCells,
+      clearCells: AtlasApp.#onClearCells,
       openPlace: AtlasApp.#onOpenPlace,
       applyScale: AtlasApp.#onApplyScale,
       changeImage: AtlasApp.#onChangeImage,
@@ -633,6 +635,9 @@ export class AtlasApp extends ApplicationV2 {
     this.paint = 2;
     this.alpha = 0.5;
     this.selected = null;
+    /** Cases choisies avec Maj (clé « i,j » → leur centre) : générées d'un coup. */
+    this.cells = new Map();
+    this.progress = null;
     this.measure = null;
   }
 
@@ -752,6 +757,13 @@ export class AtlasApp extends ApplicationV2 {
       for (const pl of places) { ctx.beginPath(); ctx.arc(pl.x ?? c[0], pl.y ?? c[1], Math.max(4 / v.s, a.grid.size * 0.12), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
     }
     if (g) ctx.translate(-g.dx, -g.dy);
+    // Cases choisies avec Maj.
+    if (this.cells.size) {
+      ctx.beginPath();
+      for (const c of this.cells.values()) this.#poly(ctx, a.at(c.x, c.y));
+      ctx.fillStyle = "rgba(214,168,74,0.25)"; ctx.fill();
+      ctx.lineWidth = 2 / v.s; ctx.strokeStyle = "#d6a84a"; ctx.stroke();
+    }
     // Lieu choisi : sa case et le point.
     const sel = this.selected;
     if (sel) {
@@ -846,7 +858,20 @@ export class AtlasApp extends ApplicationV2 {
       return this.render();
     }
     if (this.tool === "move") { this.#drag = { grid: { sx: e.clientX, sy: e.clientY, dx: 0, dy: 0 } }; return; }
-    if (this.tool === "select") { this.selected = a.pixel(p.x, p.y) < 0 ? null : p; this.#draw(); return this.render(); }
+    if (this.tool === "select") {
+      if (e.shiftKey) {
+        // Maj : ajoute la case (ou la retire si elle y est déjà) ; glisser en ajoute d'autres.
+        if (this.selected && !this.cells.size) this.#addCell(this.selected);
+        this.selected = null;
+        const key = this.#addCell(p, true);
+        this.#drag = { pick: key ? "add" : "remove" };
+      } else {
+        this.cells.clear();
+        this.selected = a.pixel(p.x, p.y) < 0 ? null : p;
+      }
+      this.#draw();
+      return this.render();
+    }
     if (this.tool === "pick") return this.#pick(p);
     const px = a.pixel(p.x, p.y);
     if (px < 0 && this.tool === "fill") return;
@@ -865,6 +890,21 @@ export class AtlasApp extends ApplicationV2 {
     if (dr.grid) { dr.grid.dx = (e.clientX - dr.grid.sx) / this.#view.s; dr.grid.dy = (e.clientY - dr.grid.sy) / this.#view.s; return this.#draw(); }
     if (dr.paint) { const p = this.#toImage(e); this.#paintAt(dr.paint, p); dr.paint = p; }
     if (dr.cells) this.#cellAt(this.#toImage(e));
+    if (dr.pick === "add" && this.#addCell(this.#toImage(e))) { this.#draw(); this.render(); }
+  }
+
+  /**
+   * Ajoute aux cases choisies celle sous le point (son centre) ; toggle : la retire si elle y est.
+   * @returns {string|null}  la clé ajoutée, ou null (hors de la carte, déjà là ou retirée)
+   */
+  #addCell(p, toggle = false) {
+    const a = this.atlas;
+    if (a.at(p.x, p.y) < 0) return null;
+    const { i, j } = cellAt(a.grid, p.x, p.y), key = `${i},${j}`;
+    if (this.cells.has(key)) { if (toggle) this.cells.delete(key); return null; }
+    const [x, y] = cellCenter(a.grid, i, j);
+    this.cells.set(key, { x, y });
+    return key;
   }
 
   #pointerUp() {
@@ -968,7 +1008,15 @@ export class AtlasApp extends ApplicationV2 {
     const m = this.measure, px = m?.length === 2 ? Math.hypot(m[1].x - m[0].x, m[1].y - m[0].y) : 0;
     const num = (name, value, step = "any") => `<input type="number" name="${name}" step="${step}" value="${esc(+Number(value).toFixed(2))}">`;
     let cell = `<p class="cad-note">${esc(t("CADASTRE.Atlas.PickCell"))}</p>`;
-    if (sel) {
+    if (this.cells.size) {
+      const multi = game.settings.get(MODULE_ID, "atlasMultiPlaces");
+      const todo = [...this.cells.keys()].filter((k) => multi || !a.gen[k]?.length).length;
+      cell = `<p><b>${esc(t("CADASTRE.Atlas.Cells", { n: this.cells.size }))}</b></p>
+        ${todo < this.cells.size ? `<p class="cad-note">${esc(t("CADASTRE.Atlas.CellsDone", { n: this.cells.size - todo }))}</p>` : ""}
+        ${this.progress ? `<p class="cad-note">${esc(t("CADASTRE.Atlas.Progress", this.progress))}</p>` : ""}
+        <button type="button" data-action="generateCells" class="cad-atlas-go" ${this.busy || !todo ? "disabled" : ""}><i class="fa-solid fa-wand-magic-sparkles"></i> ${esc(t("CADASTRE.Atlas.GenerateCells", { n: todo }))}</button>
+        <button type="button" data-action="clearCells" ${this.busy ? "disabled" : ""}><i class="fa-solid fa-xmark"></i> ${esc(t("CADASTRE.Atlas.ClearCells"))}</button>`;
+    } else if (sel) {
       const { i, j } = cellAt(g, sel.x, sel.y), places = a.gen[`${i},${j}`] ?? [], multi = game.settings.get(MODULE_ID, "atlasMultiPlaces");
       // Ce qui est peint dans la case : des points tirés sur toute la case.
       const [cx, cy] = cellCenter(g, i, j), mix = {};
@@ -1163,6 +1211,39 @@ export class AtlasApp extends ApplicationV2 {
       this.#draw();
       this.render();
     }
+  }
+
+  /**
+   * Génère un lieu au centre de chaque case choisie, l'une après l'autre. Les cases qui ont déjà
+   * un lieu sont passées (sauf avec « Plusieurs lieux par case »), comme celles d'eau ou sans biome.
+   */
+  static async #onGenerateCells() {
+    if (this.busy || !this.cells.size) return;
+    const multi = game.settings.get(MODULE_ID, "atlasMultiPlaces");
+    const todo = [...this.cells].filter(([k]) => multi || !this.atlas.gen[k]?.length);
+    this.busy = true;
+    let done = 0, skipped = 0;
+    try {
+      for (const [key, c] of todo) {
+        this.progress = { done: done + skipped + 1, total: todo.length };
+        this.render();
+        try { await this.atlas.generate(c.x, c.y); done++; this.cells.delete(key); }
+        catch (error) { skipped++; console.warn(`Cadastre | Atlas ${key} :`, error.message); }
+        this.#draw();
+      }
+      ui.notifications.info(t("CADASTRE.Atlas.CellsGenerated", { done, skipped }));
+    } finally {
+      this.busy = false;
+      this.progress = null;
+      this.#draw();
+      this.render();
+    }
+  }
+
+  static #onClearCells() {
+    this.cells.clear();
+    this.#draw();
+    this.render();
   }
 
   /** Ouvre la scène d'un lieu ; un lieu reçu d'un autre monde n'a que sa carte : on l'exporte d'abord. */
