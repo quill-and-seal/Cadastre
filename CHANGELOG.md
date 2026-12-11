@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.19
+
+- **Atlas : rivières et chemins automatiques.** Deux boutons dans la section Tracer :
+  - **Rivières auto** invente des rivières : elles partent des montagnes (à défaut, des terres les plus loin de la côte) et descendent jusqu'à la mer ou un lac ; une rivière qui en croise une autre s'y jette.
+  - **Chemins auto** relie les cases choisies (Maj+clic), sinon tous les lieux générés, par le chemin le moins pénible : jamais sur l'eau, en contournant montagnes, marais et jungle, et en suivant les chemins déjà faits.
+  - Les refaire remplace les tracés automatiques ; ceux tracés à la main restent. Chaque tracé s'efface avec « Effacer un tracé » et passe dans les scènes des cases comme un tracé à la main.
+- Les routes sont dessinées en rouge sur l'atlas, plus lisibles sur les terres brunes.
+
 ## 0.2.18
 
 - **Atlas : Deviner les biomes.** Nouveau bouton dans la détection : chaque couleur de la liste reprend le biome deviné d'après sa teinte (mer, terres brunes, désert, montagnes, neige…). Il répare une liste où plusieurs couleurs ont reçu un mauvais biome (par exemple toutes en « Eau »).
