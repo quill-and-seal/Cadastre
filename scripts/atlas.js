@@ -507,13 +507,16 @@ export function riverLines(wet, w, h, { thin = 2.5, minLen = 12 } = {}) {
       const path = [];
       for (let k = b; k !== -1; k = prev.get(k)) path.push(k);
       if (path.length < minLen) break;
-      // Couleur de l'eau seulement : un vrai trait (long et mince, pas une tache) qui finit dans l'eau.
-      if (!coloured) {
-        const endWet = [path[0], path[path.length - 1]].some((k) => fromThick[k] <= thin + 4) || lines.length > 0 && round > 0;
-        // … et qui s'enfonce dans les terres (pas un trait qui longe la côte).
-        const inland = Math.max(...path.map((k) => fromThick[k]));
-        if (round === 0 && (comp.length > path.length * (2 * thin + 2) || !endWet || inland < minLen * 0.6)) break;
-      }
+      // Un vrai trait (long et mince, pas un réseau ni une tache), qui ne longe pas la côte (contours
+      // des terres, vagues). Couleur de l'eau seulement : il finit dans l'eau et s'enfonce dans les terres.
+      const coast = path.filter((k) => fromThick[k] <= thin + 6).length / path.length;
+      if (round === 0) {
+        if (comp.length > path.length * (2 * thin + 2) || coast > 0.3 || path.length < minLen * 2) break;
+        if (!coloured) {
+          const endWet = [path[0], path[path.length - 1]].some((k) => fromThick[k] <= thin + 4);
+          if (!endWet || Math.max(...path.map((k) => fromThick[k])) < minLen * 1.2) break;
+        }
+      } else if (coast > 0.3) break;
       lines.push(rdp(path.map((k) => [k % w + 0.5, Math.floor(k / w) + 0.5]), 0.8));
       // Retire le chemin et ses abords (largeur du trait).
       for (const k of path) { left.delete(k); for (const m of nb(k)) { left.delete(m); for (const o of nb(m)) left.delete(o); } }
