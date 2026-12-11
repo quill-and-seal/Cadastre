@@ -157,3 +157,20 @@ test("atlas : scène d'une case entière, en hexagone, à l'échelle de l'atlas"
   assert.ok(!pointInRings(map.terrains.grass, 1, 1));
   assert.ok(pointInRings(map.terrains.grass, map.width / 2, 5) || pointInRings(map.terrains.litter, map.width / 2, 5));
 });
+
+test("atlas : couleurs principales d'une image et biome deviné", async () => {
+  const { dominantColors, guessBiome } = await import("../scripts/atlas.js");
+  // Image : 70 % mer vert-gris, 20 % terre brune, 10 % désert sable.
+  const n = 10000, data = new Uint8ClampedArray(n * 4);
+  for (let k = 0; k < n; k++) {
+    const c = k < 7000 ? [0x73, 0x7f, 0x66] : k < 9000 ? [0x91, 0x67, 0x46] : [0xd8, 0xb8, 0x92];
+    data.set([...c, 255], k * 4);
+  }
+  const cols = dominantColors(data, 6);
+  assert.equal(cols[0].hex, "#737f66");
+  assert.ok(Math.abs(cols[0].share - 0.7) < 0.02);
+  assert.equal(ATLAS_IDS[guessBiome(cols[0].hex)], "water");
+  assert.equal(ATLAS_IDS[guessBiome("#916746")], "savanna");
+  assert.equal(ATLAS_IDS[guessBiome("#d8b892")], "desert");
+  assert.equal(guessBiome("#282920"), 0, "trait d'encre : pas un biome");
+});

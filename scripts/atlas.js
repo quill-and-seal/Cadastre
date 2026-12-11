@@ -37,6 +37,64 @@ const DEFAULT_RULES = [
   ["#1d8a3a", "jungle"], ["#a8b860", "plains"], ["#8a5a7a", "heath"], ["#a09a90", "mountain"], ["#ecebe6", "highmountain"], ["#5a7a6a", "taiga"], ["#e0c080", "desert"], ["#c8a850", "savanna"], ["#c0603a", "canyonsand"], ["#6a625a", "canyonrock"], ["#7a5a8a", "vineyard"], ["#9a7ac4", "lavender"], ["#e0c060", "wheatfields"], ["#6a9a3a", "orchard"], ["#3e6e2a", "bocage"]
 ].map(([c, id]) => [c, ATLAS_IDS.indexOf(id)]);
 
+/**
+ * Teintes des cartes peintes (style parchemin) : mer vert-gris, terres brunes, désert sable,
+ * montagnes grises et neige, lave, lac sombre, prairies olive. Servent à deviner le biome d'une
+ * couleur tirée de l'image.
+ */
+export const PAINTED_RULES = [
+  ["#79836b", "water"], ["#737f66", "water"], ["#7e8873", "water"], ["#656c58", "water"], ["#24413f", "water"], ["#213c39", "water"], ["#2b4c49", "water"],
+  ["#996c49", "savanna"], ["#865f40", "savanna"], ["#704f33", "savanna"], ["#7f6545", "savanna"], ["#6d4f35", "savanna"], ["#aa8a6c", "savanna"],
+  ["#c29f7a", "desert"], ["#dabb95", "desert"], ["#e2ccaf", "desert"], ["#bda488", "desert"],
+  ["#494a22", "plains"], ["#595741", "plains"], ["#5b5a2c", "plains"], ["#3a7a2a", "jungle"], ["#244528", "jungle"],
+  ["#655749", "mountain"], ["#675e54", "mountain"], ["#a6afb4", "highmountain"], ["#dcd4c7", "highmountain"],
+  ["#653824", "canyonsand"], ["#873a22", "canyonsand"], ["#c0582a", "canyonsand"],
+  // Traits d'encre, ombres : pas un biome.
+  ["#26322b", null], ["#54321c", null], ["#2d372e", null]
+].map(([c, id]) => [c, id ? ATLAS_IDS.indexOf(id) : 0]);
+
+const hexRGB = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+const rgbHex = (c) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+
+/**
+ * Couleurs principales d'une image (RGBA à plat) : k-moyennes sur un échantillon de pixels.
+ * Renvoie au plus n couleurs { hex, share } (part des pixels, 0 à 1), les plus présentes d'abord ;
+ * celles de moins de minShare sont écartées.
+ */
+export function dominantColors(data, n = 24, { minShare = 0.002, samples = 60000 } = {}) {
+  const total = data.length / 4, step = Math.max(1, Math.floor(total / samples)), pts = [];
+  for (let k = 0; k < total; k += step) if (data[k * 4 + 3] > 128) pts.push([data[k * 4], data[k * 4 + 1], data[k * 4 + 2]]);
+  if (!pts.length) return [];
+  // Départ : k-means++ déterministe (le plus loin des centres déjà pris).
+  const centers = [pts[Math.floor(pts.length / 2)].slice()];
+  const d2 = (p, c) => (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2;
+  while (centers.length < Math.min(n, pts.length)) {
+    let far = null, fd = -1;
+    for (let k = 0; k < pts.length; k += 7) { const d = Math.min(...centers.map((c) => d2(pts[k], c))); if (d > fd) { fd = d; far = pts[k]; } }
+    if (fd <= 0) break;
+    centers.push(far.slice());
+  }
+  const own = new Int32Array(pts.length);
+  for (let it = 0; it < 12; it++) {
+    const sum = centers.map(() => [0, 0, 0, 0]);
+    for (let k = 0; k < pts.length; k++) {
+      let b = 0, bd = Infinity;
+      for (let c = 0; c < centers.length; c++) { const d = d2(pts[k], centers[c]); if (d < bd) { bd = d; b = c; } }
+      own[k] = b; const s = sum[b]; s[0] += pts[k][0]; s[1] += pts[k][1]; s[2] += pts[k][2]; s[3]++;
+    }
+    centers.forEach((c, i) => { const s = sum[i]; if (s[3]) { c[0] = s[0] / s[3]; c[1] = s[1] / s[3]; c[2] = s[2] / s[3]; } });
+  }
+  const count = new Array(centers.length).fill(0);
+  for (const o of own) count[o]++;
+  return centers.map((c, i) => ({ hex: rgbHex(c), share: count[i] / pts.length }))
+    .filter((c) => c.share >= minShare).sort((p, q) => q.share - p.share);
+}
+
+/** Biome deviné pour une couleur : le plus proche parmi les couleurs de départ et celles des cartes peintes. */
+export function guessBiome(hex) {
+  return nearestRule(hexRGB(hex), [...DEFAULT_RULES, ...PAINTED_RULES], Infinity);
+}
+
 /* -------------------------------------------- */
 /*  Données (pures, testées)                    */
 /* -------------------------------------------- */
@@ -681,6 +739,7 @@ export class AtlasApp extends ApplicationV2 {
       delRule: AtlasApp.#onDelRule,
       addRule: AtlasApp.#onAddRule,
       defaultRules: AtlasApp.#onDefaultRules,
+      imageRules: AtlasApp.#onImageRules,
       detect: AtlasApp.#onDetect,
       undo: AtlasApp.#onUndo,
       clear: AtlasApp.#onClear,
@@ -1224,6 +1283,7 @@ export class AtlasApp extends ApplicationV2 {
       <div class="cad-atlas-tools cad-atlas-2">
         ${btn("addRule", t("CADASTRE.Atlas.AddRule"), { icon: "fa-plus", data: `title="${esc(t("CADASTRE.Atlas.AddRuleHint"))}"` })}
         ${btn("defaultRules", t("CADASTRE.Atlas.DefaultRules"), { icon: "fa-palette", data: `title="${esc(t("CADASTRE.Atlas.DefaultRulesHint"))}"` })}
+        ${btn("imageRules", t("CADASTRE.Atlas.ImageRules"), { icon: "fa-eye-dropper", data: `title="${esc(t("CADASTRE.Atlas.ImageRulesHint"))}"` })}
       </div>
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Tolerance"))} <input type="range" name="tol" min="10" max="160" value="${a.tol}"></label>
       ${btn("detect", t("CADASTRE.Atlas.Detect"), { cls: "cad-atlas-go" })}
@@ -1293,6 +1353,21 @@ export class AtlasApp extends ApplicationV2 {
   /** Une règle de plus pour le biome choisi, à sa couleur de l'Atlas (à changer ensuite). */
   static #onAddRule() {
     this.atlas.rules.push([COLORS[ATLAS_IDS[this.paint]] ?? "#888888", this.paint]);
+    this.#changed(); this.render();
+  }
+
+  /**
+   * Couleurs de l'image : ses couleurs principales deviennent des règles, chacune avec le biome
+   * deviné (à corriger dans la liste). Une couleur déjà couverte par une règle n'est pas ajoutée.
+   */
+  static #onImageRules() {
+    const a = this.atlas;
+    let colors;
+    try { colors = dominantColors(this.#imageData().data); } catch (error) { return ui.notifications.warn(error.message); }
+    const near = (h) => a.rules.some(([r]) => { const p = hexRGB(r), q = hexRGB(h); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 18; });
+    const add = colors.filter((c) => !near(c.hex)).map((c) => [c.hex, guessBiome(c.hex)]);
+    a.rules.push(...add);
+    ui.notifications.info(t("CADASTRE.Atlas.ImageRulesAdded", { n: add.length }));
     this.#changed(); this.render();
   }
 

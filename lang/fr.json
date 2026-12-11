@@ -577,7 +577,10 @@
       "AddRuleHint": "Ajoute une règle pour le biome choisi ; clique sa pastille pour choisir la couleur de ta carte.",
       "DefaultRules": "Couleurs de départ",
       "DefaultRulesHint": "Ajoute les couleurs de départ des biomes qui n'ont encore aucune règle (les tiennes restent).",
-      "DefaultRulesAdded": "{n} règle(s) ajoutée(s)."
+      "DefaultRulesAdded": "{n} règle(s) ajoutée(s).",
+      "ImageRules": "Couleurs de l'image",
+      "ImageRulesHint": "Tire les couleurs principales de ta carte et devine le biome de chacune (mer, terres, désert, montagnes, neige, lave…). Corrige ensuite le biome dans la liste ; mets « Aucun » pour ce qui n'en est pas un.",
+      "ImageRulesAdded": "{n} couleur(s) de l'image ajoutée(s) : vérifie leur biome."
     },
     "Sync": {
       "Button": "Synchroniser",

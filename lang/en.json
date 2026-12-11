@@ -577,7 +577,10 @@
       "AddRuleHint": "Adds a rule for the chosen biome; click its swatch to pick your map's colour.",
       "DefaultRules": "Starting colours",
       "DefaultRulesHint": "Adds the starting colours of biomes that have no rule yet (yours stay).",
-      "DefaultRulesAdded": "{n} rule(s) added."
+      "DefaultRulesAdded": "{n} rule(s) added.",
+      "ImageRules": "Image colours",
+      "ImageRulesHint": "Takes the main colours of your map and guesses each one's biome (sea, land, desert, mountains, snow, lava…). Then fix the biome in the list; set “None” for what isn't one.",
+      "ImageRulesAdded": "{n} image colour(s) added: check their biome."
     },
     "Sync": {
       "Button": "Sync",
