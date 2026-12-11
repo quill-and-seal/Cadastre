@@ -248,3 +248,16 @@ test("atlas : rivières dessinées sur l'image", async () => {
   for (let x = 40; x < 70; x++) wet[20 * w + x] = 2;
   assert.equal(riverLines(wet, w, h, { thin: 2.5, minLen: 12 }).length, 2);
 });
+
+test("atlas : fichier des biomes appliqué sans règles", () => {
+  const flags = { atlas: { key: "f", img: [40, 20], grid: { type: "square", size: 10, x: 0, y: 0 }, rules: [] } };
+  const a = new Atlas({ name: "F", getFlag: (m, k) => flags[k], update: async () => {} });
+  const data = new Uint8ClampedArray(a.lw * a.lh * 4);
+  for (let k = 0; k < a.lw * a.lh; k++) {
+    const x = k % a.lw, c = x < a.lw / 2 ? [0x2f, 0x63, 0xa0] : [0xe2, 0xc2, 0x82];
+    data.set([...c, 255], k * 4);
+  }
+  a.applyBiomeFile({ data });
+  assert.equal(ATLAS_IDS[a.layer[0]], "water");
+  assert.equal(ATLAS_IDS[a.layer[a.lw - 1]], "desert", "couleur presque exacte : biome le plus proche");
+});

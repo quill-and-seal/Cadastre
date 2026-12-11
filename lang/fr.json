@@ -604,6 +604,9 @@
       "BiomeFileChange": "Changer…",
       "BiomeFileHint": "Une image au même cadrage que ta carte, peinte d'une couleur par biome (par exemple exportée d'un autre logiciel). Détecter, Couleurs de l'image, la pipette et Rivières de l'image la lisent à la place de ta carte ; ta carte reste affichée.",
       "NoBiomeImage": "Fichier des biomes introuvable : {src}",
+      "BiomeFileApply": "Appliquer le fichier des biomes",
+      "BiomeFileApplyHint": "Peint toute la carte d'après les couleurs du fichier, sans passer par la liste de couleurs ni la tolérance : chaque couleur donne le biome dont la couleur de départ est la plus proche. Annuler revient en arrière.",
+      "BiomeFileApplied": "Biomes appliqués depuis le fichier.",
       "GuessRules": "Deviner les biomes",
       "GuessRulesHint": "Redonne à chaque couleur de la liste le biome deviné d'après sa teinte (mer, terres, désert, montagnes, neige…). Utile si plusieurs couleurs ont reçu un mauvais biome.",
       "GuessRulesDone": "{n} biome(s) corrigé(s) : vérifie la liste."

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.22
+
+- **Atlas : Appliquer le fichier des biomes.** Une fois un fichier des biomes choisi, ce bouton peint toute la carte d'après ses couleurs, en un clic : pas de liste de couleurs, pas de tolérance, pas de lissage. Chaque couleur du fichier donne le biome dont la couleur de départ est la plus proche. Annuler revient en arrière.
+
 ## 0.2.21
 
 - **Atlas : fichier des biomes.** Dans la détection, **Fichier des biomes → Choisir…** prend une image au même cadrage que ta carte, peinte d'une couleur par biome (choisie dans Foundry ou envoyée depuis ton ordinateur). **Détecter les biomes**, **Couleurs de l'image**, la pipette et **Rivières de l'image** la lisent à la place de ta carte, qui reste affichée. Ses couleurs ne sont pas lissées entre elles. **×** l'enlève. Le chemin du fichier est partagé avec les autres MJ (mets l'image au même chemin dans chaque monde).
