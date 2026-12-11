@@ -174,3 +174,31 @@ test("atlas : couleurs principales d'une image et biome deviné", async () => {
   assert.equal(ATLAS_IDS[guessBiome("#d8b892")], "desert");
   assert.equal(guessBiome("#282920"), 0, "trait d'encre : pas un biome");
 });
+
+test("atlas : tracés (rivière, route) et zones de biome", async () => {
+  const { smoothLine, lineDistance } = await import("../scripts/atlas.js");
+  const { mergeVectors } = await import("../scripts/sync.js");
+  const sm = smoothLine([0, 0, 10, 0, 10, 10]);
+  assert.deepEqual(sm.slice(0, 2), [0, 0]);
+  assert.deepEqual(sm.slice(-2), [10, 10]);
+  assert.ok(Math.abs(lineDistance([0, 0, 10, 0], 5, 3).d - 3) < 1e-9);
+  const flags = { atlas: { key: "v", img: [600, 400], caseKm: 5, grid: { type: "hexr", size: 60, x: 0, y: 0 } } };
+  const a = new Atlas({ name: "V", getFlag: (m, k) => flags[k], update: async () => {} });
+  const sx = a.lw / a.img[0];
+  paintDisc(a.layer, a.lw, a.lh, 200 * sx, 200 * sx, 200 * sx, ATLAS_IDS.indexOf("plains"));
+  // Une zone de forêt prime sur la peinture.
+  a.zones.push({ id: "z1", code: ATLAS_IDS.indexOf("conifer"), pts: [170, 170, 210, 170, 210, 210, 170, 210] });
+  assert.equal(ATLAS_IDS[a.biomeAt(190, 190)], "conifer");
+  assert.equal(ATLAS_IDS[a.biomeAt(230, 230)], "plains");
+  // Une rivière tracée : sa direction près d'elle, rien loin d'elle.
+  a.lines.push({ id: "r1", kind: "river", pts: [100, 195, 300, 195] }, { id: "p1", kind: "road", pts: [195, 100, 195, 300] });
+  assert.ok(Math.abs(a.riverAt(200, 197)) < 1e-6);
+  assert.equal(a.lineAt("river", 200, 260), null);
+  const { i, j } = cellAt(a.grid, 190, 190);
+  const map = a.regionMap(i, j);
+  assert.ok(map.terrains.needles?.length, "zone de forêt dans la scène de la case");
+  assert.ok(map.paths.some((q) => q.terrain === "water") && map.paths.some((q) => q.terrain === "dirt"));
+  // Fusion : ajouté ailleurs → reçu ; effacé ailleurs → retiré ; ajouté ici → gardé.
+  const out = mergeVectors([{ id: "a" }, { id: "b" }, { id: "c" }], [{ id: "a" }, { id: "d" }], ["a", "b"]).map((v) => v.id);
+  assert.deepEqual(out.sort(), ["a", "c", "d"]);
+});

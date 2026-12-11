@@ -235,6 +235,49 @@ function inPoly(p, x, y) {
   return inside;
 }
 
+/** Tracé lissé (coins arrondis, Chaikin) : liste plate [x0, y0, x1, y1, …]. Les bouts d'un tracé ouvert restent. */
+export function smoothLine(pts, closed = false, iterations = 3) {
+  let p = [];
+  for (let k = 0; k + 1 < pts.length; k += 2) p.push([pts[k], pts[k + 1]]);
+  if (p.length < 3) return pts.slice();
+  for (let it = 0; it < iterations; it++) {
+    const out = closed ? [] : [p[0]], n = closed ? p.length : p.length - 1;
+    for (let k = 0; k < n; k++) {
+      const [ax, ay] = p[k], [bx, by] = p[(k + 1) % p.length];
+      out.push([0.75 * ax + 0.25 * bx, 0.75 * ay + 0.25 * by], [0.25 * ax + 0.75 * bx, 0.25 * ay + 0.75 * by]);
+    }
+    if (!closed) out.push(p[p.length - 1]);
+    p = out;
+  }
+  return p.flat();
+}
+
+/** Distance d'un point à un tracé (liste plate) et direction du segment le plus proche (radians). */
+export function lineDistance(pts, x, y) {
+  let best = Infinity, angle = 0;
+  for (let k = 0; k + 3 < pts.length; k += 2) {
+    const ax = pts[k], ay = pts[k + 1], dx = pts[k + 2] - ax, dy = pts[k + 3] - ay, L = dx * dx + dy * dy;
+    const u = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)) : 0;
+    const d = Math.hypot(ax + u * dx - x, ay + u * dy - y);
+    if (d < best) { best = d; angle = Math.atan2(dy, dx); }
+  }
+  return { d: best, angle };
+}
+
+/** Largeur d'un tracé dans une carte (cases), selon son genre et l'échelle (m par case). */
+/** Contour lissé d'une zone (celui qu'on voit), gardé tant que la zone ne change pas. */
+const SHAPES = new WeakMap();
+export function zoneShape(z) {
+  let c = SHAPES.get(z);
+  if (!c || c.pts !== z.pts) { c = { pts: z.pts, shape: smoothLine(z.pts, true, 2) }; SHAPES.set(z, c); }
+  return c.shape;
+}
+
+/** Identifiant d'un tracé ou d'une zone (fusion des synchros). */
+export const vecId = () => Math.random().toString(36).slice(2, 10);
+
+export const LINE_KINDS = { river: { meters: 30, min: 1.5, terrain: "water" }, road: { meters: 8, min: 0.8, terrain: "dirt" } };
+
 /** Cases voisines (côté commun) : à une case de distance, centre à centre. */
 export function cellNeighbors(g, i, j) {
   const [cx, cy] = cellCenter(g, i, j), out = [];
@@ -373,6 +416,17 @@ export function addRiver(map, angle, rand) {
   return addPath(map, nodes, { width: 3.5 + rand() * 3.2, terrain: "water", flow: 1, speed: 0.7 + rand() * 0.6 });
 }
 
+/** Route qui traverse la carte d'un lieu : chemin de terre, à peine sinueux. */
+export function addRoad(map, angle, rand) {
+  const W = map.width, H = map.height, ca = Math.cos(angle), sa = Math.sin(angle);
+  const off = (rand() - 0.5) * Math.min(W, H) * 0.2, L = Math.hypot(W, H) / 2 + 3, ph = rand() * 6.28, nodes = [];
+  for (let s = -L; s <= L + 0.01; s += 3) {
+    const side = off + 1.2 * Math.sin(s * 0.06 + ph);
+    nodes.push({ x: W / 2 + ca * s - sa * side, y: H / 2 + sa * s + ca * side });
+  }
+  return addPath(map, nodes, { width: 2.4, terrain: "dirt" });
+}
+
 /* -------------------------------------------- */
 /*  Atlas (données d'une entrée de journal)     */
 /* -------------------------------------------- */
@@ -411,6 +465,9 @@ export class Atlas {
     this.gen = f.gen ?? {};
     // Scènes des cases entières (échelle région) : « i,j » → { scene, entry, m }.
     this.regions = f.regions ?? {};
+    // Tracés (rivières, routes) et zones de biome, en px de l'image : { kind, pts } et { code, pts }.
+    this.lines = Array.isArray(f.lines) ? f.lines.filter((l) => LINE_KINDS[l?.kind] && l.pts?.length >= 4).map((l) => ({ id: l.id ?? vecId(), ...l })) : [];
+    this.zones = Array.isArray(f.zones) ? f.zones.filter((z) => z?.pts?.length >= 6).map((z) => ({ id: z.id ?? vecId(), ...z })) : [];
     this.scene = f.scene ?? null;
     this.undo = [];
     this.layout();
@@ -467,7 +524,19 @@ export class Atlas {
     return lx < 0 || ly < 0 || lx >= this.lw || ly >= this.lh ? -1 : ly * this.lw + lx;
   }
 
-  biomeAt(x, y) { const k = this.pixel(x, y); return k < 0 ? 0 : this.layer[k]; }
+  /** Biome sous un point : la dernière zone tracée qui le contient, sinon la peinture. */
+  biomeAt(x, y) {
+    for (let n = this.zones.length - 1; n >= 0; n--) if (inPoly(zoneShape(this.zones[n]), x, y)) return this.zones[n].code;
+    const k = this.pixel(x, y);
+    return k < 0 ? 0 : this.layer[k];
+  }
+
+  /** Tracé d'un genre près d'un point (à moins d'un quart de case) : sa direction, ou null. */
+  lineAt(kind, x, y) {
+    let best = null, bd = this.grid.size * 0.25;
+    for (const l of this.lines) if (l.kind === kind) { const r = lineDistance(l.pts, x, y); if (r.d <= bd) { bd = r.d; best = r.angle; } }
+    return best;
+  }
 
   pushUndo() {
     this.undo.push(this.layer.slice());
@@ -478,7 +547,7 @@ export class Atlas {
     return {
       v: 3, key: this.key, src: this.src, img: this.img, grid: this.grid, caseKm: this.caseKm,
       rows: this.rows, cols: this.cols, i0: this.i0, j0: this.j0, ids: ATLAS_IDS,
-      layer: { w: this.lw, h: this.lh, rle: encodeLayer(this.layer) }, rules: this.rules, tol: this.tol, detectMode: this.detectMode, smoothKm: this.smoothKm, gen: this.gen, regions: this.regions, scene: this.scene
+      layer: { w: this.lw, h: this.lh, rle: encodeLayer(this.layer) }, rules: this.rules, tol: this.tol, detectMode: this.detectMode, smoothKm: this.smoothKm, gen: this.gen, regions: this.regions, lines: this.lines, zones: this.zones, scene: this.scene
     };
   }
 
@@ -552,6 +621,8 @@ export class Atlas {
    * de rivière d'un rayon d'une demi-case ; null si aucune n'est à moins d'un quart de case.
    */
   riverAt(x, y) {
+    const traced = this.lineAt("river", x, y);
+    if (traced !== null) return traced;
     const sx = this.lw / this.img[0], R = this.grid.size * 0.6 * sx, near = Math.max(1.5, this.grid.size * 0.25 * sx);
     const cx = x * sx, cy = y * sx, pts = [];
     let close = false;
@@ -587,11 +658,12 @@ export class Atlas {
    * centre de chaque petite case (0 hors de l'hexagone). x0, y0 : coin en px de l'image ; k : px de
    * l'image par petite case ; hex : contour de la case en petites cases.
    */
-  regionSamples(i, j, n) {
+  regionSamples(i, j, n, geometryOnly = false) {
     const v = cellVertices(this.grid, i, j);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let a = 0; a < v.length; a += 2) { x0 = Math.min(x0, v[a]); x1 = Math.max(x1, v[a]); y0 = Math.min(y0, v[a + 1]); y1 = Math.max(y1, v[a + 1]); }
     const k = this.grid.size / n, w = Math.max(1, Math.ceil((x1 - x0) / k - 1e-6)), h = Math.max(1, Math.ceil((y1 - y0) / k - 1e-6));
+    if (geometryOnly) return { w, h, x0, y0, k };
     const codes = new Uint8Array(w * h);
     for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
       const x = x0 + (c + 0.5) * k, y = y0 + (r + 0.5) * k;
@@ -633,6 +705,17 @@ export class Atlas {
       const zone = poly.union([], poly.union([], rects.get(terrain)).map((r) => smoothRing(r, step * 0.8)));
       paintArea(map, poly.intersection(zone, [hex]), terrain);
     }
+    // Rivières et routes tracées : chemins de la scène, coupés au contour de la case.
+    const { x0, y0, k: kp } = this.regionSamples(i, j, n, true), clear = [];
+    for (const l of this.lines) {
+      const spec = LINE_KINDS[l.kind], sm = smoothLine(l.pts);
+      const pts = [];
+      for (let q = 0; q + 1 < sm.length; q += 2) pts.push([(sm[q] - x0) / kp, (sm[q + 1] - y0) / kp]);
+      for (const piece of poly.clipPolyline(pts, false, [hex], { inside: true })) {
+        if (piece.length >= 2) clear.push({ pts: piece.flat(), r: Math.max(spec.min, spec.meters / m) / 2 + 1.2 });
+        if (piece.length >= 2) addPath(map, piece.map(([x, y]) => ({ x, y })), { width: Math.max(spec.min, spec.meters / m), terrain: spec.terrain, ...(l.kind === "river" ? { flow: 1, speed: 0.8 } : {}) });
+      }
+    }
     // Bosquets : des arbres en grappes, à l'échelle de la scène (un arbre y couvre plusieurs dizaines de mètres).
     // Une couronne d'environ 3 cases de la scène, quelle que soit l'essence.
     const rand = mulberry32(placeSeed(this.key, i, j, -1)), crown = { oak: 10, beech: 10, birch: 5.5, pine: 5.5, spruce: 4, palm: 5, willow: 4.5, acacia: 9 };
@@ -642,6 +725,7 @@ export class Atlas {
         const px = x + (rand() - 0.5) * spec.step, py = y + (rand() - 0.5) * spec.step;
         const c = Math.floor(px), r = Math.floor(py);
         if (c < 0 || r < 0 || c >= w || r >= h || codes[r * w + c] !== code || !inPoly(hex, px, py)) continue;
+        if (clear.some((q) => lineDistance(q.pts, px, py).d < q.r)) continue;
         const kind = spec.kinds[Math.floor(rand() * spec.kinds.length)];
         addProp(map, `${TREE_PREFIX}${kind}`, px, py, Math.round(rand() * 360), (3 / crown[kind]) * (0.75 + rand() * 0.5), Math.floor(rand() * 2 ** 20));
       }
@@ -679,6 +763,8 @@ export class Atlas {
     });
     const rand = mulberry32(placeSeed(this.key, i, j, n));
     if (river !== null) addRiver(map, river, rand);
+    const road = this.lineAt("road", x, y);
+    if (road !== null) addRoad(map, road, rand);
     applyBiome(map, ATLAS_IDS[code], rand);
     if (isEmpty(map)) throw new Error(t("CADASTRE.Atlas.NoBiome"));
     const entry = await createMapEntry(map);
@@ -718,6 +804,9 @@ export class Atlas {
 // Hors de Foundry (tests), une classe vide suffit.
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const PAINT_TOOLS = ["brush", "cell", "fill", "erase", "pick", "select"];
+/** Tracés : rivière, route, zone de biome (polygone), et effacer un tracé ou une zone. */
+const VECTOR_TOOLS = ["river", "road", "zone", "unline"];
+const LINE_COLORS = { river: "#5fb8e8", road: "#a0703a" };
 const GRID_TYPES = ["hexr", "hexq", "square"];
 const loadImage = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
 const filePicker = (current, callback) => {
@@ -850,6 +939,9 @@ export class AtlasApp extends ApplicationV2 {
   #sized = false;
   #msg = null;
   #up = (e) => this.#pointerUp(e);
+  #key = (e) => this.#keyDown(e);
+  /** Tracé en cours : { kind, pts } (kind : river, road ou zone). */
+  #pen = null;
 
   #setupView(content) {
     const view = content.querySelector(".cad-atlas-view");
@@ -860,10 +952,12 @@ export class AtlasApp extends ApplicationV2 {
     this.#ro.observe(view);
     this.cv.addEventListener("pointerdown", (e) => this.#pointerDown(e));
     this.cv.addEventListener("pointermove", (e) => this.#pointerMove(e));
+    this.cv.addEventListener("dblclick", () => { if (this.#pen) this.#finishPen(); });
     this.cv.addEventListener("wheel", (e) => this.#wheel(e), { passive: false });
     this.cv.addEventListener("contextmenu", (e) => e.preventDefault());
     this.cv.addEventListener("pointerleave", () => { this.#hover = null; this.#draw(); });
     window.addEventListener("pointerup", this.#up);
+    window.addEventListener("keydown", this.#key);
     content.addEventListener("change", (e) => this.#onChange(e.target));
     this.#loadImage();
   }
@@ -940,6 +1034,28 @@ export class AtlasApp extends ApplicationV2 {
     if (g) ctx.translate(g.dx, g.dy);
     const light = !!g || this.tool === "measure" || this.tool === "move", color = light ? "rgba(255,240,200,0.7)" : "rgba(0,0,0,0.3)";
     if (a.grid.size * v.s >= 5) { ctx.fillStyle = this.#gridPattern(ctx, color, v.s * d); ctx.fillRect(0, 0, a.img[0], a.img[1]); }
+    // Zones de biome et tracés (rivières, routes), puis le tracé en cours.
+    for (const z of a.zones) {
+      ctx.beginPath(); this.#path(ctx, zoneShape(z), true);
+      ctx.globalAlpha = 0.55; ctx.fillStyle = COLORS[ATLAS_IDS[z.code]] ?? "#888"; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.lineWidth = 1.5 / v.s; ctx.strokeStyle = "rgba(20,15,5,0.8)"; ctx.stroke();
+    }
+    ctx.lineCap = ctx.lineJoin = "round";
+    for (const l of a.lines) {
+      ctx.beginPath(); this.#path(ctx, smoothLine(l.pts), false);
+      ctx.setLineDash(l.kind === "road" ? [8 / v.s, 5 / v.s] : []);
+      ctx.lineWidth = (l.kind === "river" ? 4 : 3) / v.s; ctx.strokeStyle = LINE_COLORS[l.kind]; ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    const pen = this.#pen;
+    if (pen?.pts.length) {
+      const pts = this.#hover ? [...pen.pts, this.#hover.x, this.#hover.y] : pen.pts;
+      ctx.beginPath(); this.#path(ctx, pts, pen.kind === "zone");
+      if (pen.kind === "zone") { ctx.globalAlpha = 0.35; ctx.fillStyle = COLORS[ATLAS_IDS[this.paint]] ?? "#888"; ctx.fill(); ctx.globalAlpha = 1; }
+      ctx.lineWidth = 2 / v.s; ctx.strokeStyle = pen.kind === "zone" ? "#fff" : LINE_COLORS[pen.kind]; ctx.stroke();
+      ctx.fillStyle = "#fff";
+      for (let q = 0; q + 1 < pen.pts.length; q += 2) { ctx.beginPath(); ctx.arc(pen.pts[q], pen.pts[q + 1], 3 / v.s, 0, Math.PI * 2); ctx.fill(); }
+    }
     // Lieux générés : un point doré.
     ctx.fillStyle = "#d6a84a"; ctx.strokeStyle = "#1b1608"; ctx.lineWidth = 1.5 / v.s;
     for (const [key, places] of Object.entries(a.gen)) {
@@ -994,6 +1110,13 @@ export class AtlasApp extends ApplicationV2 {
         ${scene ? `<button type="button" data-action="openRegion" data-key="${key}"><i class="fa-solid fa-map"></i> ${esc(t("CADASTRE.Atlas.Region.Open"))}</button>` : ""}
         <button type="button" data-action="generateRegion" data-key="${key}" class="cad-atlas-go" ${this.busy ? "disabled" : ""}><i class="fa-solid fa-draw-polygon"></i> ${esc(t(scene ? "CADASTRE.Atlas.Region.Redo" : "CADASTRE.Atlas.Region.Generate"))}</button>
       </div>`;
+  }
+
+  #path(ctx, pts, closed) {
+    if (pts.length < 2) return;
+    ctx.moveTo(pts[0], pts[1]);
+    for (let n = 2; n + 1 < pts.length; n += 2) ctx.lineTo(pts[n], pts[n + 1]);
+    if (closed) ctx.closePath();
   }
 
   #poly(ctx, k) {
@@ -1072,6 +1195,7 @@ export class AtlasApp extends ApplicationV2 {
       return this.render();
     }
     if (this.tool === "move") { this.#drag = { grid: { sx: e.clientX, sy: e.clientY, dx: 0, dy: 0 } }; return; }
+    if (VECTOR_TOOLS.includes(this.tool)) return this.#vectorDown(e, p);
     if (this.tool === "select") {
       if (e.shiftKey) {
         // Maj : ajoute la case (ou la retire si elle y est déjà) ; glisser en ajoute d'autres.
@@ -1098,6 +1222,7 @@ export class AtlasApp extends ApplicationV2 {
 
   #pointerMove(e) {
     const dr = this.#drag;
+    if (this.#pen) { this.#hover = this.#toImage(e); if (!dr) this.#draw(); }
     if (this.tool === "brush" || this.tool === "erase") { this.#hover = this.#toImage(e); if (!dr) this.#draw(); }
     if (!dr) return;
     if (dr.pan) { this.#view.x = dr.vx + e.clientX - dr.sx; this.#view.y = dr.vy + e.clientY - dr.sy; return this.#draw(); }
@@ -1132,6 +1257,47 @@ export class AtlasApp extends ApplicationV2 {
       return this.render();
     }
     if (dr.paint || dr.cells) this.#changed();
+  }
+
+  /**
+   * Outils de tracé : un clic ajoute un point, un double-clic (ou Entrée) termine, Échap annule.
+   * Effacer : le tracé le plus proche du clic, sinon la zone du dessus qui le contient.
+   */
+  #vectorDown(e, p) {
+    const a = this.atlas;
+    if (this.tool === "unline") {
+      const tol = 10 / this.#view.s;
+      let best = -1, bd = tol;
+      a.lines.forEach((l, n) => { const d = lineDistance(smoothLine(l.pts), p.x, p.y).d; if (d < bd) { bd = d; best = n; } });
+      if (best >= 0) a.lines.splice(best, 1);
+      else {
+        const z = a.zones.findLastIndex((zn) => inPoly(zoneShape(zn), p.x, p.y));
+        if (z < 0) return;
+        a.zones.splice(z, 1);
+      }
+      this.#changed(); this.#draw(); return this.render();
+    }
+    if (!this.#pen || this.#pen.kind !== this.tool) this.#pen = { kind: this.tool, pts: [] };
+    // Le double-clic final envoie deux pointerdown au même endroit : un seul point.
+    const pts = this.#pen.pts, n = pts.length, tol = 4 / this.#view.s;
+    if (n && Math.hypot(pts[n - 2] - p.x, pts[n - 1] - p.y) < tol) return;
+    pts.push(Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10);
+    this.#draw();
+  }
+
+  #finishPen() {
+    const pen = this.#pen, a = this.atlas;
+    this.#pen = null;
+    if (!pen) return;
+    if (pen.kind === "zone") { if (pen.pts.length >= 6 && this.paint) a.zones.push({ id: vecId(), code: this.paint, pts: pen.pts }); }
+    else if (pen.pts.length >= 4) a.lines.push({ id: vecId(), kind: pen.kind, pts: pen.pts });
+    this.#changed(); this.#draw(); this.render();
+  }
+
+  #keyDown(e) {
+    if (!this.#pen || e.target?.closest?.("input, select, textarea")) return;
+    if (e.key === "Escape") { this.#pen = null; this.#draw(); e.preventDefault(); e.stopPropagation(); }
+    else if (e.key === "Enter") { this.#finishPen(); e.preventDefault(); }
   }
 
   /** Case entière : la case sous le point prend le biome choisi (une fois par glissé). */
@@ -1270,6 +1436,9 @@ export class AtlasApp extends ApplicationV2 {
 
       <h3>${esc(t("CADASTRE.Atlas.ToolsTitle"))}</h3>
       <div class="cad-atlas-tools">${tools}${btn("undo", t("CADASTRE.Atlas.Undo"))}${btn("clear", t("CADASTRE.Atlas.Clear"), { icon: "fa-trash" })}</div>
+      <h3>${esc(t("CADASTRE.Atlas.TraceTitle"))}</h3>
+      <div class="cad-atlas-tools">${VECTOR_TOOLS.map((id) => btn("tool", t(`CADASTRE.Atlas.Tools.${id}`), { cls: id === this.tool ? "active" : "", data: `data-tool="${id}"` })).join("")}</div>
+      ${VECTOR_TOOLS.includes(this.tool) ? `<p class="cad-note">${esc(t(this.tool === "unline" ? "CADASTRE.Atlas.UnlineHint" : this.tool === "zone" ? "CADASTRE.Atlas.ZoneHint" : "CADASTRE.Atlas.TraceHint"))}</p>` : ""}
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Brush"))} <input type="range" name="brushKm" min="0" max="100" value="${Math.round(Math.log(this.brushKm ?? a.caseKm) / Math.log(500) * 100)}"> <span>${esc(+(this.brushKm ?? a.caseKm).toPrecision(2))} km</span></label>
       <div class="cad-atlas-biomes">${biomes}</div>
       <p class="cad-note">${esc(t("CADASTRE.Atlas.RiverHint"))}</p>
@@ -1327,6 +1496,7 @@ export class AtlasApp extends ApplicationV2 {
 
   async close(options) {
     window.removeEventListener("pointerup", this.#up);
+    window.removeEventListener("keydown", this.#key);
     this.#ro?.disconnect();
     if (this.#frame) cancelAnimationFrame(this.#frame);
     await this.#flush();
@@ -1338,6 +1508,7 @@ export class AtlasApp extends ApplicationV2 {
 
   static #onTool(event, target) {
     this.tool = target.dataset.tool;
+    if (this.#pen && this.#pen.kind !== this.tool) this.#pen = null;
     if (this.tool !== "measure") this.measure = null;
     this.#draw();
     this.render();
@@ -1345,7 +1516,7 @@ export class AtlasApp extends ApplicationV2 {
   /** Choisir un biome, c'est vouloir peindre : on reprend le pinceau (sauf avec le pot). */
   static #onBiome(event, target) {
     this.paint = Number(target.dataset.code);
-    if (this.tool !== "fill" && this.tool !== "cell") { this.tool = "brush"; this.measure = null; this.#draw(); }
+    if (this.tool !== "fill" && this.tool !== "cell" && this.tool !== "zone") { this.tool = "brush"; this.measure = null; this.#draw(); }
     this.render();
   }
   static #onDelRule(event, target) { this.atlas.rules.splice(Number(target.dataset.n), 1); this.#changed(); this.render(); }
