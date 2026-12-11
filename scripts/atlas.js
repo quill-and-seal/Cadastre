@@ -757,6 +757,24 @@ export class Atlas {
   }
 
   /**
+   * Applique un fichier des biomes tel quel (pixels au format du calque) : chaque pixel prend le
+   * biome dont la couleur de départ est la plus proche, sans règles ni tolérance. Pixels
+   * transparents : rien.
+   */
+  applyBiomeFile(pixels) {
+    const d = pixels.data, memo = new Map(), palette = ATLAS_IDS.map((id, code) => (code && COLORS[id] ? [COLORS[id], code] : null)).filter(Boolean);
+    this.pushUndo();
+    for (let k = 0; k < this.layer.length; k++) {
+      const o = k * 4;
+      if (d[o + 3] < 128) { this.layer[k] = 0; continue; }
+      const key = (d[o] << 16) | (d[o + 1] << 8) | d[o + 2];
+      let c = memo.get(key);
+      if (c === undefined) { c = nearestRule([d[o], d[o + 1], d[o + 2]], palette, Infinity); memo.set(key, c); }
+      this.layer[k] = c;
+    }
+  }
+
+  /**
    * Rivière près d'un point (x, y en px de l'image) : son orientation (radians), d'après les pixels
    * de rivière d'un rayon d'une demi-case ; null si aucune n'est à moins d'un quart de case.
    */
@@ -1106,6 +1124,7 @@ export class AtlasApp extends ApplicationV2 {
       changeImage: AtlasApp.#onChangeImage,
       biomeFile: AtlasApp.#onBiomeFile,
       clearBiomeFile: AtlasApp.#onClearBiomeFile,
+      applyBiomeFile: AtlasApp.#onApplyBiomeFile,
       scene: AtlasApp.#onScene,
       fit: function () { this.#fit(); this.#draw(); },
       newAtlas: async function () { await this.close(); return AtlasApp.create(); }
@@ -1743,6 +1762,7 @@ export class AtlasApp extends ApplicationV2 {
       <div class="cad-atlas-row" title="${esc(t("CADASTRE.Atlas.BiomeFileHint"))}">${esc(t("CADASTRE.Atlas.BiomeFile"))}
         ${a.biomeSrc ? `<span class="cad-note" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.biomeSrc.split("/").pop())}</span>${btn("clearBiomeFile", "×")}` : ""}
         ${btn("biomeFile", t(a.biomeSrc ? "CADASTRE.Atlas.BiomeFileChange" : "CADASTRE.Atlas.BiomeFileChoose"), { icon: "fa-file-image" })}</div>
+      ${a.biomeSrc ? btn("applyBiomeFile", t("CADASTRE.Atlas.BiomeFileApply"), { icon: "fa-fill-drip", cls: "cad-atlas-go", data: `title="${esc(t("CADASTRE.Atlas.BiomeFileApplyHint"))}"` }) : ""}
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.DetectMode"))} <select name="detectMode">${["pixel", "cell"].map((m) => `<option value="${m}" ${m === a.detectMode ? "selected" : ""}>${esc(t(`CADASTRE.Atlas.DetectModes.${m}`))}</option>`).join("")}</select></label>
       ${a.detectMode === "pixel" ? `<label class="cad-atlas-row" title="${esc(t("CADASTRE.Atlas.SmoothHint"))}">${esc(t("CADASTRE.Atlas.Smooth"))} ${num("smoothKm", a.smoothKm)} km</label>` : ""}
       ${rules}
@@ -1907,6 +1927,13 @@ export class AtlasApp extends ApplicationV2 {
   /** Image des biomes : choisie ou envoyée depuis l'ordinateur ; la détection la lit à la place de la carte. */
   static #onBiomeFile() {
     filePicker(this.atlas.biomeSrc || this.atlas.src, (path) => { this.atlas.biomeSrc = path; this.#biomePixels = null; this.#changed(true); this.render(); });
+  }
+
+  /** Appliquer le fichier des biomes : ses couleurs donnent les biomes directement (sans la détection). */
+  static async #onApplyBiomeFile() {
+    try { this.atlas.applyBiomeFile(await this.#detectData()); } catch (error) { return ui.notifications.error(error.message); }
+    ui.notifications.info(t("CADASTRE.Atlas.BiomeFileApplied"));
+    this.#changed(true); this.#invalidate();
   }
 
   static #onClearBiomeFile() {
