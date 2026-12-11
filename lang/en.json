@@ -588,7 +588,10 @@
       "DefaultRulesAdded": "{n} rule(s) added.",
       "ImageRules": "Image colours",
       "ImageRulesHint": "Takes the main colours of your map and guesses each one's biome (sea, land, desert, mountains, snow, lava…). Then fix the biome in the list; set “None” for what isn't one.",
-      "ImageRulesAdded": "{n} image colour(s) added: check their biome."
+      "ImageRulesAdded": "{n} image colour(s) added: check their biome.",
+      "GuessRules": "Guess biomes",
+      "GuessRulesHint": "Gives every colour in the list the biome guessed from its hue (sea, land, desert, mountains, snow…). Handy when several colours got the wrong biome.",
+      "GuessRulesDone": "{n} biome(s) changed: check the list."
     },
     "Sync": {
       "Button": "Sync",
