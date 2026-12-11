@@ -599,6 +599,11 @@
       "ImageRules": "Couleurs de l'image",
       "ImageRulesHint": "Tire les couleurs principales de ta carte et devine le biome de chacune (mer, terres, désert, montagnes, neige, lave…). Corrige ensuite le biome dans la liste ; mets « Aucun » pour ce qui n'en est pas un.",
       "ImageRulesAdded": "{n} couleur(s) de l'image ajoutée(s) : vérifie leur biome.",
+      "BiomeFile": "Fichier des biomes",
+      "BiomeFileChoose": "Choisir…",
+      "BiomeFileChange": "Changer…",
+      "BiomeFileHint": "Une image au même cadrage que ta carte, peinte d'une couleur par biome (par exemple exportée d'un autre logiciel). Détecter, Couleurs de l'image, la pipette et Rivières de l'image la lisent à la place de ta carte ; ta carte reste affichée.",
+      "NoBiomeImage": "Fichier des biomes introuvable : {src}",
       "GuessRules": "Deviner les biomes",
       "GuessRulesHint": "Redonne à chaque couleur de la liste le biome deviné d'après sa teinte (mer, terres, désert, montagnes, neige…). Utile si plusieurs couleurs ont reçu un mauvais biome.",
       "GuessRulesDone": "{n} biome(s) corrigé(s) : vérifie la liste."

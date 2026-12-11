@@ -599,6 +599,11 @@
       "ImageRules": "Image colours",
       "ImageRulesHint": "Takes the main colours of your map and guesses each one's biome (sea, land, desert, mountains, snow, lava…). Then fix the biome in the list; set “None” for what isn't one.",
       "ImageRulesAdded": "{n} image colour(s) added: check their biome.",
+      "BiomeFile": "Biome file",
+      "BiomeFileChoose": "Choose…",
+      "BiomeFileChange": "Change…",
+      "BiomeFileHint": "An image framed like your map, painted with one colour per biome (for example exported from another tool). Detect, Image colours, the eyedropper and Rivers from image read it instead of your map; your map stays displayed.",
+      "NoBiomeImage": "Biome file not found: {src}",
       "GuessRules": "Guess biomes",
       "GuessRulesHint": "Gives every colour in the list the biome guessed from its hue (sea, land, desert, mountains, snow…). Handy when several colours got the wrong biome.",
       "GuessRulesDone": "{n} biome(s) changed: check the list."

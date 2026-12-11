@@ -566,6 +566,8 @@ export class Atlas {
     const f = doc.getFlag(MODULE_ID, "atlas") ?? {};
     this.key = f.key ?? atlasKey(doc.name);
     this.src = f.src ?? "";
+    // Image des biomes (facultative) : même cadrage que la carte, une couleur par biome ; la détection la lit à la place de la carte.
+    this.biomeSrc = f.biomeSrc ?? "";
     this.img = f.img ?? [1000, 800];
     this.grid = { type: "hexr", size: 50, x: 0, y: 0, ...f.grid };
     this.caseKm = f.caseKm ?? 5;
@@ -659,7 +661,7 @@ export class Atlas {
 
   data() {
     return {
-      v: 3, key: this.key, src: this.src, img: this.img, grid: this.grid, caseKm: this.caseKm,
+      v: 3, key: this.key, src: this.src, biomeSrc: this.biomeSrc, img: this.img, grid: this.grid, caseKm: this.caseKm,
       rows: this.rows, cols: this.cols, i0: this.i0, j0: this.j0, ids: ATLAS_IDS,
       layer: { w: this.lw, h: this.lh, rle: encodeLayer(this.layer) }, rules: this.rules, tol: this.tol, detectMode: this.detectMode, smoothKm: this.smoothKm, gen: this.gen, regions: this.regions, lines: this.lines, zones: this.zones, scene: this.scene
     };
@@ -1102,6 +1104,8 @@ export class AtlasApp extends ApplicationV2 {
       openPlace: AtlasApp.#onOpenPlace,
       applyScale: AtlasApp.#onApplyScale,
       changeImage: AtlasApp.#onChangeImage,
+      biomeFile: AtlasApp.#onBiomeFile,
+      clearBiomeFile: AtlasApp.#onClearBiomeFile,
       scene: AtlasApp.#onScene,
       fit: function () { this.#fit(); this.#draw(); },
       newAtlas: async function () { await this.close(); return AtlasApp.create(); }
@@ -1241,6 +1245,27 @@ export class AtlasApp extends ApplicationV2 {
   }
 
   /** Pixels de l'image à la taille du calque (détection, pipette), lus une fois. */
+  /**
+   * Pixels lus par la détection (couleurs, pipette, rivières de l'image) : ceux de l'image des
+   * biomes si l'atlas en a une, sinon ceux de la carte.
+   */
+  async #detectData() {
+    const a = this.atlas;
+    if (!a.biomeSrc) return this.#imageData();
+    if (this.#biomePixels?.src !== a.biomeSrc || this.#biomePixels.data.width !== a.lw || this.#biomePixels.data.height !== a.lh) {
+      const img = await loadImage(a.biomeSrc);
+      if (!img) throw new Error(t("CADASTRE.Atlas.NoBiomeImage", { src: a.biomeSrc }));
+      const c = Object.assign(document.createElement("canvas"), { width: a.lw, height: a.lh });
+      const g = c.getContext("2d", { willReadFrequently: true });
+      // Pas de lissage : les couleurs franches d'un fichier de biomes ne doivent pas se mélanger.
+      g.imageSmoothingEnabled = false;
+      g.drawImage(img, 0, 0, a.lw, a.lh);
+      this.#biomePixels = { src: a.biomeSrc, data: g.getImageData(0, 0, a.lw, a.lh) };
+    }
+    return this.#biomePixels.data;
+  }
+  #biomePixels = null;
+
   #imageData() {
     if (!this.#image) throw new Error(t("CADASTRE.Atlas.NoImage", { src: this.atlas.src || "—" }));
     const a = this.atlas;
@@ -1594,9 +1619,9 @@ export class AtlasApp extends ApplicationV2 {
   }
 
   /** Pipette : la couleur de l'image sous le curseur devient une règle (pour le biome choisi). */
-  #pick(p) {
+  async #pick(p) {
     try {
-      const { data } = this.#imageData(), k = this.atlas.pixel(p.x, p.y);
+      const { data } = await this.#detectData(), k = this.atlas.pixel(p.x, p.y);
       if (k < 0) return;
       const o = k * 4;
       // Biome deviné d'après la couleur (à corriger dans la liste), comme « Couleurs de l'image ».
@@ -1715,6 +1740,9 @@ export class AtlasApp extends ApplicationV2 {
 
       <h3>${esc(t("CADASTRE.Atlas.DetectTitle"))}</h3>
       <p class="cad-note">${esc(t("CADASTRE.Atlas.DetectHint"))}</p>
+      <div class="cad-atlas-row" title="${esc(t("CADASTRE.Atlas.BiomeFileHint"))}">${esc(t("CADASTRE.Atlas.BiomeFile"))}
+        ${a.biomeSrc ? `<span class="cad-note" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.biomeSrc.split("/").pop())}</span>${btn("clearBiomeFile", "×")}` : ""}
+        ${btn("biomeFile", t(a.biomeSrc ? "CADASTRE.Atlas.BiomeFileChange" : "CADASTRE.Atlas.BiomeFileChoose"), { icon: "fa-file-image" })}</div>
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.DetectMode"))} <select name="detectMode">${["pixel", "cell"].map((m) => `<option value="${m}" ${m === a.detectMode ? "selected" : ""}>${esc(t(`CADASTRE.Atlas.DetectModes.${m}`))}</option>`).join("")}</select></label>
       ${a.detectMode === "pixel" ? `<label class="cad-atlas-row" title="${esc(t("CADASTRE.Atlas.SmoothHint"))}">${esc(t("CADASTRE.Atlas.Smooth"))} ${num("smoothKm", a.smoothKm)} km</label>` : ""}
       ${rules}
@@ -1801,10 +1829,10 @@ export class AtlasApp extends ApplicationV2 {
    * Couleurs de l'image : ses couleurs principales deviennent des règles, chacune avec le biome
    * deviné (à corriger dans la liste). Une couleur déjà couverte par une règle n'est pas ajoutée.
    */
-  static #onImageRules() {
+  static async #onImageRules() {
     const a = this.atlas;
     let colors;
-    try { colors = dominantColors(this.#imageData().data); } catch (error) { return ui.notifications.warn(error.message); }
+    try { colors = dominantColors((await this.#detectData()).data); } catch (error) { return ui.notifications.warn(error.message); }
     const near = (h) => a.rules.some(([r]) => { const p = hexRGB(r), q = hexRGB(h); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 18; });
     const add = colors.filter((c) => !near(c.hex)).map((c) => [c.hex, guessBiome(c.hex)]);
     a.rules.push(...add);
@@ -1821,9 +1849,9 @@ export class AtlasApp extends ApplicationV2 {
   }
 
   /** Rivières dessinées sur l'image, d'après les couleurs d'eau et de rivière de la détection. */
-  static #onImageRivers() {
+  static async #onImageRivers() {
     let n;
-    try { n = this.atlas.detectRivers(this.#imageData()); } catch (error) { return ui.notifications.warn(error.message); }
+    try { n = this.atlas.detectRivers(await this.#detectData()); } catch (error) { return ui.notifications.warn(error.message); }
     ui.notifications.info(t("CADASTRE.Atlas.ImageRiversDone", { n }));
     this.#changed(); this.#draw(); this.render();
   }
@@ -1876,6 +1904,16 @@ export class AtlasApp extends ApplicationV2 {
     filePicker(this.atlas.src, async (path) => { this.atlas.src = path; this.#changed(true); await this.#loadImage(); });
   }
 
+  /** Image des biomes : choisie ou envoyée depuis l'ordinateur ; la détection la lit à la place de la carte. */
+  static #onBiomeFile() {
+    filePicker(this.atlas.biomeSrc || this.atlas.src, (path) => { this.atlas.biomeSrc = path; this.#biomePixels = null; this.#changed(true); this.render(); });
+  }
+
+  static #onClearBiomeFile() {
+    this.atlas.biomeSrc = ""; this.#biomePixels = null;
+    this.#changed(true); this.render();
+  }
+
   static async #onScene() {
     const a = this.atlas;
     let scene = a.scene && game.scenes.get(a.scene);
@@ -1887,7 +1925,7 @@ export class AtlasApp extends ApplicationV2 {
 
   static async #onDetect() {
     try {
-      this.atlas.detect(this.#imageData());
+      this.atlas.detect(await this.#detectData());
       this.#changed(true);
       this.#invalidate();
     } catch (error) {
