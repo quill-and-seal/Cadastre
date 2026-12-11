@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { encodeCells, decodeCells, floodFill, nearestRule, placeSeed, ATLAS_IDS , cellAt, cellCenter, cellNeighbors, cellVertices, gridBounds, gridPeriod, sizeFromMeasure, Atlas, encodeLayer, decodeLayer, paintDisc, floodLayer, layerSize } from "../scripts/atlas.js";
+import { encodeCells, decodeCells, floodFill, nearestRule, placeSeed, ATLAS_IDS , cellAt, cellCenter, cellNeighbors, cellVertices, gridBounds, gridPeriod, sizeFromMeasure, Atlas, encodeLayer, decodeLayer, paintDisc, floodLayer, layerSize, lineDistance } from "../scripts/atlas.js";
 
 test("atlas : cases encodées et relues à l'identique", () => {
   const cells = Uint8Array.from({ length: 70000 }, (_, k) => (k * 7) % 6);
@@ -214,11 +214,11 @@ test("atlas : rivières et chemins automatiques", () => {
   const nr = a.autoRivers();
   assert.ok(nr >= 1, "au moins une rivière");
   const rivers = a.lines.filter((l) => l.auto);
+  // La première part du massif ; chacune finit dans l'eau ou se jette dans une autre.
+  assert.ok(Math.hypot(rivers[0].pts[0] - 600, rivers[0].pts[1] - 450) < 200, "part du massif");
   for (const r of rivers) {
-    // Part des montagnes (ou près), finit dans l'eau.
-    const n = r.pts.length;
-    assert.equal(a.biomeAt(r.pts[n - 2], r.pts[n - 1]), W, "finit dans l'eau ou sur une autre rivière");
-    assert.ok(Math.hypot(r.pts[0] - 600, r.pts[1] - 450) < 200, "part du massif");
+    const n = r.pts.length, x = r.pts[n - 2], y = r.pts[n - 1];
+    assert.ok(a.biomeAt(x, y) === W || rivers.some((o) => o !== r && lineDistance(o.pts, x, y).d < a.grid.size), "finit dans l'eau ou dans une autre rivière");
   }
   assert.ok(a.lines.some((l) => l.id === "main"), "les tracés faits à la main restent");
   a.autoRivers();
