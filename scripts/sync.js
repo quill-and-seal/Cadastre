@@ -163,7 +163,7 @@ export async function synchronize() {
     const key = f.name.replace(/\.json$/, "");
     if (!f.name.endsWith(".json") || here.has(key)) continue;
     const d = JSON.parse((await getFile(cfg, f.path)).text);
-    await createAtlasEntry(d.name ?? key, { key, src: d.src ?? "", img: d.img, grid: d.grid, caseKm: d.caseKm, ids: d.ids, layer: d.layer, rules: d.rules, tol: d.tol });
+    await createAtlasEntry(d.name ?? key, { key, src: d.src ?? "", biomeSrc: d.biomeSrc ?? "", img: d.img, grid: d.grid, caseKm: d.caseKm, ids: d.ids, layer: d.layer, rules: d.rules, tol: d.tol });
   }
   // Atlas : fusion case par case, puis envoi.
   for (const doc of game.journal.filter(isAtlasEntry)) await syncAtlas(cfg, doc, version, report);
@@ -262,7 +262,7 @@ async function syncAtlas(cfg, doc, version, report) {
   // La grille et l'image voyagent aussi (l'image elle-même reste dans chaque monde, au même chemin).
   const layer = { w: L.w, h: L.h, rle: encodeLayer(px) };
   const shared = {
-    version, key: local.key, name: doc.name, src: local.src, img: local.img, grid: local.grid, caseKm: local.caseKm, ids: ATLAS_IDS, layer, rules: local.rules, tol: local.tol, lines, zones,
+    version, key: local.key, name: doc.name, src: local.src, biomeSrc: local.biomeSrc ?? "", img: local.img, grid: local.grid, caseKm: local.caseKm, ids: ATLAS_IDS, layer, rules: local.rules, tol: local.tol, lines, zones,
     gen: Object.fromEntries(Object.entries(gen).map(([k, ps]) => [k, ps.filter((p) => p.map).map((p) => (p.x === undefined ? { map: p.map } : { map: p.map, x: p.x, y: p.y }))]))
   };
   const text = JSON.stringify(shared);

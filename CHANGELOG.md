@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.21
+
+- **Atlas : fichier des biomes.** Dans la détection, **Fichier des biomes → Choisir…** prend une image au même cadrage que ta carte, peinte d'une couleur par biome (choisie dans Foundry ou envoyée depuis ton ordinateur). **Détecter les biomes**, **Couleurs de l'image**, la pipette et **Rivières de l'image** la lisent à la place de ta carte, qui reste affichée. Ses couleurs ne sont pas lissées entre elles. **×** l'enlève. Le chemin du fichier est partagé avec les autres MJ (mets l'image au même chemin dans chaque monde).
+
 ## 0.2.20
 
 - **Atlas : rivières de l'image.** Nouveau bouton dans la section Tracer : les rivières dessinées sur ta carte deviennent des tracés. Il garde les traits fins de la couleur de l'eau qui partent des terres et rejoignent la mer, un lac ou une autre rivière ; les taches, les traits isolés et ceux qui longent la côte sont écartés. Si tes rivières ont leur propre couleur, ajoute-la dans la détection avec le biome **Rivière** (pipette puis liste) : ces traits sont toujours pris. Refaire remplace les rivières détectées ; celles tracées à la main ou inventées restent.
