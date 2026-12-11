@@ -487,6 +487,12 @@
       "Generate": "Générer un lieu ici",
       "GenerateMore": "Générer un autre lieu ici",
       "Generated": "Carte générée : {name}",
+      "Region": {
+        "Scale": "Case entière : {km} km, soit {w} × {h} cases de {m} m.",
+        "Generate": "Générer la scène de la case",
+        "Redo": "Refaire la scène de la case",
+        "Open": "Ouvrir la scène de la case"
+      },
       "ToolsTitle": "Peindre",
       "Undo": "Annuler",
       "Opacity": "Opacité",
