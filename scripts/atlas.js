@@ -446,6 +446,85 @@ export async function createAtlasEntry(name, data = {}) {
   });
 }
 
+/** Distance (chanfrein 3-4, en pixels) de chaque pixel où src est vrai au pixel faux le plus proche ; 0 ailleurs. */
+function chamfer(src, w, h) {
+  const d = new Float32Array(w * h);
+  for (let k = 0; k < d.length; k++) d[k] = src[k] ? 1e9 : 0;
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : d[y * w + x]);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = y * w + x;
+    if (d[k]) d[k] = Math.min(d[k], at(x - 1, y) + 3, at(x, y - 1) + 3, at(x - 1, y - 1) + 4, at(x + 1, y - 1) + 4);
+  }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+    const k = y * w + x;
+    if (d[k]) d[k] = Math.min(d[k], at(x + 1, y) + 3, at(x, y + 1) + 3, at(x + 1, y + 1) + 4, at(x - 1, y + 1) + 4);
+  }
+  for (let k = 0; k < d.length; k++) d[k] /= 3;
+  return d;
+}
+
+/**
+ * Rivières dessinées sur une image : les traits d'eau minces (wet : 1 couleur d'eau, 2 couleur de
+ * rivière) qui ne font pas partie d'une grande étendue d'eau, assez longs, et qui rejoignent la mer,
+ * un lac ou une autre rivière (sauf ceux de la couleur de rivière). Chaque trait devient une ligne
+ * (le plus long chemin dans le trait, puis ses branches).
+ * @returns {Array<Array<[number, number]>>}  lignes en pixels
+ */
+export function riverLines(wet, w, h, { thin = 2.5, minLen = 12 } = {}) {
+  const n = w * h, dt = chamfer(wet, w, h);
+  const thick = new Uint8Array(n);
+  for (let k = 0; k < n; k++) thick[k] = dt[k] > thin ? 1 : 0;
+  // Bord des grandes eaux : à moins de thin + 1 d'un pixel « épais », ce n'est pas une rivière.
+  const notThick = new Uint8Array(n);
+  for (let k = 0; k < n; k++) notThick[k] = thick[k] ? 0 : 1;
+  const fromThick = chamfer(notThick, w, h);
+  const keep = new Uint8Array(n);
+  for (let k = 0; k < n; k++) keep[k] = wet[k] && (wet[k] === 2 || dt[k] <= thin) && fromThick[k] > thin + 1.5 ? 1 : 0;
+  const nb = (k) => { const x = k % w, y = (k - x) / w, out = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h) out.push(Y * w + X); } return out; };
+  const seen = new Uint8Array(n), lines = [];
+  for (let s = 0; s < n; s++) {
+    if (!keep[s] || seen[s]) continue;
+    // Le trait entier.
+    const comp = [s];
+    seen[s] = 1;
+    let touches = false, coloured = false;
+    for (let q = 0; q < comp.length; q++) {
+      const k = comp[q];
+      if (wet[k] === 2) coloured = true;
+      if (fromThick[k] <= thin + 4) touches = true;
+      for (const m of nb(k)) if (keep[m] && !seen[m]) { seen[m] = 1; comp.push(m); }
+    }
+    if (comp.length < minLen || (!touches && !coloured)) continue;
+    const left = new Set(comp);
+    // Plus long chemin (deux parcours en largeur), puis on recommence sur ce qui reste (les branches).
+    for (let round = 0; round < 12 && left.size >= minLen; round++) {
+      const bfs = (start) => {
+        const prev = new Map([[start, -1]]), queue = [start];
+        for (let q = 0; q < queue.length; q++) for (const m of nb(queue[q])) if (left.has(m) && !prev.has(m)) { prev.set(m, queue[q]); queue.push(m); }
+        return { far: queue[queue.length - 1], prev };
+      };
+      const first = left.values().next().value, a = bfs(first).far, { far: b, prev } = bfs(a);
+      const path = [];
+      for (let k = b; k !== -1; k = prev.get(k)) path.push(k);
+      if (path.length < minLen) break;
+      // Un vrai trait (long et mince, pas un réseau ni une tache), qui ne longe pas la côte (contours
+      // des terres, vagues). Couleur de l'eau seulement : il finit dans l'eau et s'enfonce dans les terres.
+      const coast = path.filter((k) => fromThick[k] <= thin + 6).length / path.length;
+      if (round === 0) {
+        if (comp.length > path.length * (2 * thin + 2) || coast > 0.3 || path.length < minLen * 2) break;
+        if (!coloured) {
+          const endWet = [path[0], path[path.length - 1]].some((k) => fromThick[k] <= thin + 4);
+          if (!endWet || Math.max(...path.map((k) => fromThick[k])) < minLen * 1.2) break;
+        }
+      } else if (coast > 0.3) break;
+      lines.push(rdp(path.map((k) => [k % w + 0.5, Math.floor(k / w) + 0.5]), 0.8));
+      // Retire le chemin et ses abords (largeur du trait).
+      for (const k of path) { left.delete(k); for (const m of nb(k)) { left.delete(m); for (const o of nb(m)) left.delete(o); } }
+    }
+  }
+  return lines;
+}
+
 /* -------------------------------------------- */
 /*  Rivières et chemins automatiques (purs)     */
 /* -------------------------------------------- */
@@ -652,6 +731,30 @@ export class Atlas {
   }
 
   /**
+   * Rivières dessinées sur l'image (pixels au format du calque) : les traits minces de la couleur
+   * de l'eau ou d'une couleur réglée sur « Rivière » deviennent des tracés de rivière. Les anciennes
+   * rivières détectées sont remplacées.
+   * @returns {number} le nombre de rivières
+   */
+  detectRivers(pixels) {
+    const n = this.lw * this.lh, wet = new Uint8Array(n), d = pixels.data, memo = new Map();
+    for (let k = 0; k < n; k++) {
+      const o = k * 4, key = ((d[o] >> 2) << 12) | ((d[o + 1] >> 2) << 6) | (d[o + 2] >> 2);
+      let c = memo.get(key);
+      if (c === undefined) { c = nearestRule([d[o], d[o + 1], d[o + 2]], this.rules, this.tol); memo.set(key, c); }
+      wet[k] = c === RIVER ? 2 : c === 1 ? 1 : 0;
+    }
+    const sx = this.lw / this.img[0], cellPx = this.grid.size * sx;
+    const found = riverLines(wet, this.lw, this.lh, { thin: Math.max(1.5, Math.min(4, this.lw / 500)), minLen: Math.max(8, Math.round(cellPx * 1.5)) });
+    this.lines = this.lines.filter((l) => !(l.auto === "image" && l.kind === "river"));
+    for (const line of found) {
+      const pts = line.flatMap(([x, y]) => [Math.round((x / sx) * 10) / 10, Math.round((y / sx) * 10) / 10]);
+      if (pts.length >= 4) this.lines.push({ id: vecId(), kind: "river", auto: "image", pts });
+    }
+    return found.length;
+  }
+
+  /**
    * Rivière près d'un point (x, y en px de l'image) : son orientation (radians), d'après les pixels
    * de rivière d'un rayon d'une demi-case ; null si aucune n'est à moins d'un quart de case.
    */
@@ -747,7 +850,7 @@ export class Atlas {
       for (const c of path) { river[c] = 1; taken[c] = 1; }
       lines.push(this.#cellLine(G, path, rand, 0.22));
     }
-    this.lines = this.lines.filter((l) => !(l.auto && l.kind === "river"));
+    this.lines = this.lines.filter((l) => !(l.auto === true && l.kind === "river"));
     for (const pts of lines) this.lines.push({ id: vecId(), kind: "river", auto: true, pts });
     return lines.length;
   }
@@ -762,7 +865,7 @@ export class Atlas {
   autoRoads(points) {
     const G = this.cellGraph(), { n, code, nb, centers } = G, rand = mulberry32(placeSeed(this.key, 0, 0, "roads"));
     const nodes = [...new Set(points.map(([x, y]) => this.at(x, y)).filter((k) => k >= 0 && code[k] > 1))];
-    this.lines = this.lines.filter((l) => !(l.auto && l.kind === "road"));
+    this.lines = this.lines.filter((l) => !(l.auto === true && l.kind === "road"));
     if (nodes.length < 2) return 0;
     const onRiver = new Uint8Array(n);
     for (const l of this.lines) if (l.kind === "river") for (let q = 0; q + 1 < l.pts.length; q += 2) { const k = this.at(l.pts[q], l.pts[q + 1]); if (k >= 0) onRiver[k] = 1; }
@@ -987,6 +1090,7 @@ export class AtlasApp extends ApplicationV2 {
       guessRules: AtlasApp.#onGuessRules,
       autoRivers: AtlasApp.#onAutoRivers,
       autoRoads: AtlasApp.#onAutoRoads,
+      imageRivers: AtlasApp.#onImageRivers,
       detect: AtlasApp.#onDetect,
       undo: AtlasApp.#onUndo,
       clear: AtlasApp.#onClear,
@@ -1600,6 +1704,7 @@ export class AtlasApp extends ApplicationV2 {
       <div class="cad-atlas-tools">${VECTOR_TOOLS.map((id) => btn("tool", t(`CADASTRE.Atlas.Tools.${id}`), { cls: id === this.tool ? "active" : "", data: `data-tool="${id}"` })).join("")}</div>
       <div class="cad-atlas-tools">
         ${btn("autoRivers", t("CADASTRE.Atlas.AutoRivers"), { icon: "fa-water", data: `title="${esc(t("CADASTRE.Atlas.AutoRiversHint"))}"` })}
+        ${btn("imageRivers", t("CADASTRE.Atlas.ImageRivers"), { icon: "fa-eye-dropper", data: `title="${esc(t("CADASTRE.Atlas.ImageRiversHint"))}"` })}
         ${btn("autoRoads", t("CADASTRE.Atlas.AutoRoads"), { icon: "fa-route", data: `title="${esc(t("CADASTRE.Atlas.AutoRoadsHint"))}"` })}
       </div>
       ${VECTOR_TOOLS.includes(this.tool) ? `<p class="cad-note">${esc(t(this.tool === "unline" ? "CADASTRE.Atlas.UnlineHint" : this.tool === "zone" ? "CADASTRE.Atlas.ZoneHint" : "CADASTRE.Atlas.TraceHint"))}</p>` : ""}
@@ -1712,6 +1817,14 @@ export class AtlasApp extends ApplicationV2 {
     const a = this.atlas;
     const n = a.autoRivers();
     ui.notifications.info(t("CADASTRE.Atlas.AutoRiversDone", { n }));
+    this.#changed(); this.#draw(); this.render();
+  }
+
+  /** Rivières dessinées sur l'image, d'après les couleurs d'eau et de rivière de la détection. */
+  static #onImageRivers() {
+    let n;
+    try { n = this.atlas.detectRivers(this.#imageData()); } catch (error) { return ui.notifications.warn(error.message); }
+    ui.notifications.info(t("CADASTRE.Atlas.ImageRiversDone", { n }));
     this.#changed(); this.#draw(); this.render();
   }
 

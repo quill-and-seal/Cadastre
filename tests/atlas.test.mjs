@@ -232,3 +232,19 @@ test("atlas : rivières et chemins automatiques", () => {
   assert.equal(a.autoRoads([[350, 450]]), 0);
   assert.equal(a.lines.filter((l) => l.kind === "road").length, 0);
 });
+
+test("atlas : rivières dessinées sur l'image", async () => {
+  const { riverLines } = await import("../scripts/atlas.js");
+  const w = 200, h = 120, wet = new Uint8Array(w * h);
+  // Mer à droite, une rivière de 2 px qui serpente jusqu'à elle, un petit trait isolé (encre) au milieu des terres.
+  for (let y = 0; y < h; y++) for (let x = 160; x < w; x++) wet[y * w + x] = 1;
+  for (let x = 10; x < 160; x++) { const y = Math.round(60 + 15 * Math.sin(x / 20)); wet[y * w + x] = wet[(y + 1) * w + x] = 1; }
+  for (let x = 40; x < 70; x++) wet[20 * w + x] = 1;
+  const lines = riverLines(wet, w, h, { thin: 2.5, minLen: 12 });
+  assert.equal(lines.length, 1, "une seule rivière (le trait isolé ne rejoint rien)");
+  const xs = lines[0].map((p) => p[0]);
+  assert.ok(Math.min(...xs) < 15 && Math.max(...xs) > 150, "de la source jusqu'à la mer");
+  // De la couleur de rivière, un trait isolé compte.
+  for (let x = 40; x < 70; x++) wet[20 * w + x] = 2;
+  assert.equal(riverLines(wet, w, h, { thin: 2.5, minLen: 12 }).length, 2);
+});

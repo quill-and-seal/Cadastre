@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.20
+
+- **Atlas : rivières de l'image.** Nouveau bouton dans la section Tracer : les rivières dessinées sur ta carte deviennent des tracés. Il garde les traits fins de la couleur de l'eau qui partent des terres et rejoignent la mer, un lac ou une autre rivière ; les taches, les traits isolés et ceux qui longent la côte sont écartés. Si tes rivières ont leur propre couleur, ajoute-la dans la détection avec le biome **Rivière** (pipette puis liste) : ces traits sont toujours pris. Refaire remplace les rivières détectées ; celles tracées à la main ou inventées restent.
+
 ## 0.2.19
 
 - **Atlas : rivières et chemins automatiques.** Deux boutons dans la section Tracer :
