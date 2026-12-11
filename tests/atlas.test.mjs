@@ -135,3 +135,25 @@ test("atlas : rivière — orientation lue sur le calque, lieu sur ses rives, ri
   const [p0, p1] = [q.nodes[0], q.nodes.at(-1)];
   assert.ok(Math.abs(Math.atan2(p1.y - p0.y, p1.x - p0.x) - Math.PI / 4) < 0.15, "même sens que sur l'atlas");
 });
+
+test("atlas : scène d'une case entière, en hexagone, à l'échelle de l'atlas", async () => {
+  const { regionScale } = await import("../scripts/atlas.js");
+  assert.equal(regionScale(5), 20);
+  assert.equal(regionScale(1), 4);
+  const flags = { atlas: { key: "r", img: [600, 400], caseKm: 5, grid: { type: "hexr", size: 60, x: 0, y: 0 } } };
+  const a = new Atlas({ name: "R", getFlag: (m, k) => flags[k], update: async () => {} });
+  const sx = a.lw / a.img[0];
+  paintDisc(a.layer, a.lw, a.lh, 200 * sx, 200 * sx, 200 * sx, ATLAS_IDS.indexOf("plains"));
+  paintDisc(a.layer, a.lw, a.lh, 190 * sx, 190 * sx, 12 * sx, ATLAS_IDS.indexOf("broadleaf"));
+  const { i, j } = cellAt(a.grid, 190, 190);
+  const map = a.regionMap(i, j);
+  assert.equal(map.scale, 20);
+  assert.ok(map.width <= 300 && map.height <= 300);
+  assert.equal(map.width, 250);
+  assert.ok(map.terrains.grass?.length && map.terrains.litter?.length);
+  assert.ok(map.props.length > 20, "bosquets dans la forêt");
+  // Un coin de la carte est hors de l'hexagone : rien n'y est peint.
+  const { pointInRings } = await import("../scripts/poly.js");
+  assert.ok(!pointInRings(map.terrains.grass, 1, 1));
+  assert.ok(pointInRings(map.terrains.grass, map.width / 2, 5) || pointInRings(map.terrains.litter, map.width / 2, 5));
+});

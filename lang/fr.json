@@ -493,6 +493,12 @@
       "GenerateCells": "Générer {n} cases",
       "ClearCells": "Vider la sélection",
       "CellsGenerated": "Lieux générés : {done}. Cases passées (eau ou sans biome) : {skipped}.",
+      "Region": {
+        "Scale": "Case entière : {km} km, soit {w} × {h} cases de {m} m.",
+        "Generate": "Générer la scène de la case",
+        "Redo": "Refaire la scène de la case",
+        "Open": "Ouvrir la scène de la case"
+      },
       "ToolsTitle": "Peindre",
       "Undo": "Annuler",
       "Opacity": "Opacité",

@@ -295,7 +295,8 @@ export async function exportMap(map, { scene = null, sourceId = null } = {}) {
     height: sceneHeight,
     padding: 0,
     backgroundColor: map.background,
-    grid: { size: map.gridSize, type: CONST.GRID_TYPES?.SQUARE ?? 1 }
+    // Échelle d'une scène de case entière (Atlas) : la distance d'une case, en mètres.
+    grid: { size: map.gridSize, type: CONST.GRID_TYPES?.SQUARE ?? 1, ...(map.scale && map.scale !== 1.5 ? { distance: map.scale, units: "m" } : {}) }
   };
 
   let created = false;
