@@ -202,3 +202,33 @@ test("atlas : tracés (rivière, route) et zones de biome", async () => {
   const out = mergeVectors([{ id: "a" }, { id: "b" }, { id: "c" }], [{ id: "a" }, { id: "d" }], ["a", "b"]).map((v) => v.id);
   assert.deepEqual(out.sort(), ["a", "c", "d"]);
 });
+
+test("atlas : rivières et chemins automatiques", () => {
+  const flags = { atlas: { key: "auto", img: [1200, 900], grid: { type: "hexr", size: 30, x: 0, y: 0 } } };
+  const a = new Atlas({ name: "A", getFlag: (m, k) => flags[k], update: async () => {} });
+  const sx = a.lw / a.img[0], W = ATLAS_IDS.indexOf("water"), P = ATLAS_IDS.indexOf("plains"), M = ATLAS_IDS.indexOf("mountain");
+  a.layer.fill(W);
+  paintDisc(a.layer, a.lw, a.lh, 600 * sx, 450 * sx, 380 * sx, P);
+  paintDisc(a.layer, a.lw, a.lh, 600 * sx, 450 * sx, 90 * sx, M);
+  a.lines.push({ id: "main", kind: "river", pts: [100, 100, 200, 200] });
+  const nr = a.autoRivers();
+  assert.ok(nr >= 1, "au moins une rivière");
+  const rivers = a.lines.filter((l) => l.auto);
+  for (const r of rivers) {
+    // Part des montagnes (ou près), finit dans l'eau.
+    const n = r.pts.length;
+    assert.equal(a.biomeAt(r.pts[n - 2], r.pts[n - 1]), W, "finit dans l'eau ou sur une autre rivière");
+    assert.ok(Math.hypot(r.pts[0] - 600, r.pts[1] - 450) < 200, "part du massif");
+  }
+  assert.ok(a.lines.some((l) => l.id === "main"), "les tracés faits à la main restent");
+  a.autoRivers();
+  assert.equal(a.lines.filter((l) => l.auto && l.kind === "river").length, nr, "refaire remplace");
+  // Chemins entre trois lieux, sans traverser l'eau ni passer par le cœur des montagnes.
+  const nroads = a.autoRoads([[350, 450], [850, 450], [600, 160]]);
+  assert.ok(nroads >= 1 && nroads <= 2);
+  for (const r of a.lines.filter((l) => l.kind === "road")) for (let q = 0; q < r.pts.length; q += 2) {
+    assert.notEqual(a.biomeAt(r.pts[q], r.pts[q + 1]), W);
+  }
+  assert.equal(a.autoRoads([[350, 450]]), 0);
+  assert.equal(a.lines.filter((l) => l.kind === "road").length, 0);
+});

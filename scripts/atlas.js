@@ -446,6 +446,41 @@ export async function createAtlasEntry(name, data = {}) {
   });
 }
 
+/* -------------------------------------------- */
+/*  Rivières et chemins automatiques (purs)     */
+/* -------------------------------------------- */
+
+const MOUNTAINS = new Set(["mountain", "highmountain", "canyonrock"]);
+const DRY = new Set(["desert", "canyonsand"]);
+/** Peine à traverser une case de chaque biome (1 : plaine). */
+const ROAD_COST = {
+  plains: 1, wheatfields: 1, savanna: 1.1, heath: 1.2, bocage: 1.3, orchard: 1.2, vineyard: 1.2, lavender: 1.2, desert: 1.8,
+  broadleaf: 1.6, conifer: 1.7, taiga: 1.7, marsh: 3, jungle: 3, canyonsand: 2.5, canyonrock: 4, mountain: 4, highmountain: 12
+};
+
+/** Plus court chemin (A*) entre deux cases d'un graphe ; null si aucun. */
+export function astar(n, nb, cost, h, from, to) {
+  const g = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), heap = [[h(from), from]];
+  g[from] = 0;
+  const push = (e) => { heap.push(e); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  while (heap.length) {
+    const [f, k] = pop();
+    if (k === to) break;
+    if (f - h(k) > g[k] + 1e-9) continue;
+    for (const m of nb[k]) {
+      const c = cost(m);
+      if (!Number.isFinite(c)) continue;
+      const v = g[k] + c;
+      if (v < g[m]) { g[m] = v; prev[m] = k; push([v + h(m), m]); }
+    }
+  }
+  if (!Number.isFinite(g[to])) return null;
+  const path = [to];
+  while (path[0] !== from) path.unshift(prev[path[0]]);
+  return path;
+}
+
 export class Atlas {
   constructor(doc) {
     this.doc = doc;
@@ -653,6 +688,126 @@ export class Atlas {
     return [...count].sort((p, q) => q[1] - p[1])[0]?.[0] ?? 0;
   }
 
+  /* ---------- Rivières et chemins automatiques ---------- */
+
+  /**
+   * Graphe des cases de la carte : code du biome au centre de chaque case (-1 hors de l'image) et
+   * voisins de chacune (indices). Sert aux rivières et chemins automatiques.
+   */
+  cellGraph() {
+    const n = this.rows * this.cols, code = new Int16Array(n).fill(-1), centers = new Float64Array(n * 2), nb = new Array(n);
+    for (let k = 0; k < n; k++) {
+      const { i, j } = this.offset(k), [x, y] = cellCenter(this.grid, i, j);
+      centers[k * 2] = x; centers[k * 2 + 1] = y;
+      if (x >= 0 && y >= 0 && x < this.img[0] && y < this.img[1]) code[k] = this.biomeAt(x, y);
+      nb[k] = cellNeighbors(this.grid, i, j).map((c) => this.index(c.i, c.j)).filter((m) => m >= 0);
+    }
+    return { n, code, centers, nb };
+  }
+
+  /**
+   * Rivières inventées : elles partent des montagnes (à défaut, des terres les plus loin de l'eau)
+   * et descendent case par case vers la mer ou un lac le plus proche ; une rivière qui en rejoint une
+   * autre s'y jette. Les anciennes rivières automatiques sont remplacées, celles tracées à la main restent.
+   * @returns {number} le nombre de rivières
+   */
+  autoRivers({ density = 1 } = {}) {
+    const G = this.cellGraph(), { n, code, nb } = G, rand = mulberry32(placeSeed(this.key, 0, 0, "rivers"));
+    const water = (k) => code[k] === 1, land = (k) => code[k] > 1 && code[k] !== RIVER;
+    // Distance à l'eau, en cases.
+    const dist = new Int32Array(n).fill(-1), queue = [];
+    for (let k = 0; k < n; k++) if (water(k)) { dist[k] = 0; queue.push(k); }
+    for (let q = 0; q < queue.length; q++) for (const m of nb[queue[q]]) if (dist[m] < 0 && land(m)) { dist[m] = dist[queue[q]] + 1; queue.push(m); }
+    const height = (k) => dist[k] + (MOUNTAINS.has(ATLAS_IDS[code[k]]) ? 8 : 0) + (ATLAS_IDS[code[k]] === "highmountain" ? 6 : 0);
+    // Sources : de haut en bas, assez loin de l'eau, espacées ; pas dans le désert.
+    const cand = [];
+    for (let k = 0; k < n; k++) if (land(k) && dist[k] >= 4 && !DRY.has(ATLAS_IDS[code[k]])) cand.push(k);
+    cand.sort((p, q) => height(q) - height(p) || p - q);
+    const landCount = Array.prototype.filter.call(code, (c) => c > 1).length;
+    const want = Math.max(1, Math.round((landCount / 220) * density)), gap = 7;
+    const taken = new Uint8Array(n), river = new Uint8Array(n), lines = [];
+    const near = (k, r) => { const seen = new Set([k]); let ring = [k]; for (let s = 0; s < r; s++) { const next = []; for (const a of ring) for (const b of nb[a]) if (!seen.has(b)) { seen.add(b); next.push(b); } ring = next; } return seen; };
+    for (const src of cand) {
+      if (lines.length >= want) break;
+      if (taken[src]) continue;
+      const path = [src];
+      let k = src;
+      while (dist[k] > 0 && path.length < 400) {
+        const down = nb[k].filter((m) => dist[m] >= 0 && dist[m] < dist[k]);
+        if (!down.length) break;
+        // Un peu de hasard pour les méandres ; une rivière voisine attire (confluence).
+        k = down.sort((p, q) => (river[q] - river[p]) || (rand() - 0.5))[0];
+        path.push(k);
+        if (river[k]) break;
+      }
+      // Trop courte (côte toute proche), sauf si elle rejoint une autre rivière.
+      if (path.length < 7 && !river[path[path.length - 1]]) continue;
+      if (path.length < 3) continue;
+      for (const c of near(src, gap)) taken[c] = 1;
+      for (const c of path) { river[c] = 1; taken[c] = 1; }
+      lines.push(this.#cellLine(G, path, rand, 0.22));
+    }
+    this.lines = this.lines.filter((l) => !(l.auto && l.kind === "river"));
+    for (const pts of lines) this.lines.push({ id: vecId(), kind: "river", auto: true, pts });
+    return lines.length;
+  }
+
+  /**
+   * Chemins inventés entre des points (lieux générés, ou cases choisies) : arbre le plus court qui
+   * les relie, chaque lien suivant le chemin le moins pénible case par case (eau infranchissable,
+   * montagnes, marais et jungle coûteux ; les chemins déjà faits attirent les suivants).
+   * @param {Array<[number, number]>} points  en px de l'image
+   * @returns {number} le nombre de chemins
+   */
+  autoRoads(points) {
+    const G = this.cellGraph(), { n, code, nb, centers } = G, rand = mulberry32(placeSeed(this.key, 0, 0, "roads"));
+    const nodes = [...new Set(points.map(([x, y]) => this.at(x, y)).filter((k) => k >= 0 && code[k] > 1))];
+    this.lines = this.lines.filter((l) => !(l.auto && l.kind === "road"));
+    if (nodes.length < 2) return 0;
+    const onRiver = new Uint8Array(n);
+    for (const l of this.lines) if (l.kind === "river") for (let q = 0; q + 1 < l.pts.length; q += 2) { const k = this.at(l.pts[q], l.pts[q + 1]); if (k >= 0) onRiver[k] = 1; }
+    const used = new Uint8Array(n);
+    const cost = (k) => {
+      if (code[k] <= 1) return Infinity;
+      const id = ATLAS_IDS[code[k]];
+      return (used[k] ? 0.35 : ROAD_COST[id] ?? 1.2) + (onRiver[k] ? 2 : 0);
+    };
+    // Arbre couvrant (Prim) sur la distance à vol d'oiseau.
+    const d = (a, b) => Math.hypot(centers[a * 2] - centers[b * 2], centers[a * 2 + 1] - centers[b * 2 + 1]);
+    const inTree = [nodes[0]], rest = nodes.slice(1), edges = [];
+    while (rest.length) {
+      let best = null;
+      for (const a of inTree) for (let r = 0; r < rest.length; r++) { const v = d(a, rest[r]); if (!best || v < best[2]) best = [a, r, v]; }
+      const b = rest.splice(best[1], 1)[0];
+      edges.push([best[0], b]); inTree.push(b);
+    }
+    let count = 0;
+    for (const [a, b] of edges.sort((p, q) => d(...p) - d(...q))) {
+      const path = astar(n, nb, cost, (k) => d(k, b) / this.grid.size * 0.35, a, b);
+      if (!path) continue;
+      // Ne garder que le morceau neuf : là où il rejoint un chemin déjà fait, il s'arrête.
+      let s = 0, e = path.length - 1;
+      while (s < e && used[path[s + 1]]) s++;
+      while (e > s && used[path[e - 1]]) e--;
+      const part = path.slice(s, e + 1);
+      for (const k of path) used[k] = 1;
+      if (part.length < 2) continue;
+      this.lines.push({ id: vecId(), kind: "road", auto: true, pts: this.#cellLine(G, part, rand, 0.15) });
+      count++;
+    }
+    return count;
+  }
+
+  /** Suite de cases → points (centres décalés un peu au hasard, pour que la ligne ondule). */
+  #cellLine(G, path, rand, jitter) {
+    const pts = [], s = this.grid.size * jitter;
+    path.forEach((k, q) => {
+      const end = q === 0 || q === path.length - 1, x = G.centers[k * 2], y = G.centers[k * 2 + 1];
+      pts.push(Math.round((x + (end ? 0 : (rand() - 0.5) * 2 * s)) * 10) / 10, Math.round((y + (end ? 0 : (rand() - 0.5) * 2 * s)) * 10) / 10);
+    });
+    return pts;
+  }
+
   /**
    * Une case entière, échantillonnée sur une grille de n cases dans sa largeur : le biome sous le
    * centre de chaque petite case (0 hors de l'hexagone). x0, y0 : coin en px de l'image ; k : px de
@@ -806,7 +961,7 @@ const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? cl
 const PAINT_TOOLS = ["brush", "cell", "fill", "erase", "pick", "select"];
 /** Tracés : rivière, route, zone de biome (polygone), et effacer un tracé ou une zone. */
 const VECTOR_TOOLS = ["river", "road", "zone", "unline"];
-const LINE_COLORS = { river: "#5fb8e8", road: "#a0703a" };
+const LINE_COLORS = { river: "#5fb8e8", road: "#c0392b" };
 const GRID_TYPES = ["hexr", "hexq", "square"];
 const loadImage = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
 const filePicker = (current, callback) => {
@@ -830,6 +985,8 @@ export class AtlasApp extends ApplicationV2 {
       defaultRules: AtlasApp.#onDefaultRules,
       imageRules: AtlasApp.#onImageRules,
       guessRules: AtlasApp.#onGuessRules,
+      autoRivers: AtlasApp.#onAutoRivers,
+      autoRoads: AtlasApp.#onAutoRoads,
       detect: AtlasApp.#onDetect,
       undo: AtlasApp.#onUndo,
       clear: AtlasApp.#onClear,
@@ -1441,6 +1598,10 @@ export class AtlasApp extends ApplicationV2 {
       <div class="cad-atlas-tools">${tools}${btn("undo", t("CADASTRE.Atlas.Undo"))}${btn("clear", t("CADASTRE.Atlas.Clear"), { icon: "fa-trash" })}</div>
       <h3>${esc(t("CADASTRE.Atlas.TraceTitle"))}</h3>
       <div class="cad-atlas-tools">${VECTOR_TOOLS.map((id) => btn("tool", t(`CADASTRE.Atlas.Tools.${id}`), { cls: id === this.tool ? "active" : "", data: `data-tool="${id}"` })).join("")}</div>
+      <div class="cad-atlas-tools">
+        ${btn("autoRivers", t("CADASTRE.Atlas.AutoRivers"), { icon: "fa-water", data: `title="${esc(t("CADASTRE.Atlas.AutoRiversHint"))}"` })}
+        ${btn("autoRoads", t("CADASTRE.Atlas.AutoRoads"), { icon: "fa-route", data: `title="${esc(t("CADASTRE.Atlas.AutoRoadsHint"))}"` })}
+      </div>
       ${VECTOR_TOOLS.includes(this.tool) ? `<p class="cad-note">${esc(t(this.tool === "unline" ? "CADASTRE.Atlas.UnlineHint" : this.tool === "zone" ? "CADASTRE.Atlas.ZoneHint" : "CADASTRE.Atlas.TraceHint"))}</p>` : ""}
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Brush"))} <input type="range" name="brushKm" min="0" max="100" value="${Math.round(Math.log(this.brushKm ?? a.caseKm) / Math.log(500) * 100)}"> <span>${esc(+(this.brushKm ?? a.caseKm).toPrecision(2))} km</span></label>
       <div class="cad-atlas-biomes">${biomes}</div>
@@ -1544,6 +1705,31 @@ export class AtlasApp extends ApplicationV2 {
     a.rules.push(...add);
     ui.notifications.info(t("CADASTRE.Atlas.ImageRulesAdded", { n: add.length }));
     this.#changed(); this.render();
+  }
+
+  /** Rivières inventées (les automatiques d'avant sont remplacées). */
+  static #onAutoRivers() {
+    const a = this.atlas;
+    const n = a.autoRivers();
+    ui.notifications.info(t("CADASTRE.Atlas.AutoRiversDone", { n }));
+    this.#changed(); this.#draw(); this.render();
+  }
+
+  /** Chemins inventés entre les cases choisies (Maj+clic), sinon entre tous les lieux générés. */
+  static #onAutoRoads() {
+    const a = this.atlas;
+    let pts = [...this.cells.values()].map((c) => [c.x, c.y]);
+    if (pts.length < 2) {
+      pts = [];
+      for (const [key, places] of Object.entries(a.gen)) {
+        const [i, j] = key.split(",").map(Number), c = cellCenter(a.grid, i, j);
+        for (const pl of places) pts.push([pl.x ?? c[0], pl.y ?? c[1]]);
+      }
+    }
+    if (pts.length < 2) return ui.notifications.warn(t("CADASTRE.Atlas.AutoRoadsNone"));
+    const n = a.autoRoads(pts);
+    ui.notifications.info(t("CADASTRE.Atlas.AutoRoadsDone", { n }));
+    this.#changed(); this.#draw(); this.render();
   }
 
   /** Deviner les biomes : chaque règle reprend le biome deviné d'après sa couleur. */
