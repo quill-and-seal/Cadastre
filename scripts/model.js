@@ -72,6 +72,8 @@ export function createMap({ name = "", width = 30, height = 20, gridSize = DEFAU
     waterData: emptyWaterData(),
     // Biome de toute la carte : son sol en fond, sa végétation semée (objets marqués b).
     biome: null,
+    // Mètres par case : 1,5 pour une battlemap ; plus pour la scène d'une case entière de l'Atlas.
+    scale: 1.5,
     seq: 0,
     sceneId: null
   };
@@ -127,6 +129,7 @@ export function normalizeMap(raw) {
   map.waterData = normalizeWaterData(src.waterData);
   map.biome = src.biome && typeof src.biome.id === "string" && BIOME_SOILS[src.biome.id]
     ? { id: src.biome.id, density: round3(clamp(src.biome.density, 0.2, 3, 1)) } : null;
+  map.scale = Number.isFinite(src.scale) && src.scale > 0 ? Math.min(10000, src.scale) : 1.5;
   map.seq = clampInt(src.seq, 0, Number.MAX_SAFE_INTEGER, 0);
   const ids = new Set();
   const uid = (id, prefix) => {

@@ -487,6 +487,12 @@
       "Generate": "Generate a place here",
       "GenerateMore": "Generate another place here",
       "Generated": "Map generated: {name}",
+      "Region": {
+        "Scale": "Whole square: {km} km, i.e. {w} × {h} squares of {m} m.",
+        "Generate": "Generate the square's scene",
+        "Redo": "Redo the square's scene",
+        "Open": "Open the square's scene"
+      },
       "ToolsTitle": "Paint",
       "Undo": "Undo",
       "Opacity": "Opacity",

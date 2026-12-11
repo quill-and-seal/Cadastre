@@ -10,9 +10,12 @@
  * key : nom de l'atlas, le même dans tous les mondes qui le partagent (synchro, graines).
  */
 import { MODULE_ID } from "./constants.js";
-import { BIOMES, applyBiome } from "./biomes.js";
+import { BIOMES, BIOME_BY_ID, applyBiome } from "./biomes.js";
 import { mulberry32 } from "./catalog.js";
-import { createMap, isEmpty, addPath } from "./model.js";
+import { createMap, isEmpty, addPath, paintArea, addProp } from "./model.js";
+import { rdp } from "./curves.js";
+import { TREE_PREFIX } from "./trees.js";
+import * as poly from "./poly.js";
 import { createMapEntry, saveMap, readMap, ensureFolder } from "./storage.js";
 import { exportMap } from "./export.js";
 
@@ -128,6 +131,50 @@ export function cellVertices(g, i, j) {
   const r = s / R3, a0 = g.type === "hexq" ? 0 : -Math.PI / 2, out = [];
   for (let k = 0; k < 6; k++) out.push(cx + r * Math.cos(a0 + k * Math.PI / 3), cy + r * Math.sin(a0 + k * Math.PI / 3));
   return out;
+}
+
+/**
+ * Échelle de la scène d'une case entière (mètres par case de scène) : la case de l'atlas tient en
+ * environ REGION_CELLS cases, arrondi à une valeur ronde. 5 km → 20 m.
+ */
+export const REGION_CELLS = 250;
+/** Bosquets de la scène d'une case : essences par biome, et un arbre tous les `step` cases environ. */
+const REGION_TREES = {
+  broadleaf: { kinds: ["oak", "beech", "birch"], step: 1.8 }, conifer: { kinds: ["pine", "spruce"], step: 1.6 },
+  taiga: { kinds: ["spruce"], step: 2.6 }, jungle: { kinds: ["oak", "beech", "palm"], step: 1.5 }, marsh: { kinds: ["willow"], step: 6 },
+  orchard: { kinds: ["oak"], step: 4 }, bocage: { kinds: ["oak", "beech"], step: 5 }, savanna: { kinds: ["acacia"], step: 9 },
+  plains: { kinds: ["oak", "birch"], step: 14 }, heath: { kinds: ["birch"], step: 16 }
+};
+
+/** Contour en escalier (pixels du calque) adouci : marches retirées, puis coins arrondis. */
+function smoothRing(ring, tol) {
+  let pts = [];
+  for (let k = 0; k < ring.length; k += 2) pts.push([ring[k], ring[k + 1]]);
+  if (pts.length < 4) return ring;
+  pts = rdp([...pts, pts[0]], tol).slice(0, -1);
+  for (let it = 0; it < 2 && pts.length >= 3; it++) {
+    const out = [];
+    for (let k = 0; k < pts.length; k++) {
+      const [ax, ay] = pts[k], [bx, by] = pts[(k + 1) % pts.length];
+      out.push([0.75 * ax + 0.25 * bx, 0.75 * ay + 0.25 * by], [0.25 * ax + 0.75 * bx, 0.25 * ay + 0.75 * by]);
+    }
+    pts = out;
+  }
+  return pts.length >= 3 ? pts.flat() : ring;
+}
+const NICE = [1.5, 2, 2.5, 3, 4, 5, 7.5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000];
+export function regionScale(caseKm) {
+  const raw = (caseKm * 1000) / REGION_CELLS;
+  return NICE.find((m) => m >= raw - 1e-9) ?? Math.ceil(raw / 1000) * 1000;
+}
+
+/** Point dans un polygone plat [x0, y0, x1, y1, …] (pair-impair). */
+function inPoly(p, x, y) {
+  let inside = false;
+  for (let a = 0, b = p.length - 2; a < p.length; b = a, a += 2) {
+    if ((p[a + 1] > y) !== (p[b + 1] > y) && x < ((p[b] - p[a]) * (y - p[a + 1])) / (p[b + 1] - p[a + 1]) + p[a]) inside = !inside;
+  }
+  return inside;
 }
 
 /** Cases voisines (côté commun) : à une case de distance, centre à centre. */
@@ -304,6 +351,8 @@ export class Atlas {
     // Lissage de la détection par pixel, en km (0 : aucun).
     this.smoothKm = f.smoothKm ?? (f.caseKm ?? 5) / 2;
     this.gen = f.gen ?? {};
+    // Scènes des cases entières (échelle région) : « i,j » → { scene, entry, m }.
+    this.regions = f.regions ?? {};
     this.scene = f.scene ?? null;
     this.undo = [];
     this.layout();
@@ -371,7 +420,7 @@ export class Atlas {
     return {
       v: 3, key: this.key, src: this.src, img: this.img, grid: this.grid, caseKm: this.caseKm,
       rows: this.rows, cols: this.cols, i0: this.i0, j0: this.j0, ids: ATLAS_IDS,
-      layer: { w: this.lw, h: this.lh, rle: encodeLayer(this.layer) }, rules: this.rules, tol: this.tol, detectMode: this.detectMode, smoothKm: this.smoothKm, gen: this.gen, scene: this.scene
+      layer: { w: this.lw, h: this.lh, rle: encodeLayer(this.layer) }, rules: this.rules, tol: this.tol, detectMode: this.detectMode, smoothKm: this.smoothKm, gen: this.gen, regions: this.regions, scene: this.scene
     };
   }
 
@@ -475,6 +524,86 @@ export class Atlas {
     return [...count].sort((p, q) => q[1] - p[1])[0]?.[0] ?? 0;
   }
 
+  /**
+   * Une case entière, échantillonnée sur une grille de n cases dans sa largeur : le biome sous le
+   * centre de chaque petite case (0 hors de l'hexagone). x0, y0 : coin en px de l'image ; k : px de
+   * l'image par petite case ; hex : contour de la case en petites cases.
+   */
+  regionSamples(i, j, n) {
+    const v = cellVertices(this.grid, i, j);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let a = 0; a < v.length; a += 2) { x0 = Math.min(x0, v[a]); x1 = Math.max(x1, v[a]); y0 = Math.min(y0, v[a + 1]); y1 = Math.max(y1, v[a + 1]); }
+    const k = this.grid.size / n, w = Math.max(1, Math.ceil((x1 - x0) / k - 1e-6)), h = Math.max(1, Math.ceil((y1 - y0) / k - 1e-6));
+    const codes = new Uint8Array(w * h);
+    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+      const x = x0 + (c + 0.5) * k, y = y0 + (r + 0.5) * k;
+      if (inPoly(v, x, y)) codes[r * w + c] = this.biomeAt(x, y) || 255;
+    }
+    const hex = [];
+    for (let a = 0; a < v.length; a += 2) hex.push((v[a] - x0) / k, (v[a + 1] - y0) / k);
+    return { w, h, codes, x0, y0, k, hex };
+  }
+
+  /**
+   * Carte Cadastre d'une case entière, en hexagone, à l'échelle région : les sols des biomes
+   * peints, l'eau et les rivières. L'échelle (m par case) suit la taille des cases de l'atlas.
+   */
+  regionMap(i, j) {
+    const m = regionScale(this.caseKm), n = Math.round((this.caseKm * 1000) / m);
+    const { w, h, codes, hex } = this.regionSamples(i, j, n);
+    const map = createMap({ name: `${this.doc.name} — ${i}·${j} (${this.caseKm} km)`, width: w, height: h, gridSize: 50 });
+    map.scale = m;
+    // Bandes d'un même sol par ligne, réunies en zones, coupées au contour de la case.
+    const rects = new Map();
+    for (let r = 0; r < h; r++) for (let c = 0; c < w;) {
+      const code = codes[r * w + c];
+      let e = c + 1;
+      while (e < w && codes[r * w + e] === code) e++;
+      const terrain = code === 1 || code === RIVER ? "water" : code && code !== 255 ? BIOME_BY_ID.get(ATLAS_IDS[code])?.soil : null;
+      if (terrain) { if (!rects.has(terrain)) rects.set(terrain, []); rects.get(terrain).push([c, r, e, r, e, r + 1, c, r + 1]); }
+      c = e;
+    }
+    // Marches du calque (un pixel du calque, en cases de la scène) : adoucies.
+    const step = Math.max(1, this.img[0] / this.lw / (this.grid.size / n));
+    // Fond : le sol le plus présent remplit toute la case ; les autres, adoucis, par-dessus.
+    const area = (rings) => rings.reduce((sum, r) => sum + Math.abs(poly.ringArea(r)), 0);
+    const base = [...rects.keys()].filter((tr) => tr !== "water").sort((p, q) => area(rects.get(q)) - area(rects.get(p)))[0];
+    if (base) paintArea(map, [hex], base);
+    // L'eau en dernier : rivières et lacs par-dessus les sols voisins.
+    const order = [...rects.keys()].filter((tr) => tr !== base).sort((p, q) => (p === "water") - (q === "water"));
+    for (const terrain of order) {
+      const zone = poly.union([], poly.union([], rects.get(terrain)).map((r) => smoothRing(r, step * 0.8)));
+      paintArea(map, poly.intersection(zone, [hex]), terrain);
+    }
+    // Bosquets : des arbres en grappes, à l'échelle de la scène (un arbre y couvre plusieurs dizaines de mètres).
+    // Une couronne d'environ 3 cases de la scène, quelle que soit l'essence.
+    const rand = mulberry32(placeSeed(this.key, i, j, -1)), crown = { oak: 10, beech: 10, birch: 5.5, pine: 5.5, spruce: 4, palm: 5, willow: 4.5, acacia: 9 };
+    for (const [id, spec] of Object.entries(REGION_TREES)) {
+      const code = ATLAS_IDS.indexOf(id);
+      for (let y = spec.step / 2; y < h; y += spec.step) for (let x = spec.step / 2; x < w; x += spec.step) {
+        const px = x + (rand() - 0.5) * spec.step, py = y + (rand() - 0.5) * spec.step;
+        const c = Math.floor(px), r = Math.floor(py);
+        if (c < 0 || r < 0 || c >= w || r >= h || codes[r * w + c] !== code || !inPoly(hex, px, py)) continue;
+        const kind = spec.kinds[Math.floor(rand() * spec.kinds.length)];
+        addProp(map, `${TREE_PREFIX}${kind}`, px, py, Math.round(rand() * 360), (3 / crown[kind]) * (0.75 + rand() * 0.5), Math.floor(rand() * 2 ** 20));
+      }
+    }
+    return map;
+  }
+
+  /** Crée (ou refait) la scène d'une case entière ; la renvoie. */
+  async generateRegion(i, j) {
+    const key = `${i},${j}`, map = this.regionMap(i, j);
+    if (isEmpty(map)) throw new Error(t("CADASTRE.Atlas.NoBiome"));
+    const old = this.regions[key], entry = (old && game.journal.get(old.entry)) || await createMapEntry(map);
+    const { scene } = await exportMap(map, { sourceId: entry.id, scene: (old && game.scenes.get(old.scene)) || null });
+    map.sceneId = scene.id;
+    await saveMap(entry, map);
+    this.regions[key] = { scene: scene.id, entry: entry.id, m: map.scale };
+    await this.save();
+    return scene;
+  }
+
   /** Génère la carte d'un lieu (x, y en px de l'image), avec le biome peint à cet endroit. */
   async generate(x, y) {
     const { i, j } = cellAt(this.grid, x, y), key = `${i},${j}`, river = this.riverAt(x, y);
@@ -556,6 +685,8 @@ export class AtlasApp extends ApplicationV2 {
       undo: AtlasApp.#onUndo,
       clear: AtlasApp.#onClear,
       generate: AtlasApp.#onGenerate,
+      generateRegion: AtlasApp.#onGenerateRegion,
+      openRegion: AtlasApp.#onOpenRegion,
       openPlace: AtlasApp.#onOpenPlace,
       applyScale: AtlasApp.#onApplyScale,
       changeImage: AtlasApp.#onChangeImage,
@@ -770,6 +901,30 @@ export class AtlasApp extends ApplicationV2 {
     }
   }
 
+  /** Aperçu de la scène d'une case entière (hexagone aux couleurs des biomes), échelle et boutons. */
+  #regionBlock(i, j) {
+    const a = this.atlas, key = `${i},${j}`, m = regionScale(a.caseKm), n = Math.round((a.caseKm * 1000) / m);
+    const { w, h, codes } = a.regionSamples(i, j, 64);
+    const cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext("2d"), img = ctx.createImageData(w, h);
+    for (let p = 0; p < codes.length; p++) {
+      const code = codes[p];
+      if (!code) continue;
+      const hex = code === 255 ? "#555555" : COLORS[ATLAS_IDS[code]] ?? "#888888";
+      img.data.set([parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16), 255], p * 4);
+    }
+    ctx.putImageData(img, 0, 0);
+    const size = a.regionSamples(i, j, n);
+    const region = a.regions[key], scene = region && game.scenes.get(region.scene);
+    return `<div class="cad-atlas-region">
+        <img src="${cv.toDataURL()}" alt="" style="width:100%;image-rendering:pixelated">
+        <p class="cad-note">${esc(t("CADASTRE.Atlas.Region.Scale", { m, w: size.w, h: size.h, km: a.caseKm }))}</p>
+        ${scene ? `<button type="button" data-action="openRegion" data-key="${key}"><i class="fa-solid fa-map"></i> ${esc(t("CADASTRE.Atlas.Region.Open"))}</button>` : ""}
+        <button type="button" data-action="generateRegion" data-key="${key}" class="cad-atlas-go" ${this.busy ? "disabled" : ""}><i class="fa-solid fa-draw-polygon"></i> ${esc(t(scene ? "CADASTRE.Atlas.Region.Redo" : "CADASTRE.Atlas.Region.Generate"))}</button>
+      </div>`;
+  }
+
   #poly(ctx, k) {
     if (k < 0) return;
     const p = this.atlas.poly(k);
@@ -981,6 +1136,7 @@ export class AtlasApp extends ApplicationV2 {
       cell = `<p><b>${i}·${j}</b> — ${esc(t("CADASTRE.Atlas.Here", { biome: biomeName(a.biomeAt(sel.x, sel.y)) }))}</p>
         <p class="cad-note">${esc(t("CADASTRE.Atlas.InCell"))} ${esc(Object.entries(mix).sort((p, q) => q[1] - p[1]).map(([nm, c]) => `${nm} ${Math.round((100 * c) / total)} %`).join(", "))}</p>
         ${places.map((pl, n) => `<button type="button" data-action="openPlace" data-key="${i},${j}" data-n="${n}"><i class="fa-solid fa-map"></i> ${esc(game.scenes.get(pl.scene)?.name ?? game.journal.get(pl.entry)?.name ?? t("CADASTRE.Atlas.Deleted"))}</button>`).join("")}
+        ${this.#regionBlock(i, j)}
         ${!places.length || multi ? `<button type="button" data-action="generate" class="cad-atlas-go" ${this.busy ? "disabled" : ""}><i class="fa-solid fa-wand-magic-sparkles"></i> ${esc(t(places.length ? "CADASTRE.Atlas.GenerateMore" : "CADASTRE.Atlas.Generate"))}</button>` : ""}`;
     }
     const scene = a.scene && game.scenes.get(a.scene);
@@ -1163,6 +1319,27 @@ export class AtlasApp extends ApplicationV2 {
       this.#draw();
       this.render();
     }
+  }
+
+  /** Scène d'une case entière : créée (ou refaite à l'échelle actuelle de l'atlas), puis ouverte. */
+  static async #onGenerateRegion(event, target) {
+    if (this.busy) return;
+    const [i, j] = target.dataset.key.split(",").map(Number);
+    this.busy = true; this.render();
+    try {
+      const scene = await this.atlas.generateRegion(i, j);
+      ui.notifications.info(t("CADASTRE.Atlas.Generated", { name: scene.name }));
+      scene.view();
+    } catch (error) {
+      ui.notifications.error(error.message);
+    } finally {
+      this.busy = false;
+      this.render();
+    }
+  }
+
+  static #onOpenRegion(event, target) {
+    game.scenes.get(this.atlas.regions[target.dataset.key]?.scene)?.view();
   }
 
   /** Ouvre la scène d'un lieu ; un lieu reçu d'un autre monde n'a que sa carte : on l'exporte d'abord. */
