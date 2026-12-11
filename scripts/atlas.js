@@ -829,6 +829,7 @@ export class AtlasApp extends ApplicationV2 {
       addRule: AtlasApp.#onAddRule,
       defaultRules: AtlasApp.#onDefaultRules,
       imageRules: AtlasApp.#onImageRules,
+      guessRules: AtlasApp.#onGuessRules,
       detect: AtlasApp.#onDetect,
       undo: AtlasApp.#onUndo,
       clear: AtlasApp.#onClear,
@@ -1337,7 +1338,9 @@ export class AtlasApp extends ApplicationV2 {
       const { data } = this.#imageData(), k = this.atlas.pixel(p.x, p.y);
       if (k < 0) return;
       const o = k * 4;
-      this.atlas.rules.push([`#${[0, 1, 2].map((n) => data[o + n].toString(16).padStart(2, "0")).join("")}`, this.paint]);
+      // Biome deviné d'après la couleur (à corriger dans la liste), comme « Couleurs de l'image ».
+      const hex = `#${[0, 1, 2].map((n) => data[o + n].toString(16).padStart(2, "0")).join("")}`;
+      this.atlas.rules.push([hex, guessBiome(hex)]);
       this.#changed(); this.render();
     } catch (error) { ui.notifications.error(error.message); }
   }
@@ -1453,6 +1456,7 @@ export class AtlasApp extends ApplicationV2 {
         ${btn("addRule", t("CADASTRE.Atlas.AddRule"), { icon: "fa-plus", data: `title="${esc(t("CADASTRE.Atlas.AddRuleHint"))}"` })}
         ${btn("defaultRules", t("CADASTRE.Atlas.DefaultRules"), { icon: "fa-palette", data: `title="${esc(t("CADASTRE.Atlas.DefaultRulesHint"))}"` })}
         ${btn("imageRules", t("CADASTRE.Atlas.ImageRules"), { icon: "fa-eye-dropper", data: `title="${esc(t("CADASTRE.Atlas.ImageRulesHint"))}"` })}
+        ${btn("guessRules", t("CADASTRE.Atlas.GuessRules"), { icon: "fa-wand-magic-sparkles", data: `title="${esc(t("CADASTRE.Atlas.GuessRulesHint"))}"` })}
       </div>
       <label class="cad-atlas-row">${esc(t("CADASTRE.Atlas.Tolerance"))} <input type="range" name="tol" min="10" max="160" value="${a.tol}"></label>
       ${btn("detect", t("CADASTRE.Atlas.Detect"), { cls: "cad-atlas-go" })}
@@ -1539,6 +1543,15 @@ export class AtlasApp extends ApplicationV2 {
     const add = colors.filter((c) => !near(c.hex)).map((c) => [c.hex, guessBiome(c.hex)]);
     a.rules.push(...add);
     ui.notifications.info(t("CADASTRE.Atlas.ImageRulesAdded", { n: add.length }));
+    this.#changed(); this.render();
+  }
+
+  /** Deviner les biomes : chaque règle reprend le biome deviné d'après sa couleur. */
+  static #onGuessRules() {
+    const a = this.atlas;
+    let n = 0;
+    for (const r of a.rules) { const code = guessBiome(r[0]); if (code !== r[1]) { r[1] = code; n++; } }
+    ui.notifications.info(t("CADASTRE.Atlas.GuessRulesDone", { n }));
     this.#changed(); this.render();
   }
 

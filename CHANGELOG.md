@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.18
+
+- **Atlas : Deviner les biomes.** Nouveau bouton dans la détection : chaque couleur de la liste reprend le biome deviné d'après sa teinte (mer, terres brunes, désert, montagnes, neige…). Il répare une liste où plusieurs couleurs ont reçu un mauvais biome (par exemple toutes en « Eau »).
+- La **pipette** donne maintenant à la couleur cliquée son biome deviné, et non plus le biome choisi pour peindre.
+
 ## 0.2.17
 
 - **Atlas : tracés et zones.** Nouvelle section **Tracer** : **Rivière** et **Route** se tracent point par point (clic pour un point, double-clic ou Entrée pour finir, Échap pour annuler), lissées en courbe. **Zone de biome** trace un polygone libre rempli du biome choisi, qui prime sur la peinture en dessous. **Effacer un tracé** retire la ligne ou la zone cliquée.

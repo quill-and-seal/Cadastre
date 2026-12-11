@@ -588,7 +588,10 @@
       "DefaultRulesAdded": "{n} règle(s) ajoutée(s).",
       "ImageRules": "Couleurs de l'image",
       "ImageRulesHint": "Tire les couleurs principales de ta carte et devine le biome de chacune (mer, terres, désert, montagnes, neige, lave…). Corrige ensuite le biome dans la liste ; mets « Aucun » pour ce qui n'en est pas un.",
-      "ImageRulesAdded": "{n} couleur(s) de l'image ajoutée(s) : vérifie leur biome."
+      "ImageRulesAdded": "{n} couleur(s) de l'image ajoutée(s) : vérifie leur biome.",
+      "GuessRules": "Deviner les biomes",
+      "GuessRulesHint": "Redonne à chaque couleur de la liste le biome deviné d'après sa teinte (mer, terres, désert, montagnes, neige…). Utile si plusieurs couleurs ont reçu un mauvais biome.",
+      "GuessRulesDone": "{n} biome(s) corrigé(s) : vérifie la liste."
     },
     "Sync": {
       "Button": "Synchroniser",
