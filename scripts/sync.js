@@ -40,6 +40,15 @@ export function mergeCells(base, local, remote) {
   return local.map((v, k) => (v !== base[k] ? v : remote[k]));
 }
 
+/**
+ * Tracés ou zones de l'atlas, fusion à trois : ceux d'ici restent (sauf ceux effacés ailleurs depuis
+ * la dernière synchro), ceux ajoutés ailleurs arrivent. base : ids connus à la dernière synchro.
+ */
+export function mergeVectors(local = [], remote = [], base = []) {
+  const known = new Set(base), there = new Set(remote.map((v) => v.id)), here = new Set(local.map((v) => v.id));
+  return [...local.filter((v) => there.has(v.id) || !known.has(v.id)), ...remote.filter((v) => !here.has(v.id) && !known.has(v.id))];
+}
+
 /** Lieux générés : union par case et par id de carte. */
 export function mergePlaces(local, remote) {
   const out = structuredClone(local);
@@ -230,7 +239,7 @@ async function syncAtlas(cfg, doc, version, report) {
   // Biomes de l'autre liste de codes : remis dans l'ordre actuel.
   const remap = (ids) => (ids ?? ATLAS_IDS).map((id) => Math.max(0, ATLAS_IDS.indexOf(id)));
   const read = (layer, ids) => { const m = remap(ids); return decodeLayer(layer?.rle, n).map((c) => m[c] ?? 0); };
-  let px = read(L, local.ids), gen = local.gen ?? {};
+  let px = read(L, local.ids), gen = local.gen ?? {}, lines = local.lines ?? [], zones = local.zones ?? [];
   if (remoteData && remote.sha !== meta.sha) {
     // Fusion pixel par pixel : ce qui a été peint ici depuis la dernière synchro reste, le reste vient d'ailleurs.
     if (remoteData.layer?.w === L.w && remoteData.layer?.h === L.h) {
@@ -238,6 +247,9 @@ async function syncAtlas(cfg, doc, version, report) {
       px = mergeCells(base, px, read(remoteData.layer, remoteData.ids));
     }
     gen = mergePlaces(gen, remoteData.gen);
+    const m = remap(remoteData.ids);
+    lines = mergeVectors(lines, remoteData.lines, meta.vec);
+    zones = mergeVectors(zones, (remoteData.zones ?? []).map((z) => ({ ...z, code: m[z.code] ?? 0 })), meta.vec);
     report.received++;
   }
   // Lieux : chacun relié à sa carte d'ici par l'id de synchro.
@@ -250,7 +262,7 @@ async function syncAtlas(cfg, doc, version, report) {
   // La grille et l'image voyagent aussi (l'image elle-même reste dans chaque monde, au même chemin).
   const layer = { w: L.w, h: L.h, rle: encodeLayer(px) };
   const shared = {
-    version, key: local.key, name: doc.name, src: local.src, img: local.img, grid: local.grid, caseKm: local.caseKm, ids: ATLAS_IDS, layer, rules: local.rules, tol: local.tol,
+    version, key: local.key, name: doc.name, src: local.src, img: local.img, grid: local.grid, caseKm: local.caseKm, ids: ATLAS_IDS, layer, rules: local.rules, tol: local.tol, lines, zones,
     gen: Object.fromEntries(Object.entries(gen).map(([k, ps]) => [k, ps.filter((p) => p.map).map((p) => (p.x === undefined ? { map: p.map } : { map: p.map, x: p.x, y: p.y }))]))
   };
   const text = JSON.stringify(shared);
@@ -259,7 +271,7 @@ async function syncAtlas(cfg, doc, version, report) {
     sha = await putFile(cfg, path, text, remote?.sha);
     report.sent++;
   }
-  await doc.update({ [`flags.${MODULE_ID}.atlas`]: { ...local, layer, ids: ATLAS_IDS, gen }, [`flags.${MODULE_ID}.atlasSync`]: { sha, base: layer.rle } });
+  await doc.update({ [`flags.${MODULE_ID}.atlas`]: { ...local, layer, ids: ATLAS_IDS, gen, lines, zones }, [`flags.${MODULE_ID}.atlasSync`]: { sha, base: layer.rle, vec: [...lines, ...zones].map((v) => v.id) } });
 }
 
 export function registerSync() {

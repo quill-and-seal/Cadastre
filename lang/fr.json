@@ -500,6 +500,10 @@
         "Open": "Ouvrir la scène de la case"
       },
       "ToolsTitle": "Peindre",
+      "TraceTitle": "Tracer",
+      "TraceHint": "Clique pour poser les points, double-clic (ou Entrée) pour finir, Échap pour annuler. Le tracé est lissé en courbe.",
+      "ZoneHint": "Choisis le biome plus bas, puis clique le contour de la zone ; double-clic (ou Entrée) pour la fermer. Une zone prime sur la peinture.",
+      "UnlineHint": "Clique sur un tracé ou dans une zone pour l'effacer.",
       "Undo": "Annuler",
       "Opacity": "Opacité",
       "DetectTitle": "Détection des couleurs",
@@ -516,7 +520,11 @@
         "erase": "Gomme",
         "pick": "Pipette",
         "select": "Choisir un lieu",
-        "cell": "Case entière"
+        "cell": "Case entière",
+        "river": "Rivière",
+        "road": "Route",
+        "zone": "Zone de biome",
+        "unline": "Effacer un tracé"
       },
       "Key": "Nom partagé",
       "KeyHint": "Le même dans tous les mondes qui partagent cet atlas : il nomme le fichier du dépôt et donne les graines des cases.",

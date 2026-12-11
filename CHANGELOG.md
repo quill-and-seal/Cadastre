@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.17
+
+- **Atlas : tracés et zones.** Nouvelle section **Tracer** : **Rivière** et **Route** se tracent point par point (clic pour un point, double-clic ou Entrée pour finir, Échap pour annuler), lissées en courbe. **Zone de biome** trace un polygone libre rempli du biome choisi, qui prime sur la peinture en dessous. **Effacer un tracé** retire la ligne ou la zone cliquée.
+- Les rivières et routes tracées passent dans la **scène de la case** (rivière d'environ 30 m, route d'environ 8 m, coupées au bord de l'hexagone, sans arbres dessus) et dans les **lieux générés** (une rivière ou une route traverse la carte si le lieu est dessus). Les zones comptent comme du biome peint partout.
+- Synchro à plusieurs : tracés et zones sont fusionnés un par un.
+
 ## 0.2.16
 
 - **Atlas : couleurs de l'image.** Nouveau bouton dans la détection des biomes : il tire les couleurs principales de ta carte monde et devine le biome de chacune, puis tu corriges dans la liste. Les cartes peintes façon parchemin sont reconnues : mer vert-gris, terres brunes, désert, prairies olive, lac sombre, lave, montagnes et neige ; les traits d'encre et les ombres ne donnent aucun biome.

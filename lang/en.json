@@ -500,6 +500,10 @@
         "Open": "Open the square's scene"
       },
       "ToolsTitle": "Paint",
+      "TraceTitle": "Trace",
+      "TraceHint": "Click to place points, double-click (or Enter) to finish, Escape to cancel. The trace is smoothed into a curve.",
+      "ZoneHint": "Pick the biome below, then click the zone's outline; double-click (or Enter) to close it. A zone overrides the painting.",
+      "UnlineHint": "Click a trace or inside a zone to erase it.",
       "Undo": "Undo",
       "Opacity": "Opacity",
       "DetectTitle": "Colour detection",
@@ -516,7 +520,11 @@
         "erase": "Eraser",
         "pick": "Eyedropper",
         "select": "Pick a place",
-        "cell": "Whole cell"
+        "cell": "Whole cell",
+        "river": "River",
+        "road": "Road",
+        "zone": "Biome zone",
+        "unline": "Erase a trace"
       },
       "Key": "Shared name",
       "KeyHint": "The same in every world sharing this atlas: it names the repository file and gives the cells' seeds.",
