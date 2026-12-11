@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.16
+
+- **Atlas : couleurs de l'image.** Nouveau bouton dans la détection des biomes : il tire les couleurs principales de ta carte monde et devine le biome de chacune, puis tu corriges dans la liste. Les cartes peintes façon parchemin sont reconnues : mer vert-gris, terres brunes, désert, prairies olive, lac sombre, lave, montagnes et neige ; les traits d'encre et les ombres ne donnent aucun biome.
+
 ## 0.2.15
 
 - **Atlas : scène d'une case entière.** Une case choisie montre l'aperçu de toute la case (hexagone aux couleurs des biomes) et son échelle. **Générer la scène de la case** en fait une scène Foundry en hexagone, à environ 250 cases dans sa largeur (5 km → 20 m par case ; la distance de la grille de la scène est réglée en mètres) : sols des biomes aux contours adoucis, eau et rivières, bosquets dans les forêts et quelques arbres dans les plaines. L'échelle suit la taille des cases de l'atlas ; **Refaire la scène de la case** la recalcule.
