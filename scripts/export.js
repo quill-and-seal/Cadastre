@@ -301,12 +301,13 @@ async function uploadTrees(map, trees) {
  * @param {{scene?:Scene|null, sourceId?:string}} [options]  scene : scène à mettre à jour, sinon une nouvelle est créée
  * @returns {Promise<{scene:Scene, created:boolean, reduced:boolean, missing:string[]}>}
  */
-export async function exportMap(map, { scene = null, sourceId = null } = {}) {
+export async function exportMap(map, { scene = null, sourceId = null, full = false } = {}) {
   if (isEmpty(map)) throw new Error(game.i18n.localize("CADASTRE.Export.Empty"));
 
   // Scène d'une case entière (Atlas, une case y fait plus de 1,5 m) : tout dans une image plus
   // petite, ni calques animés (herbe, sols, eau, lucioles, arbres) ni tuiles fines, pour charger vite.
-  const region = !!(map.scale && map.scale > 1.5);
+  // full : scène de case complète, rendue comme une carte ordinaire (herbe, eau, arbres animés).
+  const region = !full && !!(map.scale && map.scale > 1.5);
   const { sceneWidth, sceneHeight, scale, reduced } = textureScale(map, region ? regionSide() : MAX_TEXTURE);
   const { resolve, missing } = await inlineAssets(map);
   // L'herbe en traits, figée, est peinte par-dessus le rendu SVG : la même que le calque animé.

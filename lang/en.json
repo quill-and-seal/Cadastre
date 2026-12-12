@@ -510,6 +510,8 @@
       "ClearCells": "Clear selection",
       "CellsGenerated": "Places generated: {done}. Squares skipped (water or no biome): {skipped}.",
       "Region": {
+        "Full": "Full scene (animated grass, trees, water)",
+        "FullHint": "The whole hexagon, 20 m grid, rendered like a battlemap: grass in the wind, real trees, animated water, fireflies. Slower to create and load than the fast scene.",
         "Scale": "One single scene: the whole {km} km hexagon. Grid of {m} m ({w} × {h} squares).",
         "Generate": "Generate the square's scene",
         "Redo": "Redo the square's scene",

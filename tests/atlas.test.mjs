@@ -282,3 +282,13 @@ test("scène de case : densité lissée et contour irrégulier", async () => {
   assert.ok(ring.length > 16);
   for (let k = 0; k < ring.length; k++) assert.ok(ring[k] > -1.01 && ring[k] < 11.01);
 });
+
+test("fichier des biomes : un trait de rivière ramifié donne des tracés, pas une tache d'eau", async () => {
+  const { riverPaths } = await import("../scripts/atlas.js");
+  const w = 60, h = 40, m = new Uint8Array(w * h);
+  for (let x = 5; x < 55; x++) for (let t = -1; t <= 1; t++) m[(20 + t) * w + x] = 1;   // tronc
+  for (let y = 21; y < 38; y++) for (let t = -1; t <= 1; t++) m[y * w + 30 + t] = 1;     // bras
+  const lines = riverPaths(m, w, h, 6);
+  assert.equal(lines.length, 2);
+  assert.ok(lines[0].length >= 2 && lines[1].length >= 2);
+});

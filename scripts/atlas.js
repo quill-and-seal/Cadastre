@@ -277,8 +277,46 @@ export function codeDensity(codes, w, h, code, r) {
   return out;
 }
 
+/**
+ * Traits de rivière d'un masque (1 = rivière) : le plus long chemin de chaque morceau, puis ses
+ * bras, un par un (un bras commence sur la rivière qu'il rejoint). Points en px du masque.
+ * @returns {[number, number][][]}
+ */
+export function riverPaths(mask, w, h, minLen = 6) {
+  const left = Uint8Array.from(mask), out = [];
+  const nb = (k) => { const x = k % w, y = (k - x) / w, r = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h) r.push(Y * w + X); } return r; };
+  const bfs = (start, ok) => {
+    const prev = new Map([[start, -1]]), q = [start];
+    let last = start;
+    for (let a = 0; a < q.length; a++) { const k = q[a]; last = k; for (const m of nb(k)) if (ok[m] && !prev.has(m)) { prev.set(m, k); q.push(m); } }
+    return { last, prev, size: q.length };
+  };
+  for (let guard = 0; guard < 500; guard++) {
+    let s0 = -1;
+    for (let k = 0; k < left.length; k++) if (left[k]) { s0 = k; break; }
+    if (s0 < 0) break;
+    const a = bfs(s0, left), b = bfs(a.last, left);
+    const path = [];
+    for (let k = b.last; k !== -1; k = b.prev.get(k)) path.push(k);
+    // Morceau trop court : effacé.
+    if (path.length < minLen) { for (const k of a.prev.keys()) left[k] = 0; continue; }
+    // Retirer le chemin et ses abords (les bords du trait épais).
+    const r = 3;
+    for (const k of path) { const x = k % w, y = (k - x) / w; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h) left[Y * w + X] = 0; } }
+    let pts = path.map((k) => [k % w + 0.5, Math.floor(k / w) + 0.5]);
+    // Bras : relié au point le plus proche d'un trait déjà trouvé, s'il est tout près.
+    for (const end of [0, 1]) {
+      const [px, py] = end ? pts[pts.length - 1] : pts[0];
+      let best = null, bd = (r + 3) ** 2;
+      for (const line of out) for (const [x, y] of line) { const d = (x - px) ** 2 + (y - py) ** 2; if (d < bd) { bd = d; best = [x, y]; } }
+      if (best) pts = end ? [...pts, best] : [best, ...pts];
+    }
+    out.push(rdp(pts, 0.8));
+  }
+  return out;
+}
+
 /** Taches d'un sol voisin dans le sol de fond, pour un sol moins uni. */
-const SOIL_PATCH = { grass: "savanna", savanna: "grass", litter: "grass", needles: "litter", jungle: "mud", heath: "grass", desert: "sandstone", snow: "scree", scree: "gravel", mud: "grass", sandstone: "desert", gravel: "scree" };
 
 const NICE = [1.5, 2, 2.5, 3, 4, 5, 7.5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000];
 export function regionScale(caseKm) {
@@ -832,6 +870,43 @@ export class Atlas {
       if (c === undefined) { c = nearestRule([d[o], d[o + 1], d[o + 2]], palette, Infinity); memo.set(key, c); }
       this.layer[k] = c;
     }
+    return this.#riversToLines();
+  }
+
+  /**
+   * Pixels « Rivière » du calque (fichier des biomes) : changés en tracés de rivière, d'une largeur
+   * réaliste dans les scènes, et les pixels rendus au biome des rives. Sans ça, un trait de rivière
+   * de quelques pixels deviendrait dans la scène d'une case un lac large de plusieurs centaines de mètres.
+   */
+  #riversToLines() {
+    const w = this.lw, h = this.lh, mask = new Uint8Array(w * h);
+    let any = false;
+    for (let k = 0; k < mask.length; k++) if (this.layer[k] === RIVER) { mask[k] = 1; any = true; }
+    if (!any) return 0;
+    const sx = this.lw / this.img[0];
+    const found = riverPaths(mask, w, h, Math.max(4, Math.round(this.grid.size * sx * 0.5)));
+    this.lines = this.lines.filter((l) => !(l.auto === "image" && l.kind === "river"));
+    for (const line of found) {
+      const pts = line.flatMap(([x, y]) => [Math.round((x / sx) * 10) / 10, Math.round((y / sx) * 10) / 10]);
+      if (pts.length >= 4) this.lines.push({ id: vecId(), kind: "river", auto: "image", pts });
+    }
+    // Rives : chaque pixel de rivière prend le biome de terre le plus proche.
+    let front = [];
+    for (let k = 0; k < mask.length; k++) if (!mask[k] && this.layer[k] && this.layer[k] !== 1) front.push(k);
+    while (front.length) {
+      const next = [];
+      for (const k of front) {
+        const x = k % w, y = (k - x) / w;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const X = x + dx, Y = y + dy, q = Y * w + X;
+          if (X < 0 || Y < 0 || X >= w || Y >= h || !mask[q]) continue;
+          mask[q] = 0; this.layer[q] = this.layer[k]; next.push(q);
+        }
+      }
+      front = next;
+    }
+    for (let k = 0; k < mask.length; k++) if (mask[k]) this.layer[k] = 1;
+    return found.length;
   }
 
   /**
@@ -1037,22 +1112,7 @@ export class Atlas {
     const area = (rings) => rings.reduce((sum, r) => sum + Math.abs(poly.ringArea(r)), 0);
     const base = [...rects.keys()].filter((tr) => tr !== "water").sort((p, q) => area(rects.get(q)) - area(rects.get(p)))[0];
     const rand = mulberry32(placeSeed(this.key, i, j, -1)), noise = valueNoise(placeSeed(this.key, i, j, -2));
-    if (base) {
-      paintArea(map, [hex], base);
-      // Taches d'un sol voisin, irrégulières, là où le fond est seul.
-      const patch = SOIL_PATCH[base], baseCode = ATLAS_IDS.findIndex((id, c) => c && BIOME_BY_ID.get(id)?.soil === base);
-      if (patch) {
-        const spots = [], count = Math.round((w * h) / 1800);
-        for (let t = 0; t < count * 4 && spots.length < count; t++) {
-          const cx = rand() * w, cy = rand() * h, c = Math.floor(cx), r = Math.floor(cy);
-          if (!inPoly(hex, cx, cy) || codes[r * w + c] !== baseCode) continue;
-          const rad = 4 + rand() * 8, ring = [];
-          for (let a = 0; a < 14; a++) { const t2 = (a / 14) * Math.PI * 2; ring.push(cx + Math.cos(t2) * rad * (0.7 + rand() * 0.5), cy + Math.sin(t2) * rad * (0.7 + rand() * 0.5)); }
-          spots.push(wobbleRing(smoothRing(ring, 0.1), rad * 0.4, noise, 2.5));
-        }
-        if (spots.length) paintArea(map, poly.intersection(poly.union([], spots), [hex]), patch);
-      }
-    }
+    if (base) paintArea(map, [hex], base);
     // L'eau en dernier : rivières et lacs par-dessus les sols voisins. Lisières irrégulières.
     const order = [...rects.keys()].filter((tr) => tr !== base).sort((p, q) => (p === "water") - (q === "water"));
     for (const terrain of order) {
@@ -1103,14 +1163,14 @@ export class Atlas {
   }
 
   /** Crée (ou refait) la scène d'une case entière ; la renvoie. */
-  async generateRegion(i, j) {
+  async generateRegion(i, j, { full = false } = {}) {
     const key = `${i},${j}`, map = this.regionMap(i, j);
     if (isEmpty(map)) throw new Error(t("CADASTRE.Atlas.NoBiome"));
     const old = this.regions[key], entry = (old && game.journal.get(old.entry)) || await createMapEntry(map);
-    const { scene } = await exportMap(map, { sourceId: entry.id, scene: (old && game.scenes.get(old.scene)) || null });
+    const { scene } = await exportMap(map, { sourceId: entry.id, scene: (old && game.scenes.get(old.scene)) || null, full });
     map.sceneId = scene.id;
     await saveMap(entry, map);
-    this.regions[key] = { scene: scene.id, entry: entry.id, m: map.scale };
+    this.regions[key] = { scene: scene.id, entry: entry.id, m: map.scale, ...(full ? { full: true } : {}) };
     await this.save();
     return scene;
   }
@@ -1507,6 +1567,7 @@ export class AtlasApp extends ApplicationV2 {
         <p class="cad-note">${esc(t("CADASTRE.Atlas.Region.Scale", { m, w: size.w, h: size.h, km: a.caseKm }))}</p>
         ${scene ? `<button type="button" data-action="openRegion" data-key="${key}"><i class="fa-solid fa-map"></i> ${esc(t("CADASTRE.Atlas.Region.Open"))}</button>` : ""}
         <button type="button" data-action="generateRegion" data-key="${key}" class="cad-atlas-go" ${this.busy ? "disabled" : ""}><i class="fa-solid fa-draw-polygon"></i> ${esc(t(scene ? "CADASTRE.Atlas.Region.Redo" : "CADASTRE.Atlas.Region.Generate"))}</button>
+        <button type="button" data-action="generateRegion" data-key="${key}" data-full="1" class="cad-atlas-go" ${this.busy ? "disabled" : ""} title="${esc(t("CADASTRE.Atlas.Region.FullHint"))}"><i class="fa-solid fa-tree"></i> ${esc(t("CADASTRE.Atlas.Region.Full"))}</button>
       </div>`;
   }
 
@@ -2117,7 +2178,7 @@ export class AtlasApp extends ApplicationV2 {
     const [i, j] = target.dataset.key.split(",").map(Number);
     this.busy = true; this.render();
     try {
-      const scene = await this.atlas.generateRegion(i, j);
+      const scene = await this.atlas.generateRegion(i, j, { full: target.dataset.full === "1" });
       ui.notifications.info(t("CADASTRE.Atlas.Generated", { name: scene.name }));
       // Préchargée chez tous les joueurs connectés : quand le MJ l'active, l'image est déjà là.
       try { await game.scenes.preload(scene.id, true); } catch (error) { console.warn("Cadastre | préchargement", error); }
