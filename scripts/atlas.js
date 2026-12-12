@@ -1211,6 +1211,7 @@ export class AtlasApp extends ApplicationV2 {
       generateRegion: AtlasApp.#onGenerateRegion,
       openRegion: AtlasApp.#onOpenRegion,
       openPlace: AtlasApp.#onOpenPlace,
+      deletePlace: AtlasApp.#onDeletePlace,
       applyScale: AtlasApp.#onApplyScale,
       changeImage: AtlasApp.#onChangeImage,
       biomeFile: AtlasApp.#onBiomeFile,
@@ -1807,7 +1808,7 @@ export class AtlasApp extends ApplicationV2 {
       }
       cell = `<p><b>${i}·${j}</b> — ${esc(t("CADASTRE.Atlas.Here", { biome: biomeName(a.biomeAt(sel.x, sel.y)) }))}</p>
         <p class="cad-note">${esc(t("CADASTRE.Atlas.InCell"))} ${esc(Object.entries(mix).sort((p, q) => q[1] - p[1]).map(([nm, c]) => `${nm} ${Math.round((100 * c) / total)} %`).join(", "))}</p>
-        ${places.map((pl, n) => `<button type="button" data-action="openPlace" data-key="${i},${j}" data-n="${n}"><i class="fa-solid fa-map"></i> ${esc(game.scenes.get(pl.scene)?.name ?? game.journal.get(pl.entry)?.name ?? t("CADASTRE.Atlas.Deleted"))}</button>`).join("")}
+        ${places.map((pl, n) => `<div class="cad-place-row" style="display:flex;gap:4px"><button type="button" data-action="openPlace" data-key="${i},${j}" data-n="${n}" style="flex:1"><i class="fa-solid fa-map"></i> ${esc(game.scenes.get(pl.scene)?.name ?? game.journal.get(pl.entry)?.name ?? t("CADASTRE.Atlas.Deleted"))}</button><button type="button" data-action="deletePlace" data-key="${i},${j}" data-n="${n}" title="${esc(t("CADASTRE.Atlas.DeletePlace"))}" style="flex:0 0 2.2em"${this.busy ? " disabled" : ""}><i class="fa-solid fa-trash"></i></button></div>`).join("")}
         ${this.#regionBlock(i, j)}
         ${!places.length || multi ? `<button type="button" data-action="generate" class="cad-atlas-go" ${this.busy ? "disabled" : ""}><i class="fa-solid fa-wand-magic-sparkles"></i> ${esc(t(places.length ? "CADASTRE.Atlas.GenerateMore" : "CADASTRE.Atlas.Generate"))}</button>` : ""}`;
     }
@@ -2137,6 +2138,42 @@ export class AtlasApp extends ApplicationV2 {
 
   static #onOpenRegion(event, target) {
     game.scenes.get(this.atlas.regions[target.dataset.key]?.scene)?.view();
+  }
+
+  /** Supprime un lieu de l'atlas ; au choix, sa scène et sa carte avec. */
+  static async #onDeletePlace(event, target) {
+    const key = target.dataset.key, n = Number(target.dataset.n), places = this.atlas.gen[key];
+    const place = places?.[n];
+    if (!place) return;
+    const scene = game.scenes.get(place.scene), entry = game.journal.get(place.entry);
+    const name = scene?.name ?? entry?.name ?? t("CADASTRE.Atlas.Deleted");
+    const res = await foundry.applications.api.DialogV2.wait({
+      window: { title: t("CADASTRE.Atlas.DeletePlace"), icon: "fa-solid fa-trash" },
+      content: `<p>${esc(t("CADASTRE.Atlas.DeletePlaceAsk", { name }))}</p>`,
+      buttons: [
+        { action: "all", label: t("CADASTRE.Atlas.DeletePlaceAll"), icon: "fa-solid fa-trash", default: true },
+        { action: "atlas", label: t("CADASTRE.Atlas.DeletePlaceAtlas"), icon: "fa-solid fa-map-pin" },
+        { action: "cancel", label: t("Cancel"), icon: "fa-solid fa-xmark" }
+      ],
+      rejectClose: false
+    });
+    if (res !== "all" && res !== "atlas") return;
+    places.splice(n, 1);
+    if (!places.length) delete this.atlas.gen[key];
+    await this.atlas.save();
+    if (res === "all") {
+      // La scène peut être partagée avec une scène de case : seulement si aucune autre entrée ne la garde.
+      const used = (id) => Object.values(this.atlas.gen).some((l) => l.some((p) => p.scene === id || p.entry === id))
+        || Object.values(this.atlas.regions ?? {}).some((r) => r.scene === id || r.entry === id);
+      try {
+        if (scene && !used(scene.id)) await scene.delete();
+        if (entry && !used(entry.id)) await entry.delete();
+      } catch (error) {
+        ui.notifications.error(error.message);
+      }
+    }
+    ui.notifications.info(t("CADASTRE.Atlas.PlaceDeleted", { name }));
+    this.render();
   }
 
   /** Ouvre la scène d'un lieu ; un lieu reçu d'un autre monde n'a que sa carte : on l'exporte d'abord. */
