@@ -262,7 +262,7 @@ export function codeDensity(codes, w, h, code, r) {
       const add = x + r, sub = x - r - 1;
       if (add >= 0 && add < w && codes[y * w + add] === code) acc++;
       if (sub >= 0 && sub < w && codes[y * w + sub] === code) acc--;
-      if (x >= 0 && x < w) row[y * w + x] = acc / (2 * r + 1);
+      if (x >= 0 && x < w) row[y * w + x] = acc / (Math.min(w - 1, x + r) - Math.max(0, x - r) + 1);
     }
   }
   for (let x = 0; x < w; x++) {
@@ -271,7 +271,7 @@ export function codeDensity(codes, w, h, code, r) {
       const add = y + r, sub = y - r - 1;
       if (add >= 0 && add < h) acc += row[add * w + x];
       if (sub >= 0 && sub < h) acc -= row[sub * w + x];
-      if (y >= 0 && y < h) out[y * w + x] = acc / (2 * r + 1);
+      if (y >= 0 && y < h) out[y * w + x] = acc / (Math.min(h - 1, y + r) - Math.max(0, y - r) + 1);
     }
   }
   return out;
