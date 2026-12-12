@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.23
+
+- **Atlas : scènes de case qui chargent vite.** La scène d'une case entière tient maintenant dans une seule image de 4096 px au plus (au lieu de 8192), sans calques animés : arbres, herbe au vent, sols, eau et lucioles sont peints dans l'image. Les milliers d'arbres d'une forêt ne sont plus des objets à charger un par un ; pas non plus de tuiles fines Vellum ni de carte des hauteurs pour ces scènes.
+- Le texte de l'aperçu de la case dit clairement qu'on crée **une seule scène** de tout l'hexagone, avec une grille de 20 m.
+
 ## 0.2.22
 
 - **Atlas : Appliquer le fichier des biomes.** Une fois un fichier des biomes choisi, ce bouton peint toute la carte d'après ses couleurs, en un clic : pas de liste de couleurs, pas de tolérance, pas de lissage. Chaque couleur du fichier donne le biome dont la couleur de départ est la plus proche. Annuler revient en arrière.

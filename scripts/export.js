@@ -26,6 +26,34 @@ import { loadGroundTile } from "./ground-tiles.js";
 import { GROUND_PPC } from "./ground.js";
 import { exportPyramid, vellumActive, fingerprint, changedAreas, PRINT_PPC, TILES_VERSION } from "./pyramid-export.js";
 
+
+/** Fond d'une scène de case entière (Atlas) : plus petit, il se charge vite ; une case y fait des dizaines de mètres. */
+export const REGION_TEXTURE = 4096;
+const CROWNS = {
+  oak: ["#2c6339", "#3c7d46", "#5f9f58"], beech: ["#2f6a34", "#428a44", "#6aab5a"], birch: ["#4a7a34", "#6a9a44", "#9cc46a"],
+  pine: ["#1c4a30", "#28603c", "#3f7c4c"], spruce: ["#183f2c", "#245538", "#36704a"], palm: ["#3a6a28", "#5a8a34", "#8ab450"],
+  willow: ["#4a6a34", "#6a8a44", "#94b06a"], acacia: ["#3a4a1c", "#6a7a2c", "#a8b458"]
+};
+
+/**
+ * Arbres d'une scène de case entière, peints dans le fond (pas de calque animé, pas de pages
+ * d'arbres à charger) : ombre, couronne et reflet, un disque par arbre.
+ */
+export function paintRegionTrees(ctx, map, s, { ox = 0, oy = 0 } = {}) {
+  const trees = map.props.map((p) => [p, TREE_BY_TYPE.get(p.type)]).filter(([, d]) => d?.proc)
+    .sort((a, b) => a[0].y - b[0].y);
+  for (const [p, def] of trees) {
+    const r = (def.w * p.k * s) / 2, x = p.x * s - ox, y = p.y * s - oy, pal = CROWNS[def.proc] ?? CROWNS.oak;
+    ctx.fillStyle = "rgba(10,20,10,0.28)";
+    ctx.beginPath(); ctx.arc(x + r * 0.3, y + r * 0.3, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = pal[(p.s ?? 0) % 2 ? 0 : 1];
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = Math.max(0.5, r * 0.08); ctx.strokeStyle = "rgba(20,30,15,0.55)"; ctx.stroke();
+    ctx.fillStyle = pal[2];
+    ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.42, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
 const FilePickerCls = () => foundry.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
 const SceneCls = () => CONFIG.Scene.documentClass;
 
@@ -207,12 +235,15 @@ async function uploadTrees(map, trees) {
 export async function exportMap(map, { scene = null, sourceId = null } = {}) {
   if (isEmpty(map)) throw new Error(game.i18n.localize("CADASTRE.Export.Empty"));
 
-  const { sceneWidth, sceneHeight, scale, reduced } = textureScale(map, MAX_TEXTURE);
+  // Scène d'une case entière (Atlas, une case y fait plus de 1,5 m) : tout dans une image plus
+  // petite, ni calques animés (herbe, sols, eau, lucioles, arbres) ni tuiles fines, pour charger vite.
+  const region = !!(map.scale && map.scale > 1.5);
+  const { sceneWidth, sceneHeight, scale, reduced } = textureScale(map, region ? REGION_TEXTURE : MAX_TEXTURE);
   const { resolve, missing } = await inlineAssets(map);
   // L'herbe en traits, figée, est peinte par-dessus le rendu SVG : la même que le calque animé.
   const grassWind = normalizeWind(map.wind);
   const legacy = legacyGrass();
-  const field = (legacy ? bladeFieldLegacy : bladeField)(grassZone(map), grassWind);
+  const field = region ? null : (legacy ? bladeFieldLegacy : bladeField)(grassZone(map), grassWind);
   // L'eau, figée, aussi : la même que celle que le calque anime.
   const water = waterFlag(map);
   const waterField = water ? buildField(water) : null;
@@ -221,7 +252,7 @@ export async function exportMap(map, { scene = null, sourceId = null } = {}) {
   const grounds = TERRAINS.filter((t) => t.ground && (map.terrains[t.id]?.length || t.id === biomeSoil)).map((t) => t.ground);
   await Promise.all(grounds.map((g) => loadGroundTile(g)));
   // Arbres générés et leurs ombres : dans la scène, hors de l'image de fond.
-  const trees = await exportTrees(map);
+  const trees = region ? { items: [] } : await exportTrees(map);
   // Sol, puis eau et herbe figées, puis chemins, objets et murs par-dessus. « view » : portion de
   // la carte (en cases) pour le fond découpé en tuiles, rendue à « s » pixels par case.
   const layersAt = (s, view = null, groundPpc = undefined) => {
@@ -229,8 +260,9 @@ export async function exportMap(map, { scene = null, sourceId = null } = {}) {
     return [
       renderSVG(map, { scale: s, resolve, part: "ground", view, groundPpc }),
       (ctx) => { if (waterField) paintStillWater(ctx, waterField, normalizeWater(water.water), s, { ox, oy }); },
-      (ctx) => (legacy ? paintStillGrassLegacy : paintStillGrass)(ctx, field, grassWind, s, { ox, oy }),
-      renderSVG(map, { scale: s, resolve, part: "top", treeArt: () => "", view, groundPpc })
+      (ctx) => { if (field) (legacy ? paintStillGrassLegacy : paintStillGrass)(ctx, field, grassWind, s, { ox, oy }); },
+      renderSVG(map, { scale: s, resolve, part: "top", treeArt: () => "", view, groundPpc }),
+      (ctx) => { if (region) paintRegionTrees(ctx, map, s, { ox, oy }); }
     ];
   };
   const preview = await rasterizeCanvas(layersAt(scale));
@@ -239,7 +271,7 @@ export async function exportMap(map, { scene = null, sourceId = null } = {}) {
   let fine = 100;
   try { fine = Number(game.settings.get(MODULE_ID, "backgroundPpc")) || 100; } catch { /* réglage absent */ }
   let src, tilesFlag = null;
-  if (vellumActive() && fine > scale * 1.2) {
+  if (!region && vellumActive() && fine > scale * 1.2) {
     const key = `${slug(map.name)}-${sourceId ?? scene?.id ?? foundry.utils.randomID()}`;
     // Réexport partiel : empreinte de la carte comparée à celle du dernier export de la scène.
     const print = await rasterizeCanvas(layersAt(PRINT_PPC));
@@ -268,7 +300,7 @@ export async function exportMap(map, { scene = null, sourceId = null } = {}) {
       note?.remove?.();
     }
   } else {
-    const webp = await new Promise((resolve) => preview.toBlob(resolve, "image/webp", 0.92));
+    const webp = await new Promise((resolve) => preview.toBlob(resolve, "image/webp", region ? 0.85 : 0.92));
     const { blob, ext } = webp?.type === "image/webp" ? { blob: webp, ext: "webp" }
       : { blob: await new Promise((resolve) => preview.toBlob(resolve, "image/png")), ext: "png" };
     src = await uploadImage(blob, ext, map.name);
@@ -277,7 +309,7 @@ export async function exportMap(map, { scene = null, sourceId = null } = {}) {
   const treeFlag = trees.items.length ? await uploadTrees(map, trees) : null;
   // Objets et murs : carte des hauteurs, d'où la scène tire leurs ombres selon l'heure du soleil.
   let shadeFlag = null;
-  try {
+  if (!region) try {
     const ppc = Math.min(HEIGHT_PPC, 4096 / Math.max(map.width, map.height));
     const svg = heightSVG(map, resolve, ppc);
     if (svg) {
@@ -318,16 +350,16 @@ export async function exportMap(map, { scene = null, sourceId = null } = {}) {
   const walls = buildWallData(map);
   if (walls.length) await scene.createEmbeddedDocuments("Wall", walls);
   // Eau vivante : animée dans la scène par le calque du module (water-layer.js).
-  if (water) await scene.setFlag(MODULE_ID, "water", water);
+  if (water && !region) await scene.setFlag(MODULE_ID, "water", water);
   else if (scene.getFlag(MODULE_ID, "water")) await scene.unsetFlag(MODULE_ID, "water");
   // L'ancien courant (avant la 0.1.8) est remplacé par l'eau vivante.
   if (scene.getFlag(MODULE_ID, "currents")) await scene.unsetFlag(MODULE_ID, "currents");
   // Vent dans l'herbe : animé par le calque du module (wind-layer.js).
-  const wind = windFlag(map);
+  const wind = region ? null : windFlag(map);
   if (wind) await scene.setFlag(MODULE_ID, "wind", wind);
   else if (scene.getFlag(MODULE_ID, "wind")) await scene.unsetFlag(MODULE_ID, "wind");
   // Sols naturels au vent : animés par leur calque (soil-layer.js).
-  const soil = soilFlag(map);
+  const soil = region ? null : soilFlag(map);
   if (soil) await scene.setFlag(MODULE_ID, "soil", soil);
   else if (scene.getFlag(MODULE_ID, "soil")) await scene.unsetFlag(MODULE_ID, "soil");
   // Arbres générés : animés par le calque du module (tree-layer.js).
@@ -339,7 +371,7 @@ export async function exportMap(map, { scene = null, sourceId = null } = {}) {
   else if (scene.getFlag(MODULE_ID, "trees")) await scene.unsetFlag(MODULE_ID, "trees");
   // Lucioles du marais : animées par leur calque (firefly-layer.js).
   // Avec Ember actif, ce sont ses lucioles (preset « fireflies ») qui sont posées.
-  const flies = fireflySpots(map);
+  const flies = region ? null : fireflySpots(map);
   const ember = await emberFireflies(scene, flies, map.gridSize);
   if (flies && !ember) await scene.setFlag(MODULE_ID, "fireflies", { v: 1, pts: flies });
   else if (scene.getFlag(MODULE_ID, "fireflies")) await scene.unsetFlag(MODULE_ID, "fireflies");
