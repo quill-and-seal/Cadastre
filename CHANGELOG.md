@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.28
+
+- **Atlas : formes du fichier des biomes respectées.** Les rivières peintes dans le fichier des biomes deviennent des tracés de rivière (avec leurs bras) quand on applique le fichier ; leurs pixels reprennent le biome des rives. Avant, un trait de rivière devenait dans la scène d'une case un lac large de plus d'un kilomètre.
+- Plus de taches d'un autre sol dans le sol de fond : la scène montre seulement les biomes de la carte.
+
 ## 0.2.27
 
 - **Atlas : supprimer un lieu.** Dans le panneau d'une case, une poubelle à côté de chaque lieu généré. Au choix : supprimer le lieu avec sa scène et sa carte, ou seulement le retirer de l'atlas. Une case sans lieu peut de nouveau en générer un.
