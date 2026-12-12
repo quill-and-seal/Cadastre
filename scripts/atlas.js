@@ -220,6 +220,66 @@ function smoothRing(ring, tol) {
   }
   return pts.length >= 3 ? pts.flat() : ring;
 }
+/** Bruit de valeur lissé (0 à 1), à graine : pour des lisières, bosquets et clairières naturels. */
+export function valueNoise(seed) {
+  const hash = (x, y) => {
+    let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 2246822519)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const one = (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
+  return (x, y) => (one(x, y) * 0.65 + one(x * 2.1 + 17.3, y * 2.1 - 9.1) * 0.35);
+}
+
+/** Contour rendu irrégulier : points resserrés, puis poussés le long de la normale par le bruit. */
+export function wobbleRing(ring, amp, noise, scale = 6) {
+  const pts = [];
+  const n = ring.length / 2;
+  for (let k = 0; k < n; k++) {
+    const ax = ring[k * 2], ay = ring[k * 2 + 1], bx = ring[((k + 1) % n) * 2], by = ring[((k + 1) % n) * 2 + 1];
+    const len = Math.hypot(bx - ax, by - ay), parts = Math.max(1, Math.ceil(len / 1.2));
+    for (let q = 0; q < parts; q++) pts.push([ax + ((bx - ax) * q) / parts, ay + ((by - ay) * q) / parts]);
+  }
+  if (pts.length < 3) return ring;
+  return pts.flatMap(([x, y], k) => {
+    const [px, py] = pts[(k + pts.length - 1) % pts.length], [nx, ny] = pts[(k + 1) % pts.length];
+    const tx = nx - px, ty = ny - py, l = Math.hypot(tx, ty) || 1, d = (noise(x / scale, y / scale) - 0.5) * 2 * amp;
+    return [x - (ty / l) * d, y + (tx / l) * d];
+  });
+}
+
+/** Densité lissée (0 à 1) d'un code dans la grille des petites cases : flou en boîte de rayon r. */
+export function codeDensity(codes, w, h, code, r) {
+  const row = new Float32Array(w * h), out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    let acc = 0;
+    for (let x = -r; x < w + r; x++) {
+      const add = x + r, sub = x - r - 1;
+      if (add >= 0 && add < w && codes[y * w + add] === code) acc++;
+      if (sub >= 0 && sub < w && codes[y * w + sub] === code) acc--;
+      if (x >= 0 && x < w) row[y * w + x] = acc / (2 * r + 1);
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let acc = 0;
+    for (let y = -r; y < h + r; y++) {
+      const add = y + r, sub = y - r - 1;
+      if (add >= 0 && add < h) acc += row[add * w + x];
+      if (sub >= 0 && sub < h) acc -= row[sub * w + x];
+      if (y >= 0 && y < h) out[y * w + x] = acc / (2 * r + 1);
+    }
+  }
+  return out;
+}
+
+/** Taches d'un sol voisin dans le sol de fond, pour un sol moins uni. */
+const SOIL_PATCH = { grass: "savanna", savanna: "grass", litter: "grass", needles: "litter", jungle: "mud", heath: "grass", desert: "sandstone", snow: "scree", scree: "gravel", mud: "grass", sandstone: "desert", gravel: "scree" };
+
 const NICE = [1.5, 2, 2.5, 3, 4, 5, 7.5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000];
 export function regionScale(caseKm) {
   const raw = (caseKm * 1000) / REGION_CELLS;
@@ -976,11 +1036,28 @@ export class Atlas {
     // Fond : le sol le plus présent remplit toute la case ; les autres, adoucis, par-dessus.
     const area = (rings) => rings.reduce((sum, r) => sum + Math.abs(poly.ringArea(r)), 0);
     const base = [...rects.keys()].filter((tr) => tr !== "water").sort((p, q) => area(rects.get(q)) - area(rects.get(p)))[0];
-    if (base) paintArea(map, [hex], base);
-    // L'eau en dernier : rivières et lacs par-dessus les sols voisins.
+    const rand = mulberry32(placeSeed(this.key, i, j, -1)), noise = valueNoise(placeSeed(this.key, i, j, -2));
+    if (base) {
+      paintArea(map, [hex], base);
+      // Taches d'un sol voisin, irrégulières, là où le fond est seul.
+      const patch = SOIL_PATCH[base], baseCode = ATLAS_IDS.findIndex((id, c) => c && BIOME_BY_ID.get(id)?.soil === base);
+      if (patch) {
+        const spots = [], count = Math.round((w * h) / 1800);
+        for (let t = 0; t < count * 4 && spots.length < count; t++) {
+          const cx = rand() * w, cy = rand() * h, c = Math.floor(cx), r = Math.floor(cy);
+          if (!inPoly(hex, cx, cy) || codes[r * w + c] !== baseCode) continue;
+          const rad = 4 + rand() * 8, ring = [];
+          for (let a = 0; a < 14; a++) { const t2 = (a / 14) * Math.PI * 2; ring.push(cx + Math.cos(t2) * rad * (0.7 + rand() * 0.5), cy + Math.sin(t2) * rad * (0.7 + rand() * 0.5)); }
+          spots.push(wobbleRing(smoothRing(ring, 0.1), rad * 0.4, noise, 2.5));
+        }
+        if (spots.length) paintArea(map, poly.intersection(poly.union([], spots), [hex]), patch);
+      }
+    }
+    // L'eau en dernier : rivières et lacs par-dessus les sols voisins. Lisières irrégulières.
     const order = [...rects.keys()].filter((tr) => tr !== base).sort((p, q) => (p === "water") - (q === "water"));
     for (const terrain of order) {
-      const zone = poly.union([], poly.union([], rects.get(terrain)).map((r) => smoothRing(r, step * 0.8)));
+      const amp = Math.max(1, step * (terrain === "water" ? 0.35 : 0.7));
+      const zone = poly.union([], poly.union([], rects.get(terrain)).map((r) => wobbleRing(smoothRing(r, step * 0.8), amp, noise, Math.max(4, step * 2))));
       paintArea(map, poly.intersection(zone, [hex]), terrain);
     }
     // Rivières et routes tracées : chemins de la scène, coupés au contour de la case.
@@ -996,16 +1073,30 @@ export class Atlas {
     }
     // Bosquets : des arbres en grappes, à l'échelle de la scène (un arbre y couvre plusieurs dizaines de mètres).
     // Une couronne d'environ 3 cases de la scène, quelle que soit l'essence.
-    const rand = mulberry32(placeSeed(this.key, i, j, -1)), crown = { oak: 10, beech: 10, birch: 5.5, pine: 5.5, spruce: 4, palm: 5, willow: 4.5, acacia: 9 };
+    // Arbres : densité lissée du biome (lisières qui s'éclaircissent), bruit pour les clairières
+    // et, dans les biomes clairsemés, des bosquets. Une couronne d'environ 3 cases de la scène.
+    const crown = { oak: 10, beech: 10, birch: 5.5, pine: 5.5, spruce: 4, palm: 5, willow: 4.5, acacia: 9 };
+    const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const blur = Math.max(2, Math.round(step * 1.2));
     for (const [id, spec] of Object.entries(REGION_TREES)) {
       const code = ATLAS_IDS.indexOf(id);
-      for (let y = spec.step / 2; y < h; y += spec.step) for (let x = spec.step / 2; x < w; x += spec.step) {
-        const px = x + (rand() - 0.5) * spec.step, py = y + (rand() - 0.5) * spec.step;
+      if (!codes.includes(code)) continue;
+      const dens = codeDensity(codes, w, h, code, blur), sparse = spec.step >= 5;
+      // Biomes clairsemés : grille plus serrée, mais seulement dans les bosquets.
+      const g = sparse ? spec.step / 2.6 : spec.step;
+      for (let y = g / 2; y < h; y += g) for (let x = g / 2; x < w; x += g) {
+        const px = x + (rand() - 0.5) * g, py = y + (rand() - 0.5) * g;
         const c = Math.floor(px), r = Math.floor(py);
-        if (c < 0 || r < 0 || c >= w || r >= h || codes[r * w + c] !== code || !inPoly(hex, px, py)) continue;
+        if (c < 0 || r < 0 || c >= w || r >= h || !inPoly(hex, px, py)) continue;
+        const under = codes[r * w + c];
+        if (under === 1 || under === RIVER) continue;
+        const n = noise(px / (sparse ? 7 : 16), py / (sparse ? 7 : 16));
+        const shape = sparse ? smooth(0.6, 0.78, n) * 0.9 : smooth(0.22, 0.5, n);
+        if (rand() > smooth(0.15, 0.75, dens[r * w + c]) * shape) continue;
         if (clear.some((q) => lineDistance(q.pts, px, py).d < q.r)) continue;
         const kind = spec.kinds[Math.floor(rand() * spec.kinds.length)];
-        addProp(map, `${TREE_PREFIX}${kind}`, px, py, Math.round(rand() * 360), (3 / crown[kind]) * (0.75 + rand() * 0.5), Math.floor(rand() * 2 ** 20));
+        const size = (0.55 + rand() * 0.75) * (0.8 + 0.4 * n);
+        addProp(map, `${TREE_PREFIX}${kind}`, px, py, Math.round(rand() * 360), (3 / crown[kind]) * size, Math.floor(rand() * 2 ** 20));
       }
     }
     return map;

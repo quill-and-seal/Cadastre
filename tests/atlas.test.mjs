@@ -270,3 +270,15 @@ test("chargement progressif : morceaux qui couvrent l'image, du centre vers les 
   assert.deepEqual([g[0].x, g[0].y], [1024, 1024]);
   assert.ok(g.every((p) => p.w <= 1024 && p.h <= 1024 && p.w > 0 && p.h > 0));
 });
+
+test("scène de case : densité lissée et contour irrégulier", async () => {
+  const { codeDensity, wobbleRing, valueNoise } = await import("../scripts/atlas.js");
+  const w = 20, h = 4, codes = new Uint8Array(w * h);
+  for (let r = 0; r < h; r++) for (let c = 0; c < 10; c++) codes[r * w + c] = 3;
+  const d = codeDensity(codes, w, h, 3, 2);
+  assert.ok(d[1 * w + 2] > 0.9 && d[1 * w + 17] < 0.01);
+  assert.ok(d[1 * w + 9] > d[1 * w + 10] && d[1 * w + 10] > d[1 * w + 11]);
+  const ring = wobbleRing([0, 0, 10, 0, 10, 10, 0, 10], 1, valueNoise(7));
+  assert.ok(ring.length > 16);
+  for (let k = 0; k < ring.length; k++) assert.ok(ring[k] > -1.01 && ring[k] < 11.01);
+});
