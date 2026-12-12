@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.27
+
+- **Atlas : supprimer un lieu.** Dans le panneau d'une case, une poubelle à côté de chaque lieu généré. Au choix : supprimer le lieu avec sa scène et sa carte, ou seulement le retirer de l'atlas. Une case sans lieu peut de nouveau en générer un.
+
 ## 0.2.26
 
 - **Atlas : scènes de case plus naturelles.** Les forêts s'éclaircissent petit à petit vers les biomes voisins, sans marches d'escalier, avec des clairières ; dans les biomes clairsemés (plaine, lande, savane, bocage), les arbres poussent en bosquets. Tailles d'arbres plus variées. Les zones de biome ont des bords irréguliers, et le sol de fond a des taches d'un sol voisin.
