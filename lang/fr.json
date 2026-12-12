@@ -454,6 +454,13 @@
         "optimized": "Optimisé",
         "legacy": "Comme en 0.1.8"
       },
+      "RegionTexture": "Image d'une scène de case (Atlas)",
+      "RegionTextureHint": "Côté de l'image d'une scène d'hexagone entier. Plus petit = scène plus légère, qui charge plus vite chez les joueurs, mais moins nette au zoom. La scène est aussi préchargée chez les joueurs connectés dès qu'elle est créée.",
+      "RegionTextures": {
+        "2048": "Légère (2048 px, la plus rapide)",
+        "3072": "Équilibrée (3072 px, recommandé)",
+        "4096": "Nette (4096 px)"
+      },
       "BackgroundPpc": "Finesse du fond exporté",
       "BackgroundPpcHint": "Avec Vellum actif, le fond est découpé en tuiles fines que Vellum charge à la demande en zoomant : le sol, les cailloux et les chemins restent nets de près. Plus fin = export plus long et plus de place sur le disque (une forêt de 50 × 40 cases : ≈ 100 Mo à 300 px/case). Sans Vellum, le fond habituel est exporté.",
       "BackgroundPpcs": {

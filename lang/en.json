@@ -454,6 +454,13 @@
         "optimized": "Optimized",
         "legacy": "As in 0.1.8"
       },
+      "RegionTexture": "Region scene image (Atlas)",
+      "RegionTextureHint": "Side of the image of a whole-hex scene. Smaller = lighter scene that loads faster for players, but less sharp when zoomed in. The scene is also preloaded for connected players as soon as it is created.",
+      "RegionTextures": {
+        "2048": "Light (2048 px, fastest)",
+        "3072": "Balanced (3072 px, recommended)",
+        "4096": "Sharp (4096 px)"
+      },
       "BackgroundPpc": "Exported background detail",
       "BackgroundPpcHint": "With Vellum active, the background is cut into fine tiles that Vellum loads on demand when zooming: ground, stones and paths stay sharp up close. Finer = longer export and more disk space (a 50 × 40 forest: ≈ 100 MB at 300 px per square). Without Vellum, the usual background is exported.",
       "BackgroundPpcs": {
