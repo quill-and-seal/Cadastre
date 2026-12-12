@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.29
+
+- **Scène complète bien plus rapide.** Les arbres d'une case sont tirés parmi quelques modèles par essence (graine, taille, quart de tour) : une forêt de près de 13 000 arbres n'en dessine plus qu'environ 200, puis les répète. Les arbres gardent aussi plus de finesse, la place dans les pages d'images n'étant plus partagée entre des milliers de dessins.
+- Fond en tuiles fines (Vellum) d'une scène complète limité à 64 px par case de 20 m : environ 1 600 tuiles au lieu de 33 500.
+
 ## 0.2.28
 
 - **Atlas : formes du fichier des biomes respectées.** Les rivières peintes dans le fichier des biomes deviennent des tracés de rivière (avec leurs bras) quand on applique le fichier ; leurs pixels reprennent le biome des rives. Avant, un trait de rivière devenait dans la scène d'une case un lac large de plus d'un kilomètre.
