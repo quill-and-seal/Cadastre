@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.24
+
+- **Atlas : scènes de case encore plus légères.** Nouveau réglage **Image d'une scène de case** : Légère (2048 px), Équilibrée (3072 px, par défaut) ou Nette (4096 px). Plus petite, l'image charge plus vite chez les joueurs. Compression un peu plus forte aussi.
+- **Préchargement** : dès qu'une scène de case est créée, elle est préchargée chez tous les joueurs connectés. Quand tu l'actives, l'image est déjà chez eux.
+
 ## 0.2.23
 
 - **Atlas : scènes de case qui chargent vite.** La scène d'une case entière tient maintenant dans une seule image de 4096 px au plus (au lieu de 8192), sans calques animés : arbres, herbe au vent, sols, eau et lucioles sont peints dans l'image. Les milliers d'arbres d'une forêt ne sont plus des objets à charger un par un ; pas non plus de tuiles fines Vellum ni de carte des hauteurs pour ces scènes.

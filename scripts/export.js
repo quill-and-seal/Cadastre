@@ -29,6 +29,29 @@ import { exportPyramid, vellumActive, fingerprint, changedAreas, PRINT_PPC, TILE
 
 /** Fond d'une scène de case entière (Atlas) : plus petit, il se charge vite ; une case y fait des dizaines de mètres. */
 export const REGION_TEXTURE = 4096;
+export const REGION_SIDES = [2048, 3072, 4096];
+
+/** Réglage : côté de l'image d'une scène de case (Atlas). Plus petit = chargement plus rapide. */
+export function registerRegionQuality() {
+  game.settings.register(MODULE_ID, "regionTexture", {
+    name: "CADASTRE.Settings.RegionTexture",
+    hint: "CADASTRE.Settings.RegionTextureHint",
+    scope: "world",
+    config: true,
+    type: Number,
+    choices: Object.fromEntries(REGION_SIDES.map((n) => [n, `CADASTRE.Settings.RegionTextures.${n}`])),
+    default: 3072
+  });
+}
+
+/** Côté de l'image d'une scène de case : le réglage s'il existe, sinon 3072. */
+export function regionSide() {
+  try {
+    const v = Number(game.settings.get(MODULE_ID, "regionTexture"));
+    if (REGION_SIDES.includes(v)) return v;
+  } catch { /* réglage absent (tests) */ }
+  return 3072;
+}
 const CROWNS = {
   oak: ["#2c6339", "#3c7d46", "#5f9f58"], beech: ["#2f6a34", "#428a44", "#6aab5a"], birch: ["#4a7a34", "#6a9a44", "#9cc46a"],
   pine: ["#1c4a30", "#28603c", "#3f7c4c"], spruce: ["#183f2c", "#245538", "#36704a"], palm: ["#3a6a28", "#5a8a34", "#8ab450"],
@@ -238,7 +261,7 @@ export async function exportMap(map, { scene = null, sourceId = null } = {}) {
   // Scène d'une case entière (Atlas, une case y fait plus de 1,5 m) : tout dans une image plus
   // petite, ni calques animés (herbe, sols, eau, lucioles, arbres) ni tuiles fines, pour charger vite.
   const region = !!(map.scale && map.scale > 1.5);
-  const { sceneWidth, sceneHeight, scale, reduced } = textureScale(map, region ? REGION_TEXTURE : MAX_TEXTURE);
+  const { sceneWidth, sceneHeight, scale, reduced } = textureScale(map, region ? regionSide() : MAX_TEXTURE);
   const { resolve, missing } = await inlineAssets(map);
   // L'herbe en traits, figée, est peinte par-dessus le rendu SVG : la même que le calque animé.
   const grassWind = normalizeWind(map.wind);
@@ -300,7 +323,7 @@ export async function exportMap(map, { scene = null, sourceId = null } = {}) {
       note?.remove?.();
     }
   } else {
-    const webp = await new Promise((resolve) => preview.toBlob(resolve, "image/webp", region ? 0.85 : 0.92));
+    const webp = await new Promise((resolve) => preview.toBlob(resolve, "image/webp", region ? 0.8 : 0.92));
     const { blob, ext } = webp?.type === "image/webp" ? { blob: webp, ext: "webp" }
       : { blob: await new Promise((resolve) => preview.toBlob(resolve, "image/png")), ext: "png" };
     src = await uploadImage(blob, ext, map.name);

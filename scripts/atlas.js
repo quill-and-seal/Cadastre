@@ -2027,6 +2027,8 @@ export class AtlasApp extends ApplicationV2 {
     try {
       const scene = await this.atlas.generateRegion(i, j);
       ui.notifications.info(t("CADASTRE.Atlas.Generated", { name: scene.name }));
+      // Préchargée chez tous les joueurs connectés : quand le MJ l'active, l'image est déjà là.
+      try { await game.scenes.preload(scene.id, true); } catch (error) { console.warn("Cadastre | préchargement", error); }
       scene.view();
     } catch (error) {
       ui.notifications.error(error.message);

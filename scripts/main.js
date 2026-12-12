@@ -33,6 +33,7 @@ import { registerFireflies } from "./firefly-layer.js";
 import { isMapEntry } from "./storage.js";
 import { exportMap } from "./export.js";
 import { registerBackground } from "./pyramid-export.js";
+import { registerRegionQuality } from "./export.js";
 import { registerDiagnostic } from "./diagnostic.js";
 import { AtlasApp, registerAtlas } from "./atlas.js";
 import { registerSync, synchronize } from "./sync.js";
@@ -41,7 +42,7 @@ import * as model from "./model.js";
 
 Hooks.once("init", () => {
   // Chaque partie s'enregistre à part : si l'une échoue, les autres (eau, vent) restent actives.
-  for (const [name, register] of [["bibliothèque", registerLibrarySettings], ["eau", registerWater], ["vent", registerWind], ["sols", registerSoil], ["soleil", registerSun], ["ombres", registerShade], ["arbres", registerTrees], ["lucioles", registerFireflies], ["fond", registerBackground], ["diagnostic", registerDiagnostic], ["atlas", registerAtlas], ["synchro", registerSync]]) {
+  for (const [name, register] of [["bibliothèque", registerLibrarySettings], ["eau", registerWater], ["vent", registerWind], ["sols", registerSoil], ["soleil", registerSun], ["ombres", registerShade], ["arbres", registerTrees], ["lucioles", registerFireflies], ["fond", registerBackground], ["scène de case", registerRegionQuality], ["diagnostic", registerDiagnostic], ["atlas", registerAtlas], ["synchro", registerSync]]) {
     try {
       register();
     } catch (error) {
