@@ -24,7 +24,7 @@ import { makeCanvas } from "./tree-paint.js";
 import { TERRAINS, BIOME_SOILS } from "./catalog.js";
 import { loadGroundTile } from "./ground-tiles.js";
 import { GROUND_PPC } from "./ground.js";
-import { pieceGrid, LOW_SIDE } from "./progressive-layer.js";
+import { pieceGrid, progressPanel, LOW_SIDE } from "./progressive-layer.js";
 import { exportPyramid, vellumActive, fingerprint, changedAreas, PRINT_PPC, TILES_VERSION } from "./pyramid-export.js";
 
 
@@ -338,20 +338,18 @@ export async function exportMap(map, { scene = null, sourceId = null } = {}) {
     const low = await cut(0, 0, iw, ih, Math.max(1, Math.round(iw * f)), Math.max(1, Math.round(ih * f)), 0.7);
     src = await uploadImage(low.blob, low.ext, map.name, "-flou");
     const grid = pieceGrid(iw, ih);
-    let sent = 0;
-    const label = () => game.i18n.format("CADASTRE.Progressive.Saving", { done: sent, total: grid.length });
-    const note = ui.notifications?.info?.(label(), { progress: true });
+    const panel = progressPanel(game.i18n.localize("CADASTRE.Progressive.Saving"), grid);
     let pieces;
     try {
       pieces = await Promise.all(grid.map(async (p, i) => {
         const out = await cut(p.x, p.y, p.w, p.h, p.w, p.h, 0.8);
         const piece = { ...p, src: await uploadImage(out.blob, out.ext, map.name, `-m${i}`) };
-        sent++;
-        note?.update?.({ pct: sent / grid.length, message: label() });
+        panel.mark(i);
         return piece;
       }));
-    } finally {
-      note?.remove?.();
+    } catch (error) {
+      panel.remove();
+      throw error;
     }
     progressiveFlag = { v: 1, iw, ih, pieces };
   } else {

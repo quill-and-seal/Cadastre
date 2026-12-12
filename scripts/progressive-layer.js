@@ -24,13 +24,51 @@ export function pieceGrid(width, height, piece = PIECE) {
   return out.sort((a, b) => d(a) - d(b));
 }
 
+/**
+ * Panneau de progression : une grille de carrés, un par morceau, à la place qu'il occupe dans
+ * l'image. Un carré s'allume quand son morceau est prêt.
+ * @param {string} title
+ * @param {{x:number, y:number}[]} pieces
+ */
+export function progressPanel(title, pieces, piece = PIECE) {
+  if (typeof document === "undefined") return { mark() {}, remove() {} };
+  const cols = Math.max(1, ...pieces.map((p) => Math.floor(p.x / piece) + 1));
+  const el = document.createElement("div");
+  el.className = "cadastre-progress";
+  el.innerHTML = `<div class="cp-head"><span class="cp-title"></span><span class="cp-count"></span></div><div class="cp-grid"></div><div class="cp-bar"><i></i></div>`;
+  el.querySelector(".cp-title").textContent = title;
+  const grid = el.querySelector(".cp-grid");
+  grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  const cells = pieces.map((p) => {
+    const c = document.createElement("span");
+    c.style.gridColumn = String(Math.floor(p.x / piece) + 1);
+    c.style.gridRow = String(Math.floor(p.y / piece) + 1);
+    grid.appendChild(c);
+    return c;
+  });
+  const count = el.querySelector(".cp-count"), bar = el.querySelector(".cp-bar i");
+  let done = 0;
+  const show = () => { count.textContent = `${done} / ${pieces.length}`; bar.style.width = `${(100 * done) / pieces.length}%`; };
+  show();
+  document.body.appendChild(el);
+  return {
+    mark(i) {
+      cells[i]?.classList.add("on");
+      done++;
+      show();
+      if (done >= pieces.length) { el.classList.add("done"); setTimeout(() => el.remove(), 900); }
+    },
+    remove() { el.remove(); }
+  };
+}
+
 const SORT_LAYER = 1, SORT = 0, FADE_MS = 250, PARALLEL = 3;
 let state = null;
 
 function teardown() {
   if (!state) return;
   state.cancelled = true;
-  state.note?.remove?.();
+  state.panel?.remove?.();
   if (state.tick) canvas.app?.ticker?.remove(state.tick);
   if (!state.root.destroyed) state.root.destroy({ children: true });
   state = null;
@@ -63,18 +101,15 @@ async function refresh() {
     }
   };
   canvas.app.ticker.add(me.tick);
-  const queue = [...flag.pieces], total = queue.length;
-  let done = 0;
-  const label = () => game.i18n.format("CADASTRE.Progressive.Loading", { done, total });
-  const note = ui.notifications?.info?.(label(), { progress: true });
-  me.note = note;
+  const queue = flag.pieces.map((p, i) => ({ ...p, i }));
+  const panel = progressPanel(game.i18n.localize("CADASTRE.Progressive.Loading"), flag.pieces);
+  me.panel = panel;
   const worker = async () => {
     while (queue.length && !me.cancelled) {
       const p = queue.shift();
       let tex = null;
       try { tex = await load(p.src); } catch (error) { console.warn("Cadastre | morceau non chargé", p.src, error); }
-      done++;
-      note?.update?.({ pct: done / total, message: label() });
+      panel.mark(p.i);
       if (!tex || me.cancelled || root.destroyed) continue;
       const sp = new PIXI.Sprite(tex);
       // Un pixel de plus de chaque côté : pas de fente entre deux morceaux.
@@ -85,8 +120,9 @@ async function refresh() {
   };
   try {
     await Promise.all(Array.from({ length: PARALLEL }, worker));
-  } finally {
-    note?.remove?.();
+  } catch (error) {
+    panel.remove();
+    throw error;
   }
 }
 

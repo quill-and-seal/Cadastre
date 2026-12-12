@@ -483,8 +483,8 @@
       "SunTimeHint": "Time of day in Cadastre scenes, from 5 to 21. Every shadow (trees, objects, walls) turns and stretches live for every player: the sun rises in the east, is south at noon (short shadows towards the top of the map), sets in the west. Macro: game.modules.get(\"cadastre\").api.setSunTime(18)."
     },
     "Progressive": {
-      "Loading": "Loading scene: {done} / {total} pieces",
-      "Saving": "Saving scene: {done} / {total} pieces"
+      "Loading": "Loading scene",
+      "Saving": "Saving scene"
     },
     "Atlas": {
       "Title": "Atlas",
