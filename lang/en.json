@@ -494,7 +494,7 @@
       "ClearCells": "Clear selection",
       "CellsGenerated": "Places generated: {done}. Squares skipped (water or no biome): {skipped}.",
       "Region": {
-        "Scale": "Whole square: {km} km, i.e. {w} × {h} squares of {m} m.",
+        "Scale": "One single scene: the whole {km} km hexagon. Grid of {m} m ({w} × {h} squares).",
         "Generate": "Generate the square's scene",
         "Redo": "Redo the square's scene",
         "Open": "Open the square's scene"
