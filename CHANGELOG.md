@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.26
+
+- **Atlas : scènes de case plus naturelles.** Les forêts s'éclaircissent petit à petit vers les biomes voisins, sans marches d'escalier, avec des clairières ; dans les biomes clairsemés (plaine, lande, savane, bocage), les arbres poussent en bosquets. Tailles d'arbres plus variées. Les zones de biome ont des bords irréguliers, et le sol de fond a des taches d'un sol voisin.
+- **Arbres vus de loin** : les couronnes se fondent en une canopée, avec un liseré sombre sur le seul contour de la forêt, une ombre d'un seul tenant et de grandes taches claires et sombres. L'image pèse aussi moins lourd (environ 1 Mo au lieu de 2 pour une forêt).
+
 ## 0.2.25
 
 - **Atlas : chargement progressif des scènes de case.** La scène s'ouvre tout de suite avec un aperçu flou, puis l'image nette apparaît morceau par morceau, du centre vers les bords, en fondu.

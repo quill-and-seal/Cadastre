@@ -64,18 +64,63 @@ const CROWNS = {
  * d'arbres à charger) : ombre, couronne et reflet, un disque par arbre.
  */
 export function paintRegionTrees(ctx, map, s, { ox = 0, oy = 0 } = {}) {
-  const trees = map.props.map((p) => [p, TREE_BY_TYPE.get(p.type)]).filter(([, d]) => d?.proc)
-    .sort((a, b) => a[0].y - b[0].y);
-  for (const [p, def] of trees) {
-    const r = (def.w * p.k * s) / 2, x = p.x * s - ox, y = p.y * s - oy, pal = CROWNS[def.proc] ?? CROWNS.oak;
-    ctx.fillStyle = "rgba(10,20,10,0.28)";
-    ctx.beginPath(); ctx.arc(x + r * 0.3, y + r * 0.3, r, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = pal[(p.s ?? 0) % 2 ? 0 : 1];
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-    ctx.lineWidth = Math.max(0.5, r * 0.08); ctx.strokeStyle = "rgba(20,30,15,0.55)"; ctx.stroke();
-    ctx.fillStyle = pal[2];
-    ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.42, 0, Math.PI * 2); ctx.fill();
+  // Vue de loin : les couronnes se fondent en une canopée. Peu de tracés (un par couleur) au lieu
+  // d'un dessin par arbre : ombre portée d'un seul tenant, liseré sombre sur le seul contour de la
+  // masse, puis le vert de fond, les touffes et les reflets.
+  const trees = [];
+  for (const p of map.props) {
+    const def = TREE_BY_TYPE.get(p.type);
+    if (!def?.proc) continue;
+    trees.push({ x: p.x * s - ox, y: p.y * s - oy, r: (def.w * p.k * s) / 2, pal: CROWNS[def.proc] ?? CROWNS.oak, v: p.s ?? 0 });
   }
+  if (!trees.length) return;
+  const W = ctx.canvas.width, H = ctx.canvas.height;
+  const discs = (list, f) => {
+    const path = new Path2D();
+    for (const t of list) { const [x, y, r] = f(t); if (r > 0.2) { path.moveTo(x + r, y); path.arc(x, y, r, 0, Math.PI * 2); } }
+    return path;
+  };
+  // Ombre : peinte opaque à part, puis posée une seule fois en transparence (pas de taches plus
+  // sombres là où les ombres se croisent).
+  const sh = document.createElement("canvas"); sh.width = W; sh.height = H;
+  const sx = sh.getContext("2d");
+  sx.fillStyle = "#0a140a"; sx.fill(discs(trees, (t) => [t.x + t.r * 0.45, t.y + t.r * 0.55, t.r * 1.05]));
+  ctx.save(); ctx.globalAlpha = 0.32; ctx.drawImage(sh, 0, 0); ctx.restore();
+  sh.width = sh.height = 0;
+  // La canopée est peinte à part, puis ombrée par grandes taches avant d'être posée.
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const main = ctx;
+  ctx = cv.getContext("2d");
+  // Liseré : disques un peu plus grands, recouverts ensuite ; il ne reste que le contour.
+  ctx.fillStyle = "#14240f"; ctx.fill(discs(trees, (t) => [t.x, t.y, t.r + Math.max(0.8, t.r * 0.12)]));
+  const byPal = new Map();
+  for (const t of trees) { if (!byPal.has(t.pal)) byPal.set(t.pal, []); byPal.get(t.pal).push(t); }
+  for (const [pal, list] of byPal) { ctx.fillStyle = pal[0]; ctx.fill(discs(list, (t) => [t.x, t.y, t.r])); }
+  for (const [pal, list] of byPal) { ctx.fillStyle = pal[1]; ctx.fill(discs(list, (t) => [t.x - t.r * 0.18, t.y - t.r * 0.2, t.r * (t.v % 3 ? 0.7 : 0.55)])); }
+  ctx.globalAlpha = 0.7;
+  for (const [pal, list] of byPal) { ctx.fillStyle = pal[2]; ctx.fill(discs(list.filter((t) => t.v % 2), (t) => [t.x - t.r * 0.38, t.y - t.r * 0.4, t.r * 0.3])); }
+  ctx.globalAlpha = 1;
+  // Grandes taches claires et sombres (houppiers groupés vus de loin), sur la canopée seulement.
+  const rAvg = trees.reduce((sum, t) => sum + t.r, 0) / trees.length, cell = Math.max(4, rAvg * 2.2);
+  const nw = Math.ceil(W / cell) + 1, nh = Math.ceil(H / cell) + 1, lo = document.createElement("canvas");
+  lo.width = nw; lo.height = nh;
+  const lx = lo.getContext("2d"), img = lx.createImageData(nw, nh);
+  let seed = (map.props.length * 2654435761) >>> 0;
+  const rnd = () => ((seed = (Math.imul(seed ^ (seed >>> 15), 2246822519) + 1) >>> 0) / 4294967296);
+  for (let k = 0; k < nw * nh; k++) {
+    const v = rnd() - 0.5, o = k * 4;
+    if (v > 0) { img.data[o] = 190; img.data[o + 1] = 220; img.data[o + 2] = 120; } else { img.data[o] = 6; img.data[o + 1] = 26; img.data[o + 2] = 10; }
+    img.data[o + 3] = Math.round(Math.abs(v) * 2 * (v > 0 ? 80 : 130));
+  }
+  lx.putImageData(img, 0, 0);
+  ctx.globalCompositeOperation = "source-atop";
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.filter = `blur(${Math.round(cell * 0.6)}px)`;
+  ctx.drawImage(lo, 0, 0, nw * cell, nh * cell);
+  ctx.filter = "none";
+  ctx.globalCompositeOperation = "source-over";
+  main.drawImage(cv, 0, 0);
+  cv.width = cv.height = lo.width = lo.height = 0;
 }
 
 const FilePickerCls = () => foundry.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
