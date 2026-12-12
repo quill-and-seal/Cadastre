@@ -24,6 +24,7 @@ import { makeCanvas } from "./tree-paint.js";
 import { TERRAINS, BIOME_SOILS } from "./catalog.js";
 import { loadGroundTile } from "./ground-tiles.js";
 import { GROUND_PPC } from "./ground.js";
+import { pieceGrid, LOW_SIDE } from "./progressive-layer.js";
 import { exportPyramid, vellumActive, fingerprint, changedAreas, PRINT_PPC, TILES_VERSION } from "./pyramid-export.js";
 
 
@@ -293,7 +294,7 @@ export async function exportMap(map, { scene = null, sourceId = null } = {}) {
   // Fond fin découpé en tuiles (Vellum) : seulement s'il apporte plus que le fond habituel.
   let fine = 100;
   try { fine = Number(game.settings.get(MODULE_ID, "backgroundPpc")) || 100; } catch { /* réglage absent */ }
-  let src, tilesFlag = null;
+  let src, tilesFlag = null, progressiveFlag = null;
   if (!region && vellumActive() && fine > scale * 1.2) {
     const key = `${slug(map.name)}-${sourceId ?? scene?.id ?? foundry.utils.randomID()}`;
     // Réexport partiel : empreinte de la carte comparée à celle du dernier export de la scène.
@@ -322,8 +323,39 @@ export async function exportMap(map, { scene = null, sourceId = null } = {}) {
     } finally {
       note?.remove?.();
     }
+  } else if (region) {
+    // Chargement progressif : fond flou minuscule, puis l'image nette en morceaux (progressive-layer.js).
+    const cut = async (sx, sy, sw, sh, dw, dh, quality) => {
+      const c = document.createElement("canvas");
+      c.width = dw; c.height = dh;
+      c.getContext("2d").drawImage(preview, sx, sy, sw, sh, 0, 0, dw, dh);
+      let blob = await new Promise((resolve) => c.toBlob(resolve, "image/webp", quality)), ext = "webp";
+      if (blob?.type !== "image/webp") { blob = await new Promise((resolve) => c.toBlob(resolve, "image/png")); ext = "png"; }
+      c.width = c.height = 0;
+      return { blob, ext };
+    };
+    const iw = preview.width, ih = preview.height, f = Math.min(1, LOW_SIDE / Math.max(iw, ih));
+    const low = await cut(0, 0, iw, ih, Math.max(1, Math.round(iw * f)), Math.max(1, Math.round(ih * f)), 0.7);
+    src = await uploadImage(low.blob, low.ext, map.name, "-flou");
+    const grid = pieceGrid(iw, ih);
+    let sent = 0;
+    const label = () => game.i18n.format("CADASTRE.Progressive.Saving", { done: sent, total: grid.length });
+    const note = ui.notifications?.info?.(label(), { progress: true });
+    let pieces;
+    try {
+      pieces = await Promise.all(grid.map(async (p, i) => {
+        const out = await cut(p.x, p.y, p.w, p.h, p.w, p.h, 0.8);
+        const piece = { ...p, src: await uploadImage(out.blob, out.ext, map.name, `-m${i}`) };
+        sent++;
+        note?.update?.({ pct: sent / grid.length, message: label() });
+        return piece;
+      }));
+    } finally {
+      note?.remove?.();
+    }
+    progressiveFlag = { v: 1, iw, ih, pieces };
   } else {
-    const webp = await new Promise((resolve) => preview.toBlob(resolve, "image/webp", region ? 0.8 : 0.92));
+    const webp = await new Promise((resolve) => preview.toBlob(resolve, "image/webp", 0.92));
     const { blob, ext } = webp?.type === "image/webp" ? { blob: webp, ext: "webp" }
       : { blob: await new Promise((resolve) => preview.toBlob(resolve, "image/png")), ext: "png" };
     src = await uploadImage(blob, ext, map.name);
@@ -388,6 +420,8 @@ export async function exportMap(map, { scene = null, sourceId = null } = {}) {
   // Arbres générés : animés par le calque du module (tree-layer.js).
   if (tilesFlag) await scene.setFlag(MODULE_ID, "tiles", tilesFlag);
   else if (scene.getFlag(MODULE_ID, "tiles")) await scene.unsetFlag(MODULE_ID, "tiles");
+  if (progressiveFlag) await scene.setFlag(MODULE_ID, "progressive", progressiveFlag);
+  else if (scene.getFlag(MODULE_ID, "progressive")) await scene.unsetFlag(MODULE_ID, "progressive");
   if (shadeFlag) await scene.setFlag(MODULE_ID, "shade", shadeFlag);
   else if (scene.getFlag(MODULE_ID, "shade")) await scene.unsetFlag(MODULE_ID, "shade");
   if (treeFlag) await scene.setFlag(MODULE_ID, "trees", treeFlag);

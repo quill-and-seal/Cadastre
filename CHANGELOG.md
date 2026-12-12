@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.25
+
+- **Atlas : chargement progressif des scènes de case.** La scène s'ouvre tout de suite avec un aperçu flou, puis l'image nette apparaît morceau par morceau, du centre vers les bords, en fondu.
+- **Barre de progression** : « Chargement de la scène : 3 / 9 morceaux » pendant l'affichage, et « Enregistrement de la scène » pendant la création.
+
 ## 0.2.24
 
 - **Atlas : scènes de case encore plus légères.** Nouveau réglage **Image d'une scène de case** : Légère (2048 px), Équilibrée (3072 px, par défaut) ou Nette (4096 px). Plus petite, l'image charge plus vite chez les joueurs. Compression un peu plus forte aussi.
