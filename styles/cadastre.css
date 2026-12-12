@@ -439,3 +439,22 @@
 .cad-atlas-new input[type=text] { flex: 1; }
 .cad-atlas-new .cad-atlas-pick { display: flex; gap: 4px; flex: 1; max-width: 260px; }
 .cad-atlas-new .cad-atlas-pick button { flex: none; width: 32px; }
+
+/* Panneau de progression du chargement progressif (scènes de case) : un carré par morceau. */
+.cadastre-progress {
+  position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 1000;
+  min-width: 190px; padding: 10px 12px 9px; border-radius: 8px; pointer-events: none;
+  background: rgba(22, 22, 24, 0.92); border: 1px solid #333; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  color: #ddd; font-size: 12px; transition: opacity 0.6s ease 0.3s;
+}
+.cadastre-progress.done { opacity: 0; }
+.cadastre-progress .cp-head { display: flex; justify-content: space-between; gap: 14px; margin-bottom: 8px; }
+.cadastre-progress .cp-title { color: #8fd694; }
+.cadastre-progress .cp-count { color: #999; font-variant-numeric: tabular-nums; }
+.cadastre-progress .cp-grid { display: grid; gap: 4px; margin: 0 auto 8px; width: max-content; }
+.cadastre-progress .cp-grid span {
+  width: 16px; height: 16px; border-radius: 3px; background: #2b2b2e; transition: background 0.25s, box-shadow 0.25s;
+}
+.cadastre-progress .cp-grid span.on { background: #5cc46e; box-shadow: 0 0 6px rgba(92, 196, 110, 0.6); }
+.cadastre-progress .cp-bar { height: 3px; border-radius: 2px; background: #2b2b2e; overflow: hidden; }
+.cadastre-progress .cp-bar i { display: block; height: 100%; width: 0; background: #5cc46e; transition: width 0.25s; }

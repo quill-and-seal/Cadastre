@@ -261,3 +261,12 @@ test("atlas : fichier des biomes appliqué sans règles", () => {
   assert.equal(ATLAS_IDS[a.layer[0]], "water");
   assert.equal(ATLAS_IDS[a.layer[a.lw - 1]], "desert", "couleur presque exacte : biome le plus proche");
 });
+
+test("chargement progressif : morceaux qui couvrent l'image, du centre vers les bords", async () => {
+  const { pieceGrid } = await import("../scripts/progressive-layer.js");
+  const g = pieceGrid(3072, 2600, 1024);
+  assert.equal(g.length, 9);
+  assert.equal(g.reduce((s, p) => s + p.w * p.h, 0), 3072 * 2600);
+  assert.deepEqual([g[0].x, g[0].y], [1024, 1024]);
+  assert.ok(g.every((p) => p.w <= 1024 && p.h <= 1024 && p.w > 0 && p.h > 0));
+});
