@@ -292,3 +292,18 @@ test("fichier des biomes : un trait de rivière ramifié donne des tracés, pas 
   assert.equal(lines.length, 2);
   assert.ok(lines[0].length >= 2 && lines[1].length >= 2);
 });
+
+test("atlas : rivière peinte au pinceau, une rivière qui coule dans la scène de la case", async () => {
+  const { waterFlag } = await import("../scripts/water.js");
+  const flags = { atlas: { key: "pr", img: [600, 400], caseKm: 5, grid: { type: "hexr", size: 60, x: 0, y: 0 } } };
+  const a = new Atlas({ name: "P", getFlag: (m, k) => flags[k], update: async () => {} });
+  const sx = a.lw / a.img[0], R = ATLAS_IDS.indexOf("river");
+  paintDisc(a.layer, a.lw, a.lh, 200 * sx, 200 * sx, 200 * sx, ATLAS_IDS.indexOf("plains"));
+  for (let x = 100; x <= 300; x += 2) paintDisc(a.layer, a.lw, a.lh, x * sx, 192 * sx, 3 * sx, R);
+  const { i, j } = cellAt(a.grid, 190, 190);
+  const map = a.regionMap(i, j);
+  assert.ok(!map.terrains.water?.length, "pas de lac fermé");
+  const river = map.paths.filter((q) => q.terrain === "water" && q.flow);
+  assert.ok(river.length >= 1, "une rivière tracée");
+  assert.ok(waterFlag(map)?.rivers?.length >= 1, "elle coule");
+});

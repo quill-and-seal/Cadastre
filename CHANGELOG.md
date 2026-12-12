@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.30
+
+- **Atlas : les rivières peintes au pinceau coulent.** Dans la scène d'une case, une rivière peinte devenait une zone d'eau fermée et immobile, large de plusieurs centaines de mètres. Elle devient maintenant une vraie rivière, de la même largeur que les rivières tracées, avec son courant dans la scène complète.
+
 ## 0.2.29
 
 - **Scène complète bien plus rapide.** Les arbres d'une case sont tirés parmi quelques modèles par essence (graine, taille, quart de tour) : une forêt de près de 13 000 arbres n'en dessine plus qu'environ 200, puis les répète. Les arbres gardent aussi plus de finesse, la place dans les pages d'images n'étant plus partagée entre des milliers de dessins.
