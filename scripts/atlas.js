@@ -197,6 +197,9 @@ export function cellVertices(g, i, j) {
  */
 export const REGION_CELLS = 250;
 /** Bosquets de la scène d'une case : essences par biome, et un arbre tous les `step` cases environ. */
+/** Scène de case : nombre de graines par essence et tailles possibles (modèles d'arbres répétés). */
+export const TREE_VARIANTS = 6;
+const TREE_SIZES = [0.6, 0.85, 1.1];
 const REGION_TREES = {
   broadleaf: { kinds: ["oak", "beech", "birch"], step: 1.8 }, conifer: { kinds: ["pine", "spruce"], step: 1.6 },
   taiga: { kinds: ["spruce"], step: 2.6 }, jungle: { kinds: ["oak", "beech", "palm"], step: 1.5 }, marsh: { kinds: ["willow"], step: 6 },
@@ -1155,8 +1158,10 @@ export class Atlas {
         if (rand() > smooth(0.15, 0.75, dens[r * w + c]) * shape) continue;
         if (clear.some((q) => lineDistance(q.pts, px, py).d < q.r)) continue;
         const kind = spec.kinds[Math.floor(rand() * spec.kinds.length)];
-        const size = (0.55 + rand() * 0.75) * (0.8 + 0.4 * n);
-        addProp(map, `${TREE_PREFIX}${kind}`, px, py, Math.round(rand() * 360), (3 / crown[kind]) * size, Math.floor(rand() * 2 ** 20));
+        // Quelques modèles par essence (graine, taille, quart de tour) au lieu d'un arbre unique
+        // chacun : la scène complète ne dessine plus 5000 arbres mais une centaine, puis les répète.
+        const size = TREE_SIZES[Math.min(TREE_SIZES.length - 1, Math.floor(rand() * TREE_SIZES.length * (0.8 + 0.4 * n)))];
+        addProp(map, `${TREE_PREFIX}${kind}`, px, py, 90 * Math.floor(rand() * 4), (3 / crown[kind]) * size, 1 + Math.floor(rand() * TREE_VARIANTS));
       }
     }
     return map;

@@ -31,6 +31,8 @@ import { exportPyramid, vellumActive, fingerprint, changedAreas, PRINT_PPC, TILE
 /** Fond d'une scène de case entière (Atlas) : plus petit, il se charge vite ; une case y fait des dizaines de mètres. */
 export const REGION_TEXTURE = 4096;
 export const REGION_SIDES = [2048, 3072, 4096];
+/** Finesse au plus du fond en tuiles d'une scène de case complète (pixels par case de 20 m et plus). */
+export const REGION_FINE_PPC = 64;
 
 /** Réglage : côté de l'image d'une scène de case (Atlas). Plus petit = chargement plus rapide. */
 export function registerRegionQuality() {
@@ -340,6 +342,9 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
   // Fond fin découpé en tuiles (Vellum) : seulement s'il apporte plus que le fond habituel.
   let fine = 100;
   try { fine = Number(game.settings.get(MODULE_ID, "backgroundPpc")) || 100; } catch { /* réglage absent */ }
+  // Scène de case complète (une case y fait 20 m ou plus) : 300 px par case donneraient des
+  // dizaines de milliers de tuiles pour un détail qu'on ne voit pas à cette échelle.
+  if (map.scale && map.scale > 1.5) fine = Math.min(fine, REGION_FINE_PPC);
   let src, tilesFlag = null, progressiveFlag = null;
   if (!region && vellumActive() && fine > scale * 1.2) {
     const key = `${slug(map.name)}-${sourceId ?? scene?.id ?? foundry.utils.randomID()}`;
