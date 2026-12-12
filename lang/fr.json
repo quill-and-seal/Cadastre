@@ -510,6 +510,8 @@
       "ClearCells": "Vider la sélection",
       "CellsGenerated": "Lieux générés : {done}. Cases passées (eau ou sans biome) : {skipped}.",
       "Region": {
+        "Full": "Scène complète (herbe, arbres, eau animés)",
+        "FullHint": "Tout l'hexagone, grille de 20 m, rendu comme une battlemap : herbe au vent, vrais arbres, eau animée, lucioles. Plus long à créer et à charger que la scène rapide.",
         "Scale": "Une seule scène : tout l'hexagone de {km} km. Grille de {m} m ({w} × {h} carreaux).",
         "Generate": "Générer la scène de la case",
         "Redo": "Refaire la scène de la case",

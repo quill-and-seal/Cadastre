@@ -4,6 +4,7 @@
 
 - **Atlas : formes du fichier des biomes respectées.** Les rivières peintes dans le fichier des biomes deviennent des tracés de rivière (avec leurs bras) quand on applique le fichier ; leurs pixels reprennent le biome des rives. Avant, un trait de rivière devenait dans la scène d'une case un lac large de plus d'un kilomètre.
 - Plus de taches d'un autre sol dans le sol de fond : la scène montre seulement les biomes de la carte.
+- **Scène complète** : nouveau bouton dans le panneau d'une case. Tout l'hexagone (grille de 20 m) rendu comme une battlemap : herbe au vent, vrais arbres, eau animée, lucioles. Plus long à créer et à charger ; la scène rapide reste disponible.
 
 ## 0.2.27
 

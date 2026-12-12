@@ -1163,14 +1163,14 @@ export class Atlas {
   }
 
   /** Crée (ou refait) la scène d'une case entière ; la renvoie. */
-  async generateRegion(i, j) {
+  async generateRegion(i, j, { full = false } = {}) {
     const key = `${i},${j}`, map = this.regionMap(i, j);
     if (isEmpty(map)) throw new Error(t("CADASTRE.Atlas.NoBiome"));
     const old = this.regions[key], entry = (old && game.journal.get(old.entry)) || await createMapEntry(map);
-    const { scene } = await exportMap(map, { sourceId: entry.id, scene: (old && game.scenes.get(old.scene)) || null });
+    const { scene } = await exportMap(map, { sourceId: entry.id, scene: (old && game.scenes.get(old.scene)) || null, full });
     map.sceneId = scene.id;
     await saveMap(entry, map);
-    this.regions[key] = { scene: scene.id, entry: entry.id, m: map.scale };
+    this.regions[key] = { scene: scene.id, entry: entry.id, m: map.scale, ...(full ? { full: true } : {}) };
     await this.save();
     return scene;
   }
@@ -1567,6 +1567,7 @@ export class AtlasApp extends ApplicationV2 {
         <p class="cad-note">${esc(t("CADASTRE.Atlas.Region.Scale", { m, w: size.w, h: size.h, km: a.caseKm }))}</p>
         ${scene ? `<button type="button" data-action="openRegion" data-key="${key}"><i class="fa-solid fa-map"></i> ${esc(t("CADASTRE.Atlas.Region.Open"))}</button>` : ""}
         <button type="button" data-action="generateRegion" data-key="${key}" class="cad-atlas-go" ${this.busy ? "disabled" : ""}><i class="fa-solid fa-draw-polygon"></i> ${esc(t(scene ? "CADASTRE.Atlas.Region.Redo" : "CADASTRE.Atlas.Region.Generate"))}</button>
+        <button type="button" data-action="generateRegion" data-key="${key}" data-full="1" class="cad-atlas-go" ${this.busy ? "disabled" : ""} title="${esc(t("CADASTRE.Atlas.Region.FullHint"))}"><i class="fa-solid fa-tree"></i> ${esc(t("CADASTRE.Atlas.Region.Full"))}</button>
       </div>`;
   }
 
@@ -2177,7 +2178,7 @@ export class AtlasApp extends ApplicationV2 {
     const [i, j] = target.dataset.key.split(",").map(Number);
     this.busy = true; this.render();
     try {
-      const scene = await this.atlas.generateRegion(i, j);
+      const scene = await this.atlas.generateRegion(i, j, { full: target.dataset.full === "1" });
       ui.notifications.info(t("CADASTRE.Atlas.Generated", { name: scene.name }));
       // Préchargée chez tous les joueurs connectés : quand le MJ l'active, l'image est déjà là.
       try { await game.scenes.preload(scene.id, true); } catch (error) { console.warn("Cadastre | préchargement", error); }
