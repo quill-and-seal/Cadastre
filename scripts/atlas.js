@@ -1091,6 +1091,25 @@ export class Atlas {
   }
 
   /**
+   * Rivières peintes au pinceau (pixels « Rivière » du calque) autour d'une case, en tracés (px de
+   * l'image), sans toucher au calque : dans la scène, elles coulent comme les rivières tracées.
+   */
+  paintedRivers(i, j) {
+    const v = cellVertices(this.grid, i, j), sx = this.lw / this.img[0], pad = 4;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let a = 0; a < v.length; a += 2) { x0 = Math.min(x0, v[a]); x1 = Math.max(x1, v[a]); y0 = Math.min(y0, v[a + 1]); y1 = Math.max(y1, v[a + 1]); }
+    const c0 = Math.max(0, Math.floor(x0 * sx) - pad), r0 = Math.max(0, Math.floor(y0 * sx) - pad);
+    const c1 = Math.min(this.lw, Math.ceil(x1 * sx) + pad), r1 = Math.min(this.lh, Math.ceil(y1 * sx) + pad);
+    const w = c1 - c0, h = r1 - r0;
+    if (w <= 0 || h <= 0) return [];
+    const mask = new Uint8Array(w * h);
+    let any = false;
+    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) if (this.layer[(r + r0) * this.lw + c + c0] === RIVER) { mask[r * w + c] = 1; any = true; }
+    if (!any) return [];
+    return riverPaths(mask, w, h, 2).map((line) => ({ kind: "river", pts: line.flatMap(([x, y]) => [(x + c0) / sx, (y + r0) / sx]) }));
+  }
+
+  /**
    * Carte Cadastre d'une case entière, en hexagone, à l'échelle région : les sols des biomes
    * peints, l'eau et les rivières. L'échelle (m par case) suit la taille des cases de l'atlas.
    */
@@ -1105,7 +1124,9 @@ export class Atlas {
       const code = codes[r * w + c];
       let e = c + 1;
       while (e < w && codes[r * w + e] === code) e++;
-      const terrain = code === 1 || code === RIVER ? "water" : code && code !== 255 ? BIOME_BY_ID.get(ATLAS_IDS[code])?.soil : null;
+      // Pixels « Rivière » peints : pas de zone d'eau (un lac fermé et immobile) mais une rivière
+      // qui coule, tracée plus bas ; le sol de fond les recouvre.
+      const terrain = code === 1 ? "water" : code === RIVER ? null : code && code !== 255 ? BIOME_BY_ID.get(ATLAS_IDS[code])?.soil : null;
       if (terrain) { if (!rects.has(terrain)) rects.set(terrain, []); rects.get(terrain).push([c, r, e, r, e, r + 1, c, r + 1]); }
       c = e;
     }
@@ -1125,7 +1146,7 @@ export class Atlas {
     }
     // Rivières et routes tracées : chemins de la scène, coupés au contour de la case.
     const { x0, y0, k: kp } = this.regionSamples(i, j, n, true), clear = [];
-    for (const l of this.lines) {
+    for (const l of [...this.lines, ...this.paintedRivers(i, j)]) {
       const spec = LINE_KINDS[l.kind], sm = smoothLine(l.pts);
       const pts = [];
       for (let q = 0; q + 1 < sm.length; q += 2) pts.push([(sm[q] - x0) / kp, (sm[q + 1] - y0) / kp]);
