@@ -4,6 +4,7 @@
  */
 
 import { WAR_PROPS } from "./war-props.js";
+import { HARBOR_PROPS } from "./harbor-props.js";
 
 /** Générateur pseudo-aléatoire déterministe : les motifs sont identiques à chaque rendu. */
 export function mulberry32(seed) {
@@ -344,6 +345,6 @@ export const PROPS = [
   }
 ];
 
-PROPS.push(...WAR_PROPS);
+PROPS.push(...WAR_PROPS, ...HARBOR_PROPS);
 
 export const PROP_BY_ID = new Map(PROPS.map((p) => [p.id, p]));

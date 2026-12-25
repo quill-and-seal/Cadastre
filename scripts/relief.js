@@ -364,7 +364,7 @@ export function buildRelief(map, { detail = 1, grain = null, masks = null, shade
   // Ce qui est posé, dans l'ordre où c'est dessiné. Les gravats et les planches épousent le sol ;
   // un objet d'une pièce garde son niveau.
   const ground = h.slice(), stamp = (svg, at, b = ground) => stampSVG(rl, svg, { at, base: b, mats: NAMED });
-  const draw = (p, def, b) => stamp(propArt(def, String, p.s), matrixOf(`translate(${p.x} ${p.y}) rotate(${p.a ?? 0}) scale(${p.k ?? 1}) translate(${-def.w / 2} ${-def.h / 2})`), b);
+  const draw = (p, def, b) => stamp(propArt(def, String, p.s, !!p.hurt, p.a), matrixOf(`translate(${p.x} ${p.y}) rotate(${p.a ?? 0}) scale(${p.k ?? 1}) translate(${-def.w / 2} ${-def.h / 2})`), b);
   const props = (map.props ?? []).map((p) => [p, propDef(map, p.type)]).filter(([, def]) => def);
   for (const [p, def] of props) if (def.flat && PROP_BY_ID.has(p.type)) draw(p, def);
   if (F.length) stamp(renderTrenches(map));
@@ -374,7 +374,7 @@ export function buildRelief(map, { detail = 1, grain = null, masks = null, shade
     if (def.flat || (shade && def.tree)) continue;
     const i = cellAt(rl, p.x, p.y), level = i < 0 ? 0 : ground[i];
     if (def.proc) plant(rl, p, def, ground);
-    else if (def.make && !def.war) continue;
+    else if (def.make && !def.war && !def.harbor) continue;
     else if (PROP_BY_ID.has(p.type)) draw(p, def, p.type === "ladder" ? ground : level);
     else if (masks?.has(p.type)) pasted(rl, p, def, level, masks.get(p.type));
     else { const up = propHeight(def, p); if (up) fillRings(rl, propRings(map, p), (k) => { h[k] = Math.max(h[k], level + up); m[k] = MAT.WOOD; }); }
