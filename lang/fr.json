@@ -508,7 +508,30 @@
         "3": "Marquée (par défaut)"
       },
       "SunTime": "Heure du soleil",
-      "SunTimeHint": "Heure du jour dans les scènes de Cadastre, de 5 h à 21 h. Toutes les ombres (arbres, objets, murs) tournent et s'allongent en direct, chez tous les joueurs : le soleil se lève à l'est, passe au sud à midi (ombres courtes vers le haut de la carte), se couche à l'ouest. Macro : game.modules.get(\"cadastre\").api.setSunTime(18)."
+      "SunTimeHint": "Heure du jour dans les scènes de Cadastre, de 5 h à 21 h. Toutes les ombres (arbres, objets, murs) tournent et s'allongent en direct, chez tous les joueurs : le soleil se lève à l'est, passe au sud à midi (ombres courtes vers le haut de la carte), se couche à l'ouest. Macro : game.modules.get(\"cadastre\").api.setSunTime(18).",
+      "liquidLevel": "Sang et liquides",
+      "liquidLevelHint": "Dans toutes les scènes : flaques, gouttes, empreintes, eau troublée. Réglage propre à chaque joueur.",
+      "liquidLevels": {
+        "0": "Aucun (rien n'est affiché)",
+        "1": "Sans giclures animées",
+        "2": "Complet"
+      },
+      "liquidDry": "Séchage du sang (minutes)",
+      "liquidDryHint": "Temps réel pour qu'une flaque de sang sèche : elle fige, brunit par les bords puis se craquelle. Faire passer du temps dans le monde (repos, voyage) la sèche d'autant.",
+      "bloodAmount": "Quantité de sang",
+      "bloodAmountHint": "Pour toute la table. « Aucun » : les jetons ne saignent pas ; les autres liquides restent disponibles.",
+      "bloodAmounts": {
+        "0": "Aucun",
+        "0_5": "Discret",
+        "1": "Réaliste",
+        "1_8": "Excessif"
+      },
+      "bloodAuto": "Saignement automatique",
+      "bloodAutoHint": "Le sang suit les points de vie : giclure à chaque perte, saignement sous la moitié, flaque à zéro. Décoché : seulement avec le bouton goutte du jeton.",
+      "bloodPath": "Attribut des points de vie",
+      "bloodPathHint": "Laisse vide pour la détection automatique. Sinon le chemin dans la fiche, par exemple system.attributes.hp.",
+      "bloodCounter": "Cet attribut compte les blessures",
+      "bloodCounterHint": "À cocher si la valeur monte quand on est blessé, comme les marqueurs de sang de Trench Crusade (6 au plus si la fiche ne donne pas de maximum)."
     },
     "Progressive": {
       "Loading": "Chargement de la scène",
@@ -778,6 +801,40 @@
       "Table": "Table de Trench Crusade",
       "TableOn": "48 × 48, 1 case = 1 pouce",
       "TableOff": "Revenir à 1 case = 1,5 m"
+    },
+    "Blood": {
+      "Panel": "Liquides",
+      "Close": "Fermer",
+      "Pour": "Verser",
+      "Sponge": "Éponger",
+      "Liquid": "Liquide",
+      "Quantity": "Quantité",
+      "PanelHint": "Clique sur la scène. Le liquide suit le relief : il descend dans les creux, le sol en boit, l'eau l'emporte.",
+      "Relief": "Voir le relief",
+      "CleanAll": "Tout nettoyer",
+      "CleanAllConfirm": "Retirer tout le sang et tous les liquides versés de cette scène ?",
+      "NoScene": "Pas de liquides dans cette scène.",
+      "Hud": "Sang",
+      "scratch": "Égratignure",
+      "wound": "Blessure",
+      "grave": "Blessure grave",
+      "death": "Mort",
+      "stop": "Arrêter le saignement",
+      "wipe": "Nettoyer autour",
+      "Kind": "Son sang",
+      "Auto": "D'après sa fiche",
+      "Liquids": {
+        "blood": "Sang",
+        "black": "Sang noir",
+        "green": "Sang vert",
+        "blue": "Sang bleu",
+        "gold": "Ichor doré",
+        "none": "Ne saigne pas",
+        "water": "Eau",
+        "oil": "Huile",
+        "mud": "Boue",
+        "acid": "Acide"
+      }
     }
   }
 }

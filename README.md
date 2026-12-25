@@ -134,6 +134,18 @@ Dalles, plancher, pavés, roche et falaises ne bougent pas. Le calque redessine 
 
 Le réglage **Herbe : rendu** permet de revenir à l'herbe d'avant les optimisations (**Comme en 0.1.8** : brins en rectangles, vent calculé pour chaque brin, tous les brins dessinés même de loin). Plus lourd ; il vaut aussi pour l'éditeur (à rouvrir) et l'image exportée.
 
+## Sang et liquides
+
+À l'export, la carte donne à la scène son **relief** : la profondeur de chaque point (tranchées, cratères, lits d'eau, berges, falaises, murs, objets) et la matière du sol. Tous les liquides coulent dessus. Une carte exportée avant la 0.2.32 est à réexporter ; sinon la scène a un sol plat, barré par ses murs.
+
+- **Au sol** : une flaque s'étale, descend les pentes, remplit les creux, s'arrête aux murs. Elle reste en surface sur la pierre et le bois, la terre et le sable la boivent, la neige s'en imbibe autour, l'herbe la cache en partie.
+- **Dans l'eau** : le sang se dissout en un nuage qui part avec le courant et se dilue. Il apparaît quand un jeton qui saigne traverse l'eau, ou quand une flaque coule d'une berge.
+- **Jetons** : le sang suit leurs points de vie (giclure à chaque perte, gouttes sous la moitié, flaque à zéro). Le bouton goutte du jeton blesse à la main, arrête le saignement, nettoie autour, et choisit la couleur de son sang. Les créatures artificielles et les élémentaires ne saignent pas (types de D&D 5 et Pathfinder 2).
+- **Outil Liquides** (goutte, dans les outils des jetons, MJ seulement) : verser sang, eau, huile, boue ou acide, éponger, tout nettoyer, voir le relief.
+- **Séchage** : le sang fige en quelques minutes, puis brunit et se craquelle (30 minutes réelles par défaut). Le temps qu'on fait passer dans le monde compte aussi.
+
+Si tes jetons ne saignent pas tout seuls, indique l'attribut de leurs points de vie dans les réglages. Pour une fiche qui compte des marqueurs de sang (Trench Crusade), indique cet attribut et coche **Cet attribut compte les blessures**.
+
 ## Atlas
 
 Bouton **Atlas** dans la liste des cartes. Il ouvre une grande fenêtre, comme l'éditeur : **Nouvel atlas** demande un nom, l'image de ta carte monde (choisie ou envoyée depuis ton ordinateur) et la forme de la grille (hexagones pointe ou côté en haut, carrés). La grille se règle sur l'image : **Mesurer une distance connue** (clique les deux bouts de la barre d'échelle ou de deux villes, dis combien de km elle fait), **taille d'une case** en km (par exemple 5) ou en px, **décalage** au clavier ou à la souris. Molette : zoom ; clic droit ou molette enfoncée : déplacer la vue.
@@ -280,6 +292,9 @@ await cadastre.library.add(["assets/pack/Barrel_1x1.webp"], { ppc: 200 });
 await cadastre.library.importFolder("assets/pack", { kind: "prop" });
 cadastre.renderSVG(map, { scale }); // rendu SVG d'une carte
 await cadastre.exportMap(map, { scene }); // export (scene : scène à mettre à jour)
+cadastre.wound(token, 0.4);        // blesse un jeton (gravité 0 à 1 ; { dead: true } : il s'effondre)
+cadastre.stopBleeding(token);      // arrête son saignement
+cadastre.pour("blood", x, y, 1.5); // verse un liquide en un point de la scène (pixels)
 cadastre.model;                    // fonctions du modèle de carte
 ```
 
