@@ -223,3 +223,29 @@ test("biomes : paysages agricoles — parcelles, rangs, chemins, haies", async (
   B.applyBiome(bocage, "bocage", mulberry32(4));
   assert.ok(bocage.props.filter((p) => p.type === "tree-bush").length > 80, "des haies");
 });
+
+test("biomes : sentier de forêt — grands troncs écartés, feuilles et racines dessus, retirées si on y peint de l'eau", async () => {
+  const B = await import("../scripts/biomes.js"), M = await import("../scripts/model.js");
+  for (const id of ["broadleaf", "conifer", "jungle"]) {
+    const map = M.createMap({ width: 40, height: 30 });
+    M.addPath(map, [{ x: 20, y: 0 }, { x: 20, y: 30 }], { width: 2.4, terrain: "dirt" });
+    B.applyBiome(map, id, mulberry32(5));
+    const on = map.props.filter((p) => Math.abs(p.x - 20) < 1.1);
+    assert.ok(on.length > 5, `${id} : ${on.length} sur le sentier`);
+    assert.ok(on.every((p) => ["tree-leaffall", "tree-roots"].includes(p.type)), id);
+    const { TREE_BY_TYPE } = await import("../scripts/trees.js");
+    assert.ok(map.props.every((p) => !TREE_BY_TYPE.get(p.type)?.canopy || Math.abs(p.x - 20) > 2.6), `${id} : troncs écartés`);
+    B.pruneBiome(map);
+    assert.equal(map.props.filter((p) => Math.abs(p.x - 20) < 1.1).length, on.length, "retoucher la carte ne vide pas le sentier");
+    const before = M.normalizeMap(JSON.parse(JSON.stringify(map)));
+    M.paintArea(map, rectRings(10, 10, 30, 20), "water");
+    B.pruneBiome(map, before);
+    assert.ok(!map.props.some((p) => p.b && p.x > 10 && p.x < 30 && p.y > 10 && p.y < 20), `${id} : rien sur l'eau`);
+  }
+});
+
+test("plantes : ce qui pousse au ras du sol passe sous le reste", async () => {
+  const { TREE_BY_TYPE, plantOrder } = await import("../scripts/trees.js");
+  const at = (id, k = 1) => plantOrder(TREE_BY_TYPE.get(`tree-${id}`), k);
+  assert.ok(at("roots", 1.5) < at("mushrooms", 0.5) && at("undergrowth") < at("fern") && at("fern") < at("oak"));
+});

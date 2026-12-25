@@ -20,13 +20,13 @@ export const SHADOW_SHIFT = [0.147, 0.193];
  * intensité est appliquée à l'affichage (réglage « Intensité des ombres »). Aperçu de l'éditeur :
  * intensité par défaut.
  */
-const SHADOW_BODY = 0.92, SHADOW_FOOT = 0.4;
+const SHADOW_BODY = 0.62, SHADOW_FOOT = 0.25;
 export const SHADOW_DEFAULT = 1;
 /**
  * Teinte des ombres : un bleu-vert très sombre plutôt que du noir. Sous un ciel bleu, une ombre
  * sur l'herbe au soleil est froide : elle se lit comme une ombre, pas comme un sol plus foncé.
  */
-const SHADOW_COLOR = "rgb(5,14,28)";
+const SHADOW_COLOR = "rgb(16,14,18)";
 /** Marge autour de la couronne, en cases : les feuilles qui dépassent et le balancement au vent. */
 export const SPRITE_MARGIN = 0.45;
 
@@ -230,7 +230,7 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
   /* Bois et feuilles, triés par hauteur. */
   const items = [];
   for (const g of tree.segs) items.push({ z: Math.min(g.a[2], g.b[2]) - 0.001, g });
-  for (const l of leaves) items.push({ z: l.p[2], l });
+  for (const l of leaves) items.push({ z: l.z ?? l.p[2], l });
   items.sort((a, b) => a.z - b.z);
 
   // Forme d'un morceau de bois : trapèze qui s'affine, arrondi aux deux bouts.
@@ -444,6 +444,20 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
     if (l.moss) {
       // Coussin de mousse : petits points serrés, plus clairs au sommet.
       const lr = mulberry32((l.seed * 4294967296) >>> 0), rr = Math.max(1, Lp / 2);
+      if (rr > 4) {
+        // Assez grand pour se lire : un coussin au bord festonné, cerné d'encre, bombé vers la lumière.
+        const n = 9 + Math.floor(rr / 3), pad = new Path2D(), at = (a) => rr * (0.82 + 0.16 * Math.sin(a * 3 + l.seed * 40) + 0.08 * Math.sin(a * 5 + l.seed * 90));
+        for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2, q = at(a), e = rr * (0.18 + lr() * 0.12); pad.moveTo(x + Math.cos(a) * q * 0.85 + e, y + Math.sin(a) * q * 0.85); pad.arc(x + Math.cos(a) * q * 0.85, y + Math.sin(a) * q * 0.85, e, 0, Math.PI * 2); }
+        const heart = new Path2D(); for (let k = 0; k <= 24; k++) { const a = (k / 24) * Math.PI * 2, q = at(a) * 0.9; k ? heart.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q) : heart.moveTo(x + q, y); }
+        ctx.strokeStyle = "rgba(24,34,14,0.8)"; ctx.lineWidth = Math.max(1, rr * 0.07); ctx.stroke(pad);
+        ctx.fillStyle = "#46601f"; ctx.fill(pad); ctx.fill(heart);
+        for (let k = 0; k < 60; k++) {
+          const a = lr() * Math.PI * 2, d = Math.sqrt(lr()), q = at(a) * d * 0.95, lit = 0.5 - 0.5 * d * (Math.cos(a) * 0.62 + Math.sin(a) * 0.78);
+          ctx.fillStyle = rgb(mix([58, 80, 26], [176, 190, 82], Math.min(1, lit * 0.8 + (lr() - 0.4) * 0.4)), 0.85);
+          ctx.beginPath(); ctx.arc(x + Math.cos(a) * q, y + Math.sin(a) * q, Math.max(0.6, rr * (0.035 + lr() * 0.055)), 0, Math.PI * 2); ctx.fill();
+        }
+        continue;
+      }
       for (let k = 0; k < 18; k++) {
         const a = lr() * Math.PI * 2, d = rr * Math.sqrt(lr());
         ctx.fillStyle = rgb(mix(hex(["#2a5a1c", "#4a8a2c", "#7ab446"][Math.floor(lr() * 3)]), [0, 0, 0], d / rr * 0.3), 0.9);
@@ -655,7 +669,12 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
       // Touffe de 5 aiguilles.
       const lr = mulberry32((l.seed * 4294967296) >>> 0);
       const tip = Math.min(1, Math.hypot(l.p[0], l.p[1]) / tree.R);
-      const base = mix(mix(cDark, cLight, Math.min(1, 0.05 + h * 0.55 + tip * 0.2)), l.shade > 0.5 ? cLight : cDark, Math.abs(l.shade - 0.5) * 0.7);
+      let base = mix(mix(cDark, cLight, Math.min(1, 0.05 + h * 0.55 + tip * 0.2)), l.shade > 0.5 ? cLight : cDark, Math.abs(l.shade - 0.5) * 0.7);
+      // Résineux : les branches tournées vers le soleil sont claires, celles de l'autre côté sombres.
+      if (sp.form === "conifer") {
+        const sun = -((l.p[0] / tree.R + Math.cos(l.ang) * 0.4) * 0.62 + (l.p[1] / tree.R + Math.sin(l.ang) * 0.4) * 0.78);
+        base = sun > 0 ? mix(base, cLight, Math.min(0.75, sun * 0.8)) : mix(base, mix(cDark, [6, 14, 14], 0.5), Math.min(0.85, -sun * 1.1));
+      }
       const ends = [];
       for (let k = 0; k < 5; k++) { const a = l.ang + (lr() - 0.5) * 1.3, d = Lp * (0.7 + lr() * 0.3); ends.push([x + Math.cos(a) * d, y + Math.sin(a) * d]); }
       ctx.strokeStyle = INK_A; ctx.lineWidth = Math.max(1.1, Lp * 0.06);
@@ -675,7 +694,9 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
     // Palette propre à la feuille (liane) ou celle de l'arbre.
     const [cD, cM, cL] = l.pal ? palOf(l.pal, tone) : [cDark, cMid, cLight];
     let base = mix(cD, cM, Math.min(1, 0.05 + h));
-    base = mix(base, l.shade > 0.5 ? cL : cD, Math.abs(l.shade - 0.5) * 0.4);
+    // Houppier : la place de la feuille sur sa touffe règle sa lumière (tree-gen.js, domes).
+    if (l.vol !== undefined) base = l.vol > 0 ? mix(cM, cL, l.vol * 0.85) : mix(cM, mix(cD, [8, 16, 14], 0.35), Math.min(1, -l.vol * 1.25));
+    base = mix(base, l.shade > 0.5 ? cL : cD, Math.abs(l.shade - 0.5) * (l.vol === undefined ? 0.4 : 0.28));
     const litTop = sa * LIGHT[0] - ca * LIGHT[1] > 0;
     const big = Lp >= 10;
     if (big && off) { const p0 = W(-off, 0), p1 = W(0, 0); ctx.strokeStyle = INK; ctx.lineWidth = Math.max(0.8, Lp * 0.035); ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); }

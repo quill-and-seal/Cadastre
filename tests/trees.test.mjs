@@ -65,7 +65,7 @@ test("arbre généré : même graine, même arbre ; la couronne a le rayon deman
 });
 
 test("arbre généré : la rotation tourne l'arbre sans le changer", () => {
-  const a = buildTree("oak", 9, 2, { detail: 0.3 }), b = buildTree("oak", 9, 2, { detail: 0.3, rotation: 90 });
+  const a = buildTree("oak", 9, 2, { detail: 0.3, cull: false }), b = buildTree("oak", 9, 2, { detail: 0.3, rotation: 90, cull: false });
   const [x, y] = a.leaves[50].p, [bx, by] = b.leaves[50].p;
   assert.ok(Math.abs(bx + y) < 1e-9 && Math.abs(by - x) < 1e-9);
 });

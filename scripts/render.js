@@ -10,7 +10,7 @@ import { wallPoints, doorEnds } from "./model.js";
 import { flattenNodes } from "./curves.js";
 import * as poly from "./poly.js";
 import { isAssetKey } from "./library.js";
-import { TREE_BY_TYPE } from "./trees.js";
+import { TREE_BY_TYPE, plantOrder } from "./trees.js";
 import { cutIntervals, polylineLength } from "./curves.js";
 import { finishGround, finishMarks, finishTop, renderSea, renderRoofs, effectDefs } from "./finish/index.js";
 import { WORKS, outerSide } from "./finish/works.js";
@@ -479,7 +479,7 @@ export function renderProps(map, prefix = "cad", resolve = defaultResolve, { tre
     run = "";
   };
   // Les plantes générées, des plus petites aux plus grandes : le sous-bois reste sous les arbres.
-  const size = (p) => (TREE_BY_TYPE.get(p.type)?.w ?? 0) * p.k;
+  const size = (p) => plantOrder(TREE_BY_TYPE.get(p.type), p.k);
   const isProc = (p) => !!TREE_BY_TYPE.get(p.type)?.proc;
   const ordered = [...map.props.filter((p) => !isProc(p)), ...map.props.filter(isProc).sort((a, b) => size(a) - size(b))];
   for (const p of ordered) {

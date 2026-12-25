@@ -4,7 +4,7 @@
  * tree-layer.js fait pivoter au vent ; son ombre est rangée dans des pages à part, posées par le
  * même calque entre l'herbe et les arbres.
  */
-import { TREE_BY_TYPE, treeRadius } from "./trees.js";
+import { TREE_BY_TYPE, plantOrder, treeRadius } from "./trees.js";
 import { treeSprites } from "./tree-sprites.js";
 import { makeCanvas } from "./tree-paint.js";
 
@@ -76,7 +76,7 @@ export async function packTrees(map, ppc, { sun = 1, onProgress = null } = {}) {
   const sppc = out.shadowPpc = Math.max(24, Math.min(SHADOW_PPC, Math.round(ppc * 0.7)));
   // Plantes identiques (mêmes essence, graine, taille et orientation : les variantes du
   // sous-bois) : dessinées une seule fois, et leurs morceaux partagés dans les pages.
-  const groups = new Map();
+  const groups = new Map(), order = [];
   for (const p of props) {
     const def = TREE_BY_TYPE.get(p.type);
     const radius = treeRadius(def, p.k);
@@ -115,11 +115,11 @@ export async function packTrees(map, ppc, { sun = 1, onProgress = null } = {}) {
       z: [Math.round((r.zlo ?? 0) * 100) / 100, Math.round((r.zhi ?? 0) * 100) / 100] });
     for (const { p, spin } of same) {
       // spin : rotation appliquée à l'affichage (petites plantes).
-      out.items.push({ x: p.x, y: p.y, m, spin, radius: req.radius });
+      order.push({ o: plantOrder(TREE_BY_TYPE.get(p.type), p.k), item: { x: p.x, y: p.y, m, spin, radius: req.radius } });
       onProgress?.(++done);
     }
   }));
   // Dans la scène, les plus petites plantes sont posées d'abord : le sous-bois reste sous les arbres.
-  out.items.sort((a, b) => a.radius - b.radius);
+  out.items = order.sort((a, b) => a.o - b.o).map((q) => q.item);
   return out;
 }

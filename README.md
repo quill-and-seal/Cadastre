@@ -208,9 +208,9 @@ L'**outil Biome** (touche B) fait de toute la carte un biome : choisis-le puis *
 
 | Biome | Sol | Végétation |
 |---|---|---|
-| Forêt de feuillus | Litière de forêt | Chênes, hêtres, bouleaux, buissons, fougères, souches, champignons |
-| Forêt de conifères | Aiguilles et mousse | Sapins, épicéas, myrtilles, fougères, souches, champignons |
-| Jungle | Sol de jungle | Fromagers géants (couronne en plateaux), arbres de canopée (un sur trois porte des lianes), palmiers, fougères arborescentes, bananiers, héliconias et hibiscus dans les trouées, monsteras et fougères à l'ombre, chablis |
+| Forêt de feuillus | Litière de forêt | Chênes, hêtres, bouleaux, buissons, tapis du sous-bois fleuri, fougères, racines nues, rochers moussus, feuilles tombées, souches, champignons |
+| Forêt de conifères | Aiguilles et mousse | Sapins, épicéas, myrtilles, sous-bois, fougères, racines nues, rochers moussus, souches, champignons |
+| Jungle | Sol de jungle | Fromagers géants (couronne en plateaux), arbres de canopée (un sur trois porte des lianes), palmiers, fougères arborescentes, bananiers, héliconias et hibiscus dans les trouées, tapis du sous-bois, lianes et racines au sol, rochers moussus, monsteras et fougères à l'ombre, chablis |
 | Plaine, prairie | Herbe (qui ondule au vent) | Grands chênes isolés, buissons d'aubépine en bosquets, touffes d'herbe haute, taches de fleurs des champs (coquelicots, bleuets, marguerites, boutons d'or, centaurées), rares rochers |
 | Collines, lande | Lande (tourbe, bruyère, herbe sèche) | Bruyère en nappes, ajoncs en fleurs, genévriers, touffes d'herbe, affleurements rocheux en groupes, bouleaux et pins isolés |
 | Montagne | Éboulis (gravier, dalles, lichens) | Blocs de toutes tailles, éboulis, pins rabougris, genévriers, touffes d'herbe et fleurs alpines |
@@ -228,6 +228,8 @@ L'**outil Biome** (touche B) fait de toute la carte un biome : choisis-le puis *
 | Marais | Vase | Chenaux, étangs et îlots, courants lents le long des grands chenaux, nénuphars, joncs, massettes, roseaux, saules têtards, bois mort (chicots, genoux de cyprès, troncs couchés), ponts de planches, lucioles (celles d'Ember s'il est actif) |
 
 Dans la scène, la couronne d'un grand arbre s'efface au-dessus d'un jeton (comme un toit), pour qu'on voie ce qui se passe dessous.
+
+En forêt et dans la jungle, un **chemin de terre** tracé avant d'appliquer le biome reste lisible : les grands troncs s'en écartent, et des feuilles tombées et des racines viennent sur ses bords.
 
 Les sols de forêt sont peints élément par élément à taille réelle (feuilles mortes, brindilles, glands, mousse, aiguilles, pommes de pin…) ; leur tuile est calculée à la première utilisation.
 

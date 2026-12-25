@@ -232,6 +232,9 @@ function plant(rl, p, def, ground) {
     } else if (l.cap) raise(rl, x - l.L, y - l.L, x + l.L, y + l.L, (u, v) => { const d = Math.hypot(u - x, v - y) / (l.L / 2); return d >= 1 ? -Infinity : base + l.p[2] + (l.L / 2) * Math.sqrt(1 - d * d); }, MAT.WOOD);
   }
   if (w < 0.03 || tree.leaves?.some((l) => l.stone || l.cap)) return;
+  // Racines nues et lianes : posées au sol ; feuilles et tapis : trop bas pour compter.
+  if (sp.form === "roots" || sp.form === "liana") { for (const g of tree.segs) if (g.w > 0.25) limb(rl, at(g.a), at(g.b), w * g.w, w * g.w2, 0, 0, base); return; }
+  if (sp.form === "cover" || sp.form === "fall") return;
   if (sp.form === "log") { for (const g of tree.segs) limb(rl, at(g.a), at(g.b), w * g.w, w * g.w2, w * g.w * 0.6, w * g.w2 * 0.6, base); return; }
   if (sp.form === "stump") {
     for (const g of tree.segs) limb(rl, at(g.a), at(g.b), w * g.w, w * g.w2, 0, 0, base);

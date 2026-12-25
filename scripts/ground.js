@@ -132,7 +132,7 @@ export function paintGround(kind, ppc = GROUND_PPC, seed = 1) {
       for (let i = 0; i < n * (pass ? tuft : 0.35); i++) {
         const [px, py] = rand2(), m = fbm(px, py, scale, s) + (r() - 0.5) * 0.04;
         if (m < th) continue;
-        const k = Math.min(1, (m - th) / 0.08);
+        const k = Math.min(1, (m - th) / 0.16);
         if (r() > 0.25 + 0.75 * k) continue;
         if (pass === 0) {
           const rad = base * M * (0.6 + r());
@@ -236,10 +236,10 @@ export function paintGround(kind, ppc = GROUND_PPC, seed = 1) {
     soilBase("#2e2014", "#4c3420", 3, 0.15);
     crumbs(area * 900, ["#5a3e26", "#3a2818", "#6b4c2e", "#241810"], 0.004);
     // Litière : couches profondes (feuilles brunies, rongées) puis feuilles fraîches dessus.
-    const deep = ["#4a2e18", "#5a3820", "#3e2814", "#634228"], fresh = ["#9a5a22", "#b06a2a", "#8a4a1c", "#c48a3a", "#a87a3c", "#7d6a2a", "#b8963e"];
-    const kinds = [["oak", 0.11], ["beech", 0.075], ["birch", 0.05]];
+    const deep = ["#4a2e18", "#5a3820", "#3e2814", "#634228"], fresh = ["#7e4c24", "#8e5a2a", "#6e401e", "#9c7236", "#8a6838", "#6a5c2a", "#8f7a3a"];
+    const kinds = [["oak", 0.17], ["beech", 0.12], ["birch", 0.08]];
     for (let layer = 0; layer < 3; layer++) {
-      scatter(area * [260, 220, 150][layer], 0.1, (qx, qy, rr) => {
+      scatter(area * [170, 130, 60][layer], 0.1, (qx, qy, rr) => {
         const [k, m] = pick(kinds, rr);
         const col = jitter(hex(layer < 2 ? pick(deep, rr) : pick(fresh, rr)), 0.12, rr);
         deadLeaf(qx, qy, k, m * (0.8 + rr() * 0.4), layer === 0 ? mix(col, [40, 30, 20], 0.35) : col, layer === 0 ? rr() : rr() * 0.6, layer === 0 ? 0.85 : 1, rr);
@@ -249,9 +249,9 @@ export function paintGround(kind, ppc = GROUND_PPC, seed = 1) {
     scatter(area * 1.2, 0.06, (qx, qy, rr) => bark(qx, qy, rr));
     scatter(area * 5, 0.03, (qx, qy, rr) => (rr() < 0.55 ? acorn : beechnut)(qx, qy, rr));
     scatter(area * 0.8, 0.08, (qx, qy, rr) => pebble(qx, qy, 0.02 + rr() * 0.05, rr));
-    mossField(0.63, 40, ["#1a2a0e", "#2f4e18", "#5a7e2a", "#8aa83e"], ppc * 1.3, area * 9000, 0.012, 1);
+    mossField(0.53, 40, ["#1a2a0e", "#2f4e18", "#5a7e2a", "#8aa83e"], ppc * 1.3, area * 9000, 0.012, 1);
     // Quelques feuilles tombées depuis, par-dessus la mousse.
-    scatter(area * 60, 0.1, (qx, qy, rr) => { const [k, m] = pick(kinds, rr); deadLeaf(qx, qy, k, m * (0.8 + rr() * 0.4), jitter(hex(pick(fresh, rr)), 0.12, rr), rr() * 0.4, 1, rr); });
+    scatter(area * 22, 0.1, (qx, qy, rr) => { const [k, m] = pick(kinds, rr); deadLeaf(qx, qy, k, m * (0.8 + rr() * 0.4), jitter(hex(pick(fresh, rr)), 0.12, rr), rr() * 0.4, 1, rr); });
     scatter(area * 0.6, 0.4, (qx, qy, rr) => twig(qx, qy, 0.15 + rr() * 0.35, jitter(hex("#4e3620"), 0.15, rr), 2, rr));
     scatter(area * 2, 0.03, (qx, qy, rr) => (rr() < 0.55 ? acorn : beechnut)(qx, qy, rr));
     scatter(area * 6, 0.04, (qx, qy, rr) => sprout(qx, qy, pick(["#4a8a34", "#3d7a2c", "#5e9a3c"], rr), rr), (px, py) => fbm(px, py, ppc * 0.9, 50) > 0.55);
@@ -275,9 +275,9 @@ export function paintGround(kind, ppc = GROUND_PPC, seed = 1) {
     scatter(area * 0.35, 1.2, (qx, qy, rr) => twig(qx, qy, 0.8 + rr() * 1.2, jitter(hex("#4a3424"), 0.15, rr), 3, rr));
     scatter(area * 1.5, 0.4, (qx, qy, rr) => twig(qx, qy, 0.15 + rr() * 0.3, jitter(hex("#3e2a1a"), 0.15, rr), 2, rr));
     scatter(area * 1.4, 0.06, (qx, qy, rr) => bark(qx, qy, rr));
-    mossField(0.58, 44, ["#0e2010", "#1e4218", "#3a6a24", "#6a9a34"], ppc * 1.1, area * 9000, 0.012, 1);
+    mossField(0.5, 44, ["#0e2010", "#1e4218", "#3a6a24", "#6a9a34"], ppc * 1.1, area * 9000, 0.012, 1);
     // Feuilles tombées par-dessus, plantules et jeunes pousses.
-    scatter(area * 40, 0.2, (qx, qy, rr) => { const [k, m] = pick(kinds, rr); deadLeaf(qx, qy, k, m * (0.75 + rr() * 0.5), jitter(hex(pick(fresh, rr)), 0.12, rr), rr() * 0.4, 1, rr); });
+    scatter(area * 16, 0.2, (qx, qy, rr) => { const [k, m] = pick(kinds, rr); deadLeaf(qx, qy, k, m * (0.75 + rr() * 0.5), jitter(hex(pick(fresh, rr)), 0.12, rr), rr() * 0.4, 1, rr); });
     scatter(area * 10, 0.05, (qx, qy, rr) => sprout(qx, qy, pick(["#2e6a24", "#3d7a2c", "#4e8a34"], rr), rr), (px, py) => fbm(px, py, ppc * 0.9, 51) > 0.5);
     relief(ppc * 2, 97, 0.8, 0.35);
   } else if (kind === "mud") {
@@ -601,8 +601,8 @@ export function paintGround(kind, ppc = GROUND_PPC, seed = 1) {
     // Sol d'aiguilles : peu de grain, aiguilles peu contrastées, mousse en coussins lisses.
     soilBase("#3a2414", "#5a3820", 7, 0.03);
     needles(area * 1500, ["#6e4426", "#7a4c2a", "#6a4a32", "#74502e"], 0.06);
-    needles(area * 700, ["#8e5a2c", "#9a6634", "#a87440"], 0.07);
-    mossField(0.56, 70, ["#2a4a16", "#3a6020", "#5a8228", "#7a9e34"], ppc * 1.6, area * 7000, 0.03, 0.25);
+    needles(area * 700, ["#7e5430", "#8a6038", "#966c42"], 0.07);
+    mossField(0.56, 70, ["#28401a", "#3c5620", "#5a7430", "#82963e"], ppc * 1.6, area * 7000, 0.03, 0.25);
     relief(0.08 * M, 71, 0.9, 0.2, true);
     needles(area * 250, ["#8e5a2c", "#9a6634", "#a87440"], 0.07);
     scatter(area * 1.2, 0.35, (qx, qy, rr) => twig(qx, qy, 0.12 + rr() * 0.3, jitter(hex("#5a3a20"), 0.15, rr), 3, rr));

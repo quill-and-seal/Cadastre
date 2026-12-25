@@ -19,9 +19,9 @@ export const SHADOW_LEVELS = [0.35, 0.6, 0.8, 1];
 /** Finesse du masque lu par l'eau, et de la gomme de l'eau (pixels par case). */
 const MASK_PPC = 16, ERASE_PPC = 16;
 /** Couleur des ombres (comme tree-paint.js). */
-export const SHADE_COLOR = 0x050e1c;
+export const SHADE_COLOR = 0x100e12;
 /** Opacité d'une ombre pleine, à l'intensité la plus forte. */
-const SHADE_BODY = 0.9;
+const SHADE_BODY = 0.72;
 const SHADE_RGB = [(SHADE_COLOR >> 16) / 255, ((SHADE_COLOR >> 8) & 255) / 255, (SHADE_COLOR & 255) / 255];
 const FLAT_FRAG = `
 varying vec2 vTextureCoord;
