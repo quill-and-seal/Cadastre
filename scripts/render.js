@@ -11,6 +11,7 @@ import * as poly from "./poly.js";
 import { isAssetKey } from "./library.js";
 import { TREE_BY_TYPE } from "./trees.js";
 import { cutIntervals } from "./curves.js";
+import { renderTrenches, renderWires, styledWall } from "./trench.js";
 
 const COLORS = {
   wallOutline: "#141210",
@@ -285,7 +286,7 @@ function bankPath(rings, w, h) {
 export function renderPaths(map, prefix = "cad") {
   let shadow = "", body = "";
   for (const q of map.paths ?? []) {
-    if (q.terrain === "water") continue; // dessiné avec l'eau
+    if (q.terrain === "water" || q.trench || q.wire) continue; // dessinés avec l'eau, par trench.js
     const pts = flattenNodes(q.nodes, q.closed, 0.01);
     if (pts.length < 2) continue;
     const d = polylinePath(q.closed ? [...pts, pts[0]] : pts) + (q.closed ? "Z" : "");
@@ -303,8 +304,23 @@ export function renderPaths(map, prefix = "cad") {
     }
     body += `<path data-path="${q.id}" d="${d}" stroke="${terrainFill(prefix, q.terrain)}" stroke-width="${f3(q.width)}" ${cap}/>`;
   }
-  return shadow ? `<g clip-path="url(#${prefix}-clip)"><g filter="url(#${prefix}-blur)">${shadow}</g>${body}</g>` : "";
+  // Du plus bas au plus haut : cratères et gravats, tranchées, chemins et passerelles, barbelés.
+  const flats = renderFlats(map), trenches = renderTrenches(map, prefix), wires = renderWires(map);
+  if (shadow) body = `<g filter="url(#${prefix}-blur)">${shadow}</g>${body}`;
+  return flats || trenches || body || wires ? `<g clip-path="url(#${prefix}-clip)">${flats}${trenches}${body}${wires}</g>` : "";
 }
+
+/** Objets à plat (cratères, gravats) : sous les tranchées et les chemins, sans ombre portée. */
+function renderFlats(map) {
+  let out = "";
+  for (const p of map.props ?? []) {
+    const def = PROP_BY_ID.get(p.type);
+    if (def?.flat) out += propGroup(p, def, defaultResolve);
+  }
+  return out;
+}
+
+const propGroup = (p, def, resolve) => `<g data-prop="${p.id}" transform="translate(${p.x} ${p.y}) rotate(${p.a}) scale(${p.k}) translate(${-def.w / 2} ${-def.h / 2})">${propArt(def, resolve, p.s)}</g>`;
 
 /** Graine stable tirée de l'identifiant d'un élément. */
 function idSeed(id) {
@@ -405,7 +421,7 @@ export function renderProps(map, prefix = "cad", resolve = defaultResolve, { tre
   const ordered = [...map.props.filter((p) => !isProc(p)), ...map.props.filter(isProc).sort((a, b) => size(a) - size(b))];
   for (const p of ordered) {
     const def = PROP_BY_ID.get(p.type) ?? TREE_BY_TYPE.get(p.type) ?? (isAssetKey(p.type) ? map.assets?.[p.type.slice(6)] : null);
-    if (!def) continue;
+    if (!def || def.flat) continue;
     const isTree = !!def.tree;
     if (isTree !== runIsTree) { flush(); runIsTree = isTree; }
     if (def.proc && treeArt) {
@@ -415,7 +431,7 @@ export function renderProps(map, prefix = "cad", resolve = defaultResolve, { tre
       run += `<g data-prop="${p.id}" opacity="0.55" transform="translate(${p.x} ${p.y}) rotate(${p.a}) scale(${p.k}) translate(${-def.w / 2} ${-def.h / 2})">${propArt(def, resolve, p.s)}</g>`;
       continue;
     }
-    run += `<g data-prop="${p.id}" transform="translate(${p.x} ${p.y}) rotate(${p.a}) scale(${p.k}) translate(${-def.w / 2} ${-def.h / 2})">${propArt(def, resolve, p.s)}</g>`;
+    run += propGroup(p, def, resolve);
   }
   flush();
   return out;
@@ -425,22 +441,22 @@ export function renderProps(map, prefix = "cad", resolve = defaultResolve, { tre
  * Morceaux de murs à dessiner, portes retirées.
  * @param {"editor"|"export"} mode  à l'export, une porte secrète reste un mur sur l'image
  */
-export function wallPieces(map, mode = "export") {
+export function wallPieces(map, mode = "export", styled = null) {
   const pieces = [];
   for (const wall of map.walls) {
     // Pied de falaise : un mur pour Foundry seulement, la falaise est déjà peinte.
-    if (wall.cliff) continue;
+    if (wall.cliff || (styled !== null && !!wall.style !== styled)) continue;
     const pts = wallPoints(wall);
     const cuts = map.doors
       .filter((d) => d.wall === wall.id && (d.kind === "door" || mode === "editor"))
       .map((d) => [d.s - d.w / 2, d.s + d.w / 2]);
-    pieces.push(...cutIntervals(pts, wall.closed, cuts));
+    for (const piece of cutIntervals(pts, wall.closed, cuts)) pieces.push(styled ? { piece, style: wall.style, seed: idSeed(wall.id) } : piece);
   }
   return pieces;
 }
 
 export function renderWalls(map, mode = "export", prefix = "cad") {
-  const pieces = wallPieces(map, mode);
+  const pieces = wallPieces(map, mode, false);
   const doors = map.doors
     .filter((d) => d.kind === "door" || mode === "editor")
     .map((d) => ({ door: d, ends: doorEnds(map, d) }))
@@ -448,7 +464,8 @@ export function renderWalls(map, mode = "export", prefix = "cad") {
 
   const wallD = pieces.map(polylinePath).join("");
   const chordD = doors.map(({ ends }) => polylinePath([ends.a, ends.b])).join("");
-  let out = "";
+  // Béton et ruines d'abord : les murs ordinaires et les portes passent dessus.
+  let out = wallPieces(map, mode, true).map((w) => styledWall(w.piece, w.style, w.seed)).join("");
   if (wallD || chordD) {
     out += `<path d="${wallD}${chordD}" stroke="#000" stroke-opacity="0.5" stroke-width="0.45" stroke-linecap="round" stroke-linejoin="round" fill="none" filter="url(#${prefix}-blur)"/>`;
   }

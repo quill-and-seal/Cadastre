@@ -22,6 +22,7 @@ import { packTrees, TREE_PAGE, treePpc } from "./tree-pack.js";
 import { heightSVG, HEIGHT_PPC, MAX_HEIGHT } from "./height-export.js";
 import { makeCanvas } from "./tree-paint.js";
 import { TERRAINS, BIOME_SOILS } from "./catalog.js";
+import { churnSoil } from "./trench.js";
 import { loadGroundTile } from "./ground-tiles.js";
 import { GROUND_PPC } from "./ground.js";
 import { pieceGrid, progressPanel, LOW_SIDE } from "./progressive-layer.js";
@@ -321,7 +322,7 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
   const waterField = water ? buildField(water) : null;
   // Sols peints (litière, aiguilles) : leur tuile doit être prête avant le rendu.
   const biomeSoil = map.biome && BIOME_SOILS[map.biome.id];
-  const grounds = TERRAINS.filter((t) => t.ground && (map.terrains[t.id]?.length || t.id === biomeSoil)).map((t) => t.ground);
+  const grounds = TERRAINS.filter((t) => t.ground && (map.terrains[t.id]?.length || t.id === biomeSoil || (t.id === churnSoil(map.biome?.id) && map.paths.some((q) => q.trench)))).map((t) => t.ground);
   await Promise.all(grounds.map((g) => loadGroundTile(g)));
   // Arbres générés et leurs ombres : dans la scène, hors de l'image de fond.
   const trees = region ? { items: [] } : await exportTrees(map);
@@ -431,8 +432,9 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
     height: sceneHeight,
     padding: 0,
     backgroundColor: map.background,
+    // Table de figurines : une case = un pouce.
     // Échelle d'une scène de case entière (Atlas) : la distance d'une case, en mètres.
-    grid: { size: map.gridSize, type: CONST.GRID_TYPES?.SQUARE ?? 1, ...(map.scale && map.scale !== 1.5 ? { distance: map.scale, units: "m" } : {}) }
+    grid: { size: map.gridSize, type: CONST.GRID_TYPES?.SQUARE ?? 1, ...(map.inches ? { distance: 1, units: "in" } : map.scale && map.scale !== 1.5 ? { distance: map.scale, units: "m" } : {}) }
   };
 
   let created = false;

@@ -10,6 +10,8 @@
  *              speed : vitesse du courant (1 = normale)
  *              chemin : bande de sol le long d'une courbe (route, quai, rivière), avec une bordure
  *              optionnelle (edge : un sol, edgeWidth : largeur de chaque bord) ; purement visuel
+ *              planks : passerelle ; trench : tranchée (walled : murs Foundry à ses bords) ;
+ *              wire : barbelés (dessinés par trench.js)
  *   doors    : [{ id, wall, s, w, kind:"door"|"secret" }]   s : position du centre le long du mur
  *   props    : [{ id, type, x, y, a, k }]                   centre, angle en degrés, échelle
  *   wind     : vent dans l'herbe (voir wind.js)
@@ -28,6 +30,7 @@ import {
 import { TERRAIN_IDS, PROP_BY_ID, BIOME_SOILS } from "./catalog.js";
 import { normalizeAsset, mapAsset, pruneAssets } from "./library.js";
 import { TREE_BY_TYPE, TREE_PREFIX, OLD_TREE_W } from "./trees.js";
+import { normalizeWar } from "./war.js";
 import { normalizeWind } from "./wind.js";
 import { normalizeWater } from "./water.js";
 import { normalizeWaterData, emptyWaterData } from "./water-data.js";
@@ -35,6 +38,8 @@ import { flattenNodes, flattenWithParams, subNodes, cleanNode, project, polyline
 import * as poly from "./poly.js";
 
 export const DOOR_KINDS = ["door", "secret"];
+/** Murs dessinés autrement (trench.js) : béton d'un blockhaus, mur en ruine. */
+export const WALL_STYLES = ["concrete", "ruin"];
 export const WALL_TOLERANCE = 0.02;
 
 const clamp = (v, min, max, fallback) => {
@@ -128,7 +133,8 @@ export function normalizeMap(raw) {
   map.water = normalizeWater(src.water);
   map.waterData = normalizeWaterData(src.waterData);
   map.biome = src.biome && typeof src.biome.id === "string" && BIOME_SOILS[src.biome.id]
-    ? { id: src.biome.id, density: round3(clamp(src.biome.density, 0.2, 3, 1)) } : null;
+    ? { id: src.biome.id, density: round3(clamp(src.biome.density, 0.2, 3, 1)), ...(src.biome.war ? { war: normalizeWar(src.biome.war) } : {}) } : null;
+  if (src.inches) map.inches = true;
   map.scale = Number.isFinite(src.scale) && src.scale > 0 ? Math.min(10000, src.scale) : 1.5;
   map.seq = clampInt(src.seq, 0, Number.MAX_SAFE_INTEGER, 0);
   const ids = new Set();
@@ -155,7 +161,7 @@ export function normalizeMap(raw) {
     const nodes = cleanNodes(w?.nodes);
     if (nodes.length < 2) continue;
     // cliff : pied de falaise (canyon), un mur pour Foundry mais rien de dessiné ; b : posé par un biome.
-    map.walls.push({ id: uid(w.id, "w"), closed: !!w.closed && nodes.length > 2, nodes, ...(w.cliff ? { cliff: true } : {}), ...(w.b ? { b: 1 } : {}) });
+    map.walls.push({ id: uid(w.id, "w"), closed: !!w.closed && nodes.length > 2, nodes, ...(w.cliff ? { cliff: true } : {}), ...(WALL_STYLES.includes(w.style) ? { style: w.style } : {}), ...(w.b ? { b: 1 } : {}) });
   }
   for (const c of Array.isArray(src.cliffs) ? src.cliffs : []) {
     const nodes = cleanNodes(c?.nodes).map(({ x, y }) => ({ x, y }));
@@ -177,7 +183,7 @@ export function normalizeMap(raw) {
       edgeWidth: round3(clamp(q.edgeWidth, 0.05, 3, 0.35)),
       flow: [1, -1, 0].includes(q.flow) ? q.flow : 1,
       speed: round3(clamp(q.speed, FLOW_MIN_SPEED, FLOW_MAX_SPEED, 1)),
-      ...(q.planks ? { planks: true } : {}), ...(q.b ? { b: true } : {})
+      ...(q.planks ? { planks: true } : {}), ...(q.trench ? { trench: true } : q.wire ? { wire: true } : {}), ...(q.trench && q.walled ? { walled: true } : {}), ...(q.b ? { b: true } : {})
     });
   }
   const wallIds = new Set(map.walls.map((w) => w.id));
@@ -363,7 +369,7 @@ function clipWalls(map, rings, { keepInside = false } = {}) {
     const pieces = clipNodes(wall.nodes, wall.closed, rings, keepInside);
     if (pieces === null) { next.push(wall); continue; }
     changed = true;
-    for (const nodes of pieces) next.push({ id: nextId(map, "w"), closed: false, nodes, ...(wall.cliff ? { cliff: true } : {}), ...(wall.b ? { b: 1 } : {}) });
+    for (const nodes of pieces) next.push({ id: nextId(map, "w"), closed: false, nodes, ...(wall.cliff ? { cliff: true } : {}), ...(wall.style ? { style: wall.style } : {}), ...(wall.b ? { b: 1 } : {}) });
   }
   if (!changed) return false;
   map.walls = next;
@@ -388,7 +394,7 @@ function clipNodes(nodes, closed, rings, keepInside = false) {
 /*  Chemins                                     */
 /* -------------------------------------------- */
 
-export function addPath(map, nodes, { closed = false, width = 2, terrain = "cobble", edge = null, edgeWidth = 0.35, flow = 1, speed = 1 } = {}) {
+export function addPath(map, nodes, { closed = false, width = 2, terrain = "cobble", edge = null, edgeWidth = 0.35, flow = 1, speed = 1, style = "soil" } = {}) {
   const clean = cleanNodes(nodes);
   if (clean.length < 2 || !isTerrain(map, terrain)) return null;
   const path = {
@@ -397,9 +403,23 @@ export function addPath(map, nodes, { closed = false, width = 2, terrain = "cobb
     edge: edge && isTerrain(map, edge) ? edge : null, edgeWidth: round3(clamp(edgeWidth, 0.05, 3, 0.35)),
     flow: [1, -1, 0].includes(flow) ? flow : 1, speed: round3(clamp(speed, FLOW_MIN_SPEED, FLOW_MAX_SPEED, 1))
   };
+  setPathStyle(path, style);
   map.paths.push(path);
   return path;
 }
+
+/** Ce qu'est un chemin : bande de sol, passerelle, tranchée ou barbelés. */
+export const PATH_STYLES = ["soil", "trench", "wire"];
+export const pathStyle = (q) => (q.trench ? "trench" : q.wire ? "wire" : "soil");
+function setPathStyle(q, style) {
+  if (!PATH_STYLES.includes(style)) return;
+  delete q.trench; delete q.wire;
+  if (style !== "soil") { q[style] = true; delete q.planks; if (q.terrain === "water") q.terrain = "dirt"; }
+  if (style !== "trench") delete q.walled;
+}
+
+/** Demi-largeur occupée par un chemin, talus et bordure compris (rien ne pousse dedans). */
+export const pathReach = (q) => q.width / 2 + (q.trench ? 0.75 : q.wire ? 0.05 : q.edge ? q.edgeWidth : 0);
 
 export function updatePath(map, id, changes) {
   const q = map.paths?.find((x) => x.id === id);
@@ -412,6 +432,8 @@ export function updatePath(map, id, changes) {
   if (changes.closed != null) q.closed = !!changes.closed && q.nodes.length > 2;
   if (changes.flow != null && [1, -1, 0].includes(Number(changes.flow))) q.flow = Number(changes.flow);
   if (changes.speed != null) q.speed = round3(clamp(changes.speed, FLOW_MIN_SPEED, FLOW_MAX_SPEED, q.speed));
+  if ("style" in changes) setPathStyle(q, changes.style);
+  if (changes.walled != null && q.trench) { if (changes.walled) q.walled = true; else delete q.walled; }
   if (changes.planks != null) { if (changes.planks) q.planks = true; else delete q.planks; }
   return JSON.stringify(q) !== before;
 }

@@ -206,6 +206,16 @@ Dans la scène, la couronne d'un grand arbre s'efface au-dessus d'un jeton (comm
 
 Les sols de forêt sont peints élément par élément à taille réelle (feuilles mortes, brindilles, glands, mousse, aiguilles, pommes de pin…) ; leur tuile est calculée à la première utilisation.
 
+### Guerre de tranchées
+
+Un biome de carte entière peut passer en **guerre de tranchées** (outil Biome, **État du biome**) : tranchées, cratères, terre retournée, arbres hachés, barbelés, abris et blockhaus recouvrent le biome choisi. Trois dispositions, reprises des champs de bataille de Trench Crusade :
+
+- **Front** : deux lignes face à face, avec boyaux, sapes et no man's land ;
+- **Réseau** : des lignes parallèles reliées entre elles, on se bat surtout dedans ;
+- **Ruines** : un village rasé, traversé par une tranchée.
+
+**48 × 48, 1 case = 1 pouce** met la carte à la taille d'une table du jeu. Les murs Foundry au bord des tranchées sont en option : ils laissent un passage à chaque échelle et sous chaque passerelle. Les tranchées et les barbelés sont des chemins ordinaires : déplace leurs points, change leur largeur, gomme-les, ou traces-en d'autres avec l'outil Chemin. Le front contourne l'eau, les pièces, les murs et les routes déjà posés. Les canyons n'ont pas cet état.
+
 ## Arbres
 
 Chêne, hêtre, bouleau, sapin, épicéa, buisson, myrtilles, fougère, souche et champignons sont générés comme de vrais arbres vus de dessus : un squelette en 3D (tronc, charpentières, branches, rameaux), puis des feuilles à leur taille et en quantité réelles, chacune accrochée à un rameau. La graine de l'arbre (tirée au hasard quand on le pose) donne sa forme : deux arbres ne se ressemblent jamais. Palmier, fougère arborescente, bananier, héliconia et monstera poussent en rosette de frondes ou de grandes feuilles. Les cartes enregistrées avant la 0.2.2 gardent leurs arbres à la taille qu'ils avaient.

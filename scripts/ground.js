@@ -328,6 +328,49 @@ export function paintGround(kind, ppc = GROUND_PPC, seed = 1) {
     }, (px, py) => !dry(px, py));
     scatter(area * 4, 0.04, (qx, qy, rr) => sprout(qx, qy, pick(["#4a7a30", "#5e8a36"], rr), rr), dry);
     relief(ppc * 2.2, 97, 0.88, 0.24);
+  } else if (kind.startsWith("churn")) {
+    // Terre retournée par les obus : grosses mottes, sillons de pas et de roues, flaques sales.
+    const snow = kind === "churnsnow", sand = kind === "churnsand";
+    const [lo, hi] = snow ? ["#4a3f35", "#8d857c"] : sand ? ["#7a5c38", "#b8955f"] : ["#2e2217", "#604a35"];
+    const clodC = snow ? ["#6b5f53", "#574b40", "#a7a5a3"] : sand ? ["#a5824f", "#8f6f46", "#c3a06a"] : ["#58442f", "#4a3827", "#6d563d"];
+    soilBase(lo, hi, 121, 0.12);
+    crumbs(area * 700, [lo, hi, ...clodC], 0.006);
+    const low = (px, py) => fbm(px, py, ppc * 1.2, 123);
+    // Mottes : ombre au sud-est, dos au soleil.
+    scatter(area * 60, 0.14, (qx, qy, rr) => {
+      const s = (0.02 + rr() * rr() * 0.1) * M, c = jitter(hex(pick(clodC, rr)), 0.14, rr), p = new Path2D();
+      for (let k = 0; k < 7; k++) { const a = (k / 7) * 6.28, q = s * (0.7 + rr() * 0.5); if (k) p.lineTo(qx + Math.cos(a) * q, qy + Math.sin(a) * q * 0.85); else p.moveTo(qx + q, qy); }
+      p.closePath();
+      x.save(); x.translate(s * 0.3, s * 0.35); x.fillStyle = "rgba(10,6,3,0.4)"; x.fill(p); x.restore();
+      x.fillStyle = rgb(c); x.fill(p);
+      x.save(); x.clip(p); x.fillStyle = rgb(mix(c, [255, 235, 205], 0.24), 0.8); x.beginPath(); x.ellipse(qx - s * 0.3, qy - s * 0.35, s * 0.6, s * 0.45, 0, 0, 6.28); x.fill(); x.restore();
+    }, (px, py) => low(px, py) > 0.4);
+    // Empreintes et ornières.
+    scatter(area * 9, 0.2, (qx, qy, rr) => {
+      const a = rr() * 6.28, L = (0.1 + rr() * 0.08) * M;
+      x.save(); x.translate(qx, qy); x.rotate(a);
+      x.fillStyle = "rgba(10,6,3,0.32)"; x.beginPath(); x.ellipse(0, 0, L, L * 0.36, 0, 0, 6.28); x.fill();
+      x.strokeStyle = rgb(hex(clodC[2]), 0.4); x.lineWidth = Math.max(0.6, 0.012 * M); x.beginPath(); x.ellipse(0, 0, L, L * 0.36, 0, 0.2, 2.6); x.stroke(); x.restore();
+    });
+    {
+      const g = x.getImageData(0, 0, T, T), d = g.data, water = snow ? [128, 146, 158] : sand ? [104, 92, 66] : [52, 56, 42], sky = [150, 158, 140];
+      for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+        const o = (j * T + i) * 4, n = low(i, j), k = Math.max(0, Math.min(1, ((sand ? 0.24 : 0.31) - n) / 0.02)), rim = Math.max(0, 1 - Math.abs(n - 0.335) / 0.03);
+        let c = [d[o], d[o + 1], d[o + 2]];
+        if (!sand) c = mix(c, [16, 11, 6], rim * 0.4);
+        const glint = vnoise(i, j, 0.3 * M, 127);
+        c = mix(c, mix(water, sky, Math.max(0, glint - 0.6) * 0.9), k * 0.85);
+        // Neige : elle tient encore par plaques.
+        if (snow) c = mix(c, [226, 233, 240], Math.max(0, Math.min(1, (fbm(i, j, ppc * 0.8, 129) - 0.56) / 0.05)) * 0.85);
+        d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2];
+      }
+      x.putImageData(g, 0, 0);
+    }
+    scatter(area * 2.5, 0.08, (qx, qy, rr) => pebble(qx, qy, 0.02 + rr() * 0.05, rr));
+    // Éclats de bois et douilles.
+    scatter(area * 1.4, 0.3, (qx, qy, rr) => twig(qx, qy, 0.1 + rr() * 0.2, jitter(hex("#5a4632"), 0.15, rr), 0, rr));
+    scatter(area * 0.8, 0.05, (qx, qy, rr) => { x.save(); x.translate(qx, qy); x.rotate(rr() * 6.28); x.fillStyle = "#2a1f0c"; x.fillRect(-0.035 * M, -0.014 * M, 0.07 * M, 0.03 * M); x.fillStyle = "#b8924a"; x.fillRect(-0.032 * M, -0.012 * M, 0.062 * M, 0.018 * M); x.restore(); });
+    relief(ppc * 2.2, 125, 0.82, 0.34);
   } else if (kind === "heath") {
     // Lande : tourbe brun sombre presque couverte d'un tapis bas, bruyère (tiges brunes, minuscules
     // feuilles vert sombre, grappes roses) en grandes nappes, herbe sèche couchée entre elles,

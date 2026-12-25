@@ -70,9 +70,9 @@
       "eraser": "Glisse pour effacer.",
       "pan": "Clic droit, molette enfoncée ou Espace + clic : déplacer la vue. Molette : zoom. Échap : annuler le tracé.",
       "fill": "Clic dans une pièce : pose le sol jusqu'aux murs (portes fermées comprises). Dehors, remplit tout ce qui n'est pas enclos.",
-      "path": "Route, quai : trace la courbe à la plume (clic : coin, clic-glisser : courbe, Entrée : finir) ou à main levée. Largeur, sol et bordure dans le panneau. Avec la sélection, glisse ses points pour le redessiner. Les rivières se tracent avec l'outil Eau.",
+      "path": "Route, quai : trace la courbe à la plume (clic : coin, clic-glisser : courbe, Entrée : finir) ou à main levée. Largeur, sol et bordure dans le panneau. Avec la sélection, glisse ses points pour le redessiner. Les rivières se tracent avec l'outil Eau. « Tranchée » et « Barbelés » se tracent de la même façon.",
       "trees": "Clic : un arbre. Glisser : sème des arbres dans la zone du pinceau, espacés selon la densité. Chaque arbre est unique ; la sélection permet ensuite de le déplacer, le tourner, le redimensionner.",
-      "biome": "Choisis un biome puis « Appliquer à toute la carte » : son sol devient le fond de la carte et sa végétation est semée partout où elle peut pousser (pas dans l'eau, les pièces, les chemins ni sur les sols construits). Les petites plantes restent sous les arbres. Glisser sur la carte peint le biome sur une seule zone.",
+      "biome": "Choisis un biome puis « Appliquer à toute la carte » : son sol devient le fond de la carte et sa végétation est semée partout où elle peut pousser (pas dans l'eau, les pièces, les chemins ni sur les sols construits). Les petites plantes restent sous les arbres. Glisser sur la carte peint le biome sur une seule zone. « Guerre de tranchées » creuse le front dans le biome choisi.",
       "water": "Étendue : peins, remplis, dessine ou trace une rivière (Alt : efface). Profondeur et type : pinceau qui creuse ou remonte le fond (Alt : l'inverse), ou peint un type d'eau. Courants : glisse pour tracer un courant dans son sens, clic sur une rivière pour régler le sien.",
       "cliff": "Trace le pied de la falaise, à main levée ou à la plume (clic : coin, clic-glisser : courbe, Entrée : finir, clic sur le premier point : fermer). La paroi monte du côté choisi jusqu'au plateau ; un mur Foundry suit le pied. Ctrl+Z pour annuler.",
       "town": "Choisis le type d'agglomération et ses réglages, puis « Générer » : routes, place, maisons (pièces avec murs et portes), temple, auberge, forge, jardins, enceinte et biome autour. Tout se retouche ensuite avec les autres outils."
@@ -302,7 +302,14 @@
         "0": "Non"
       },
       "CliffFlip": "Retourner la dernière",
-      "CliffDelete": "Supprimer la dernière"
+      "CliffDelete": "Supprimer la dernière",
+      "PathStyle": "Genre",
+      "PathStyles": {
+        "soil": "Sol",
+        "trench": "Tranchée",
+        "wire": "Barbelés"
+      },
+      "PathWalled": "Murs Foundry aux bords (ouverts aux échelles et passerelles)"
     },
     "Biomes": {
       "broadleaf": "Forêt de feuillus",
@@ -348,7 +355,10 @@
       "gravel": "Lit de galets",
       "clifftop": "Corniche de falaise",
       "redclifftop": "Corniche de falaise de grès",
-      "wheat": "Blé mûr"
+      "wheat": "Blé mûr",
+      "churn": "Terre d'obus",
+      "churnsand": "Sable d'obus",
+      "churnsnow": "Neige d'obus"
     },
     "Props": {
       "barrel": "Tonneau",
@@ -358,7 +368,25 @@
       "chair": "Chaise",
       "bed": "Lit",
       "pillar": "Pilier",
-      "stairs": "Escalier"
+      "stairs": "Escalier",
+      "crater": "Cratère",
+      "rubble": "Gravats",
+      "ruinfloor": "Sol en ruine",
+      "splinter": "Arbre haché",
+      "ladder": "Échelle",
+      "mgnest": "Mitrailleuse",
+      "mortar": "Mortier",
+      "howitzer": "Canon",
+      "tank": "Char détruit",
+      "dugout": "Abri",
+      "barricade": "Sacs de sable",
+      "hedgehog": "Cheval de frise",
+      "grave": "Tombe",
+      "shrine": "Autel",
+      "calvary": "Calvaire abattu",
+      "shells": "Obus",
+      "bones": "Ossements",
+      "brazier": "Brasero"
     },
     "EraseModes": {
       "all": "Tout",
@@ -721,6 +749,35 @@
       "Note": "Générer remplace tout le contenu de la carte (Ctrl+Z pour revenir) et l'agrandit au besoin : environ 110 × 90 cases pour un hameau, 180 × 145 pour un village, 200 × 160 pour un bourg (1 case = 1,5 m). Le village tient dans un ovale (son enceinte, s'il en a une), avec des ruelles, des arbres dans les cours et des champs autour. Chaque clic donne une nouvelle agglomération. La ville (portée du générateur de villes de watabou) se découpe en quartiers, avec muraille, portes, place du marché et parfois une citadelle, sur une carte de 300 × 300 cases au plus.",
       "Generate": "Générer l'agglomération",
       "Done": "Agglomération générée : {houses} maisons et {specials} bâtiments spéciaux."
+    },
+    "War": {
+      "State": "État du biome",
+      "States": {
+        "none": "Intact",
+        "trenches": "Guerre de tranchées"
+      },
+      "Impossible": "Un canyon ne se creuse pas : ce biome reste intact.",
+      "Layout": "Disposition",
+      "Layouts": {
+        "front": "Front",
+        "network": "Réseau",
+        "ruins": "Ruines"
+      },
+      "LayoutHints": {
+        "front": "Deux lignes face à face, leurs boyaux et leurs sapes, un no man's land labouré entre elles.",
+        "network": "Des lignes parallèles reliées entre elles : on se bat surtout dans les tranchées.",
+        "ruins": "Un village rasé, traversé par une tranchée."
+      },
+      "Level": "Violence des combats",
+      "Width": "Largeur des tranchées (cases)",
+      "Walls": "Murs Foundry aux bords",
+      "WallModes": {
+        "0": "Non",
+        "1": "Oui, ouverts aux échelles"
+      },
+      "Table": "Table de Trench Crusade",
+      "TableOn": "48 × 48, 1 case = 1 pouce",
+      "TableOff": "Revenir à 1 case = 1,5 m"
     }
   }
 }

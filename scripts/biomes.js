@@ -15,6 +15,7 @@ import { flattenNodes } from "./curves.js";
 import { paintZone } from "./water-data.js";
 import { generateCurrents } from "./current-gen.js";
 import { onCliffFace } from "./cliff.js";
+import { addWar, normalizeWar, WARLESS, CHURN_SOILS } from "./war.js";
 
 /**
  * Biomes, à densité réelle (1 case = 1,5 m, un hectare = 4 444 cases). density : plantes par case
@@ -305,7 +306,7 @@ export function biomeArea(map) {
   for (const t of BARE) blocked.push(...(map.terrains[t] ?? []));
   for (const q of map.paths ?? []) {
     const pts = flattenNodes(q.nodes, q.closed, 0.05);
-    blocked.push(...poly.strokeRings(q.closed ? [...pts, pts[0]] : pts, q.width / 2 + (q.planks ? 0.7 : 0.1)));
+    blocked.push(...poly.strokeRings(q.closed ? [...pts, pts[0]] : pts, M.pathReach(q) + (q.planks ? 0.7 : 0.1)));
   }
   const all = poly.rectRings(0, 0, map.width, map.height);
   return blocked.length ? poly.difference(all, poly.union([], blocked)) : all;
@@ -334,6 +335,8 @@ export function pruneBiome(map, before = null) {
   let water = null;
   map.props = map.props.filter((p) => {
     if (!p.b) return !drowned?.has(p);
+    // Objets de guerre posés par le biome (échelles, cratères…) : ils ne poussent pas, ils restent.
+    if (!TREE_BY_TYPE.has(p.type)) return true;
     if (TREE_BY_TYPE.get(p.type)?.water) return poly.pointInRings(water ??= waterRings(map), p.x, p.y);
     return poly.pointInRings(area, p.x, p.y);
   });
@@ -344,9 +347,12 @@ export function pruneBiome(map, before = null) {
  * Toute la carte devient le biome : son sol en fond (sous les sols peints), sa végétation semée
  * partout où elle peut pousser. Les plantes d'un biome précédent sont retirées d'abord ; celles
  * posées à la main restent. Biome null : retire le biome et ses plantes.
+ * war : réglages de la guerre de tranchées (war.js), un sous-état du biome.
  * @returns {number}  plantes posées
  */
-export function applyBiome(map, biomeId, rand, { density = 1 } = {}) {
+export function applyBiome(map, biomeId, rand, { density = 1, war = null } = {}) {
+  // La terre retournée par une guerre précédente redevient le sol du biome.
+  if (map.biome?.war) for (const id of CHURN_SOILS) delete map.terrains[id];
   map.props = map.props.filter((p) => !p.b);
   map.paths = (map.paths ?? []).filter((q) => !q.b);
   map.walls = (map.walls ?? []).filter((w) => !w.b);
@@ -354,7 +360,8 @@ export function applyBiome(map, biomeId, rand, { density = 1 } = {}) {
   if (map.waterData) map.waterData.currents = map.waterData.currents.filter((c) => !c.b);
   const biome = BIOME_BY_ID.get(biomeId);
   if (!biome) { map.biome = null; return 0; }
-  map.biome = { id: biome.id, density };
+  const fight = WARLESS.includes(biome.id) ? null : normalizeWar(war);
+  map.biome = { id: biome.id, density, ...(fight ? { war: fight } : {}) };
   if (biome.canyon) ZONES.set(map, addCanyon(map, rand, biome.canyon));
   // La zone ne change qu'avec les parcelles (chemins) et les flaques (eau) : calculée une fois sinon.
   let area = biomeArea(map);
@@ -363,8 +370,16 @@ export function applyBiome(map, biomeId, rand, { density = 1 } = {}) {
   if (biome.farm) { ZONES.set(map, addFarm(map, rand, biome.farm)); area = biomeArea(map); }
   addPuddles(map, area, biome, rand, density);
   if (biome.puddles) area = biomeArea(map);
-  const count = sowLayers(map, area, biome, rand, density, true, null);
-  return count - clearCliffFaces(map, map.cliffs);
+  let count = sowLayers(map, area, biome, rand, density, true, null);
+  count -= clearCliffFaces(map, map.cliffs);
+  if (!fight) return count;
+  // Les tranchées coupent les chemins du biome (parcelles) ; ceux tracés à la main les arrêtent.
+  const tracks = map.paths.filter((q) => q.b && !q.planks), farm = tracks.length > 0;
+  if (farm) map.paths = map.paths.filter((q) => !tracks.includes(q));
+  const free = farm ? biomeArea(map) : area;
+  map.paths.unshift(...tracks);
+  addWar(map, rand, fight, free);
+  return map.props.filter((p) => p.b && TREE_BY_TYPE.has(p.type)).length;
 }
 
 /**
