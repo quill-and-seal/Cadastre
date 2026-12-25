@@ -47,7 +47,7 @@ function cobbles() {
     const off = (row % 2) * (s / 2);
     for (let i = -1; i < 4; i++) {
       const x = r3(i * s + off + 0.02), y = r3(row * s + 0.02);
-      out += `<rect x="${x}" y="${y}" width="${r3(s - 0.04)}" height="${r3(s - 0.04)}" rx="0.07" fill="${tones[(row * 3 + i + 6) % tones.length]}"/>`;
+      out += `<rect data-z="0~-0.018" x="${x}" y="${y}" width="${r3(s - 0.04)}" height="${r3(s - 0.04)}" rx="0.07" fill="${tones[(row * 3 + i + 6) % tones.length]}"/>`;
     }
   }
   return out;
@@ -59,10 +59,10 @@ function flagstones() {
   for (let row = 0; row < 2; row++) {
     const off = row === 0 ? 0 : -0.5;
     for (let i = 0; i < 3; i++) {
-      out += `<rect x="${off + i + 0.025}" y="${row + 0.025}" width="0.95" height="0.95" rx="0.04" fill="${tones[(row * 2 + i) % tones.length]}"/>`;
+      out += `<rect data-z="0" x="${off + i + 0.025}" y="${row + 0.025}" width="0.95" height="0.95" rx="0.04" fill="${tones[(row * 2 + i) % tones.length]}"/>`;
     }
   }
-  out += `<path d="M0.2 0.3l0.18 0.1l0.07 0.2M1.6 1.35l-0.15 0.12" stroke="#5a554e" stroke-width="0.012" fill="none"/>`;
+  out += `<path data-z="+-0.012" d="M0.2 0.3l0.18 0.1l0.07 0.2M1.6 1.35l-0.15 0.12" stroke="#5a554e" stroke-width="0.012" fill="none"/>`;
   return out;
 }
 
@@ -73,9 +73,9 @@ function planks() {
   for (let row = 0; row < 4; row++) {
     const y = row * 0.25;
     out += `<rect x="0" y="${y}" width="2" height="0.25" fill="${tones[row]}"/>`;
-    out += `<path d="M0 ${y}h2" stroke="#4e3119" stroke-width="0.016"/>`;
+    out += `<path data-z="+-0.02" fill="none" d="M0 ${y}h2" stroke="#4e3119" stroke-width="0.016"/>`;
     for (const x of [seams[row], seams[row] + 1]) {
-      out += `<path d="M${x} ${y}v0.25" stroke="#4e3119" stroke-width="0.016"/>`;
+      out += `<path data-z="+-0.02" fill="none" d="M${x} ${y}v0.25" stroke="#4e3119" stroke-width="0.016"/>`;
     }
     out += `<path d="M0 ${r3(y + 0.12)}h2" stroke="#ffffff" stroke-opacity="0.05" stroke-width="0.03"/>`;
   }
@@ -182,9 +182,9 @@ function waves() {
  * `swatch` sert à l'aperçu de la palette ; `soft` : sol naturel, au bord fondu sur ses voisins.
  */
 export const TERRAINS = [
-  { id: "stone", swatch: "#7a746b", w: 2, h: 2, base: "#4a463f", pattern: flagstones() },
+  { id: "stone", swatch: "#7a746b", w: 2, h: 2, base: "#4a463f", pit: 0.02, pattern: flagstones() },
   { id: "wood", swatch: "#8a5a33", w: 2, h: 1, base: "#4e3119", pattern: planks() },
-  { id: "cobble", swatch: "#837d73", w: 1, h: 1, base: "#4f4b45", pattern: cobbles() },
+  { id: "cobble", swatch: "#837d73", w: 1, h: 1, base: "#4f4b45", pit: 0.035, pattern: cobbles() },
   { id: "dirt", soft: true, swatch: "#83604c", w: 6, h: 6, base: "#7d5a47", pattern: painted("dirt", 6, "#5f4234", "#a07a63", 0.42, 5) + speckles(31, 90, ["#5a3e30", "#b08b72", "#6e4b3a"], 0.01, 0.035, 6, 6) },
   // Herbe : grandes nappes de couleur peintes (motif de 12 cases), puis le tapis de brins par-dessus (motif de 4 cases).
   // Même herbe que les brins dessinés par la carte graphique (grass.js) : elle ne se voit qu'au
@@ -277,7 +277,7 @@ function rockCracks() {
     dark += d;
     light += `M${r3(rand() * 6)} ${r3(rand() * 6)}l${r3(0.2 + rand() * 0.3)} ${r3((rand() - 0.5) * 0.2)}`;
   }
-  return `<path d="${dark}" stroke="#3f3b35" stroke-opacity="0.7" stroke-width="0.025" fill="none" stroke-linejoin="round"/>`
+  return `<path data-z="+-0.04" d="${dark}" stroke="#3f3b35" stroke-opacity="0.7" stroke-width="0.025" fill="none" stroke-linejoin="round"/>`
     + `<path d="${light}" stroke="#b3ada2" stroke-opacity="0.35" stroke-width="0.03" fill="none" stroke-linecap="round"/>`;
 }
 
@@ -292,54 +292,54 @@ export const BIOME_SOILS = { broadleaf: "litter", conifer: "needles", marsh: "mu
 export const PROPS = [
   {
     id: "barrel", w: 1, h: 1,
-    svg: `<circle cx="0.5" cy="0.5" r="0.36" fill="#7a4f2a" stroke="#3b2614" stroke-width="0.04"/>
-<circle cx="0.5" cy="0.5" r="0.29" fill="none" stroke="#2f2a26" stroke-width="0.03"/>
+    svg: `<circle data-z="0.6" data-m="wood" cx="0.5" cy="0.5" r="0.36" fill="#7a4f2a" stroke="#3b2614" stroke-width="0.04"/>
+<circle data-z="+-0.03" cx="0.5" cy="0.5" r="0.29" fill="#7a4f2a" stroke="#2f2a26" stroke-width="0.03"/>
 <circle cx="0.5" cy="0.5" r="0.16" fill="#6a4423" stroke="#2f2a26" stroke-width="0.025"/>
 <path d="M0.3 0.36a0.25 0.25 0 0 1 0.14 -0.1" stroke="#ffffff" stroke-opacity="0.25" stroke-width="0.03" fill="none"/>`
   },
   {
     id: "crate", w: 1, h: 1,
-    svg: `<rect x="0.13" y="0.13" width="0.74" height="0.74" fill="#9a7040" stroke="#4a3218" stroke-width="0.04"/>
-<rect x="0.21" y="0.21" width="0.58" height="0.58" fill="none" stroke="#5c3f1f" stroke-width="0.03"/>
-<path d="M0.21 0.21L0.79 0.79M0.79 0.21L0.21 0.79" stroke="#5c3f1f" stroke-width="0.035"/>`
+    svg: `<rect data-z="0.45" data-m="wood" x="0.13" y="0.13" width="0.74" height="0.74" fill="#9a7040" stroke="#4a3218" stroke-width="0.04"/>
+<rect data-z="+-0.02" x="0.21" y="0.21" width="0.58" height="0.58" fill="#9a7040" stroke="#5c3f1f" stroke-width="0.03"/>
+<path data-z="+0.02" fill="none" d="M0.21 0.21L0.79 0.79M0.79 0.21L0.21 0.79" stroke="#5c3f1f" stroke-width="0.035"/>`
   },
   {
     id: "chest", w: 1, h: 1,
-    svg: `<rect x="0.12" y="0.24" width="0.76" height="0.52" rx="0.04" fill="#6e4423" stroke="#2d1b0d" stroke-width="0.04"/>
-<path d="M0.3 0.24v0.52M0.7 0.24v0.52" stroke="#9a9a9a" stroke-width="0.05"/>
+    svg: `<rect data-z="0.42~0.3" data-m="wood" x="0.12" y="0.24" width="0.76" height="0.52" rx="0.04" fill="#6e4423" stroke="#2d1b0d" stroke-width="0.04"/>
+<path data-z="+0.012" fill="none" d="M0.3 0.24v0.52M0.7 0.24v0.52" stroke="#9a9a9a" stroke-width="0.05"/>
 <rect x="0.45" y="0.66" width="0.1" height="0.1" fill="#c8a040" stroke="#5a4510" stroke-width="0.015"/>`
   },
   {
     id: "table", w: 2, h: 1,
-    svg: `<rect x="0.1" y="0.15" width="1.8" height="0.7" rx="0.05" fill="#8b5e34" stroke="#3e2914" stroke-width="0.04"/>
-<path d="M0.12 0.38h1.76M0.12 0.62h1.76" stroke="#6b4626" stroke-width="0.02"/>`
+    svg: `<rect data-z="0.5" data-m="wood" x="0.1" y="0.15" width="1.8" height="0.7" rx="0.05" fill="#8b5e34" stroke="#3e2914" stroke-width="0.04"/>
+<path data-z="+-0.012" fill="none" d="M0.12 0.38h1.76M0.12 0.62h1.76" stroke="#6b4626" stroke-width="0.02"/>`
   },
   {
     id: "chair", w: 1, h: 1,
-    svg: `<rect x="0.28" y="0.34" width="0.44" height="0.42" rx="0.04" fill="#8b5e34" stroke="#3e2914" stroke-width="0.035"/>
-<rect x="0.25" y="0.2" width="0.5" height="0.11" rx="0.03" fill="#6b4626" stroke="#3e2914" stroke-width="0.03"/>`
+    svg: `<rect data-z="0.3" data-m="wood" x="0.28" y="0.34" width="0.44" height="0.42" rx="0.04" fill="#8b5e34" stroke="#3e2914" stroke-width="0.035"/>
+<rect data-z="0.6" data-m="wood" x="0.25" y="0.2" width="0.5" height="0.11" rx="0.03" fill="#6b4626" stroke="#3e2914" stroke-width="0.03"/>`
   },
   {
     id: "bed", w: 1, h: 2,
-    svg: `<rect x="0.1" y="0.08" width="0.8" height="1.84" rx="0.04" fill="#5b3a1f" stroke="#2d1b0d" stroke-width="0.04"/>
-<rect x="0.16" y="0.14" width="0.68" height="1.7" fill="#c9c1ad"/>
-<rect x="0.24" y="0.22" width="0.52" height="0.3" rx="0.07" fill="#ece6d6" stroke="#b0a890" stroke-width="0.015"/>
-<rect x="0.16" y="0.75" width="0.68" height="1.09" fill="#7b2e2e"/>
+    svg: `<rect data-z="0.32" data-m="wood" x="0.1" y="0.08" width="0.8" height="1.84" rx="0.04" fill="#5b3a1f" stroke="#2d1b0d" stroke-width="0.04"/>
+<rect data-z="0.36" data-m="cloth" x="0.16" y="0.14" width="0.68" height="1.7" fill="#c9c1ad"/>
+<rect data-z="0.46~0.38" data-m="cloth" x="0.24" y="0.22" width="0.52" height="0.3" rx="0.07" fill="#ece6d6" stroke="#b0a890" stroke-width="0.015"/>
+<rect data-z="0.4~0.37" data-m="cloth" x="0.16" y="0.75" width="0.68" height="1.09" fill="#7b2e2e"/>
 <path d="M0.16 0.8h0.68" stroke="#a24646" stroke-width="0.04"/>`
   },
   {
     id: "pillar", w: 1, h: 1,
-    svg: `<rect x="0.1" y="0.1" width="0.8" height="0.8" rx="0.06" fill="#5f5a53" stroke="#2f2c28" stroke-width="0.035"/>
-<circle cx="0.5" cy="0.5" r="0.32" fill="#8c877e" stroke="#4a4640" stroke-width="0.035"/>
+    svg: `<rect data-z="0.2" data-m="stone" x="0.1" y="0.1" width="0.8" height="0.8" rx="0.06" fill="#5f5a53" stroke="#2f2c28" stroke-width="0.035"/>
+<circle data-z="2.2" data-m="stone" cx="0.5" cy="0.5" r="0.32" fill="#8c877e" stroke="#4a4640" stroke-width="0.035"/>
 <circle cx="0.5" cy="0.5" r="0.2" fill="none" stroke="#a8a299" stroke-width="0.025"/>`
   },
   {
     id: "stairs", w: 1, h: 1,
-    svg: `<rect x="0.05" y="0.05" width="0.9" height="0.9" fill="#55504a" stroke="#2f2c28" stroke-width="0.03"/>
-<rect x="0.05" y="0.05" width="0.9" height="0.18" fill="#8a847a"/>
-<rect x="0.05" y="0.23" width="0.9" height="0.18" fill="#7a746b"/>
-<rect x="0.05" y="0.41" width="0.9" height="0.18" fill="#6b665e"/>
-<rect x="0.05" y="0.59" width="0.9" height="0.18" fill="#5e5952"/>
+    svg: `<rect data-z="0.12" data-m="stone" x="0.05" y="0.05" width="0.9" height="0.9" fill="#55504a" stroke="#2f2c28" stroke-width="0.03"/>
+<rect data-z="0.6" data-m="stone" x="0.05" y="0.05" width="0.9" height="0.18" fill="#8a847a"/>
+<rect data-z="0.48" data-m="stone" x="0.05" y="0.23" width="0.9" height="0.18" fill="#7a746b"/>
+<rect data-z="0.36" data-m="stone" x="0.05" y="0.41" width="0.9" height="0.18" fill="#6b665e"/>
+<rect data-z="0.24" data-m="stone" x="0.05" y="0.59" width="0.9" height="0.18" fill="#5e5952"/>
 <path d="M0.05 0.23h0.9M0.05 0.41h0.9M0.05 0.59h0.9M0.05 0.77h0.9" stroke="#2f2c28" stroke-width="0.02"/>`
   }
 ];

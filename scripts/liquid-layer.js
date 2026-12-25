@@ -13,10 +13,11 @@ import { defaultResolve } from "./render.js";
 import { sunState } from "./sun.js";
 import { SURFACE_VERT, QUAD_CORNERS, buildField, sampleInto } from "./water.js";
 import { waterField } from "./water-layer.js";
-import { MAT, emptyRelief, roughen, fillRings, raiseWall, reliefFromPixels, matAt } from "./relief.js";
+import { MAT, emptyRelief, roughen, fillRings, raiseWall, reliefFromPixels, matAt, coarsen, detailPixels, reliefImage } from "./relief.js";
+import { Ground } from "./mud.js";
 import { Liquid, LIQUIDS, CHUNK, STEP, MARK, eventMarks } from "./liquid.js";
 import {
-  FILM_FRAG, MARK_VERT, MARK_FRAG, RELIEF_FRAG, MARK_FLOATS, packMarks, kindIndex, colorUniforms, opacities, sunVector, groundLook, groundPixels
+  FILM_FRAG, MARK_VERT, MARK_FRAG, SOIL_FRAG, MARK_FLOATS, packMarks, kindIndex, colorUniforms, opacities, sunVector, groundLook, groundPixels
 } from "./liquid-gl.js";
 
 /** Au-dessus de l'eau et de l'herbe, sous les ombres (1.5), les arbres et les jetons. */
@@ -26,6 +27,8 @@ export const LIQUID_LEVELS = { OFF: 0, STILL: 1, FULL: 2 };
 /** Événements et marques gardés par scène : au-delà, les plus anciens s'effacent. */
 const MAX_EVENTS = 400, MAX_MARKS = 14000;
 /** Temps de rattrapage à l'ouverture d'une scène (secondes simulées), et par image (ms). */
+/** La boue faite par une eau évaporée se retrouve à l'ouverture de la scène pendant un jour (secondes). */
+const MUD_LASTS = 86400;
 const CATCH_UP = 90, SLICE_MS = 5;
 
 let state = null, job = 0, saveTimer = null, saving = null;
@@ -69,6 +72,16 @@ function addWalls(rl, scene, exported, size, ox, oy) {
   }
 }
 
+/** Une ligne d'image d'un octet par point doit avoir une longueur multiple de 4. */
+const stride = (w) => Math.ceil(w / 4) * 4;
+function padded(px, w) {
+  const s = stride(w);
+  if (s === w) return px;
+  const h = px.length / w, out = new Uint8Array(s * h).fill(128);
+  for (let y = 0; y < h; y++) out.set(px.subarray(y * w, (y + 1) * w), y * s);
+  return out;
+}
+
 /* ---------- calque ---------- */
 
 function teardown() {
@@ -97,8 +110,8 @@ export async function refreshLiquids() {
   const d = canvas.dimensions, size = d.size, ox = d.sceneX ?? d.sceneRect?.x ?? 0, oy = d.sceneY ?? d.sceneRect?.y ?? 0;
   const width = (d.sceneWidth ?? d.sceneRect?.width) / size, height = (d.sceneHeight ?? d.sceneRect?.height) / size;
   const flag = scene.getFlag(MODULE_ID, "relief");
-  let rl = null;
-  if (flag?.src) try { rl = await loadRelief(flag); } catch (error) { log("Relief illisible, sol plat", error); }
+  let rl = null, fine = null;
+  if (flag?.src) try { rl = await loadRelief(flag); if (flag.F > 1) { fine = rl; rl = coarsen(fine, flag.F); } } catch (error) { log("Relief illisible, sol plat", error); }
   if (my !== job) return;
   const exported = !!rl;
   rl ??= flatRelief(scene, width, height);
@@ -117,11 +130,15 @@ export async function refreshLiquids() {
   parent.sortDirty = true;
   const marksBox = root.addChild(new PIXI.Container()), films = root.addChild(new PIXI.Container());
 
+  const groundBox = root.addChildAt(new PIXI.Container(), 0), detail = PIXI.Texture.fromBuffer(fine ? padded(detailPixels(fine, rl), fine.W) : new Uint8Array(4).fill(128), fine ? stride(fine.W) : 4, fine ? fine.H : 1, { ...npm(), format: PIXI.FORMATS?.LUMINANCE ?? 6409 });
   const me = {
+    // Les hauteurs fines ne servent qu'à la vue du relief : inutile de les garder chez les joueurs.
+    fine: fine && !game.user?.isGM ? { W: fine.W, H: fine.H, R: fine.R } : fine, detail, groundBox, soilBlocks: new Map(), ground: new Ground(rl, { dry: Math.max(1, Number(setting("liquidDry", 30))) * 60 }), soakIn: 0,
     scene, root, films, marksBox, rl, size, ox, oy, level, textures: new Set(), liquids: new Map(), blocks: new Map(), marks: [],
     store: { ev: [], bl: {} }, delayed: [], last: new Map(), epoch: clock(), jump: 0, acc: 0, catchUp: 0, field: undefined,
     sun: sunVector(sunState()), light: sunState().light, stats: diagLine("Liquides"), dirtyMarks: false, ms: 0, slow: 0
   };
+  me.textures.add(detail);
   me.now = () => (clock() - me.epoch) / 1000 + me.jump;
   // Vitesse de l'eau : celle du calque de l'eau, ou refaite s'il est coupé. Lue au premier nuage.
   const buf = new Float64Array(5);
@@ -138,6 +155,7 @@ export async function refreshLiquids() {
     me.store = { ev: foundry.utils.deepClone(saved.ev), bl: foundry.utils.deepClone(saved.bl ?? {}) };
     for (const ev of me.store.ev) apply(me, ev, true);
     if (me.liquids.size) me.catchUp = CATCH_UP;
+    me.away = Math.max(0, ...me.store.ev.map((ev) => me.now() - startOf(me, ev)));
   }
   canvas.app.ticker.add(me.tick);
   diagLoaded("liquides", start);
@@ -155,7 +173,7 @@ function liquidOf(me, id) {
   // L'eau versée passe sous les autres liquides, qui s'y délayent.
   if (id === "water") me.films.addChildAt(q.box, 0); else me.films.addChild(q.box);
   q.shared = {
-    ...colorUniforms(id), uMurk: new Float32Array(LIQUIDS[id].murk), uK: LIQUIDS[id].k, uGloss: LIQUIDS[id].gloss, uSwell: 1,
+    ...colorUniforms(id), uMurk: new Float32Array(LIQUIDS[id].murk), uK: LIQUIDS[id].k, uGloss: LIQUIDS[id].gloss, uSwell: 1, uSilt: id === "water" ? 1 : 0, uDetail: me.detail, uSpan: new Float32Array(me.fine ? [me.fine.R / stride(me.fine.W), me.fine.R / me.fine.H] : [1, 1]),
     uSun: me.sun, uLight: me.light, uRes: me.rl.R, uPPC: me.size, uTime: 0
   };
   q.blocks = new Map();
@@ -175,19 +193,23 @@ function apply(me, ev, replay = false) {
     for (const q of me.liquids.values()) if (all) q.clean(); else q.clean(ev.x, ev.y, ev.r);
     me.marks = all ? [] : me.marks.filter((m) => Math.hypot(m.x - ev.x, m.y - ev.y) > ev.r);
     me.delayed = all ? [] : me.delayed.filter((m) => Math.hypot(m.x - ev.x, m.y - ev.y) > ev.r);
+    if (all) me.ground.clean(); else me.ground.clean(ev.x, ev.y, ev.r);
     me.dirtyMarks = true;
     return;
   }
+  if (ev.k === "drag") { me.ground.drag(ev.pts, ev.r); return; }
+  if (ev.k === "walk") me.ground.tread(ev.pts, ev.r);
   if (ev.k === "stop") { for (const q of me.liquids.values()) q.stop(ev.key); return; }
-  const liquid = liquidOf(me, ev.c);
+  const liquid = ev.k === "walk" ? null : liquidOf(me, ev.c);
   if (ev.k === "pour") {
-    if (liquid.kind.vanish && me.now() - start > liquid.dry * 1.5) return;
+    // Évaporé depuis longtemps ; avant cela, il coule encore : la boue qu'il a faite reste un jour.
+    if (liquid.kind.vanish && me.now() - start > MUD_LASTS) return;
     liquid.pour(ev.x, ev.y, ev.q, ev.d, { radius: ev.r ?? 0.1, start, key: ev.key ?? null });
     return;
   }
   // Gouttes et empreintes : au sol, une marque ; dans l'eau, un peu de trouble.
   for (const m of eventMarks(ev, me.rl)) {
-    if (matAt(me.rl, m.x, m.y) !== MAT.WATER) { m.c = ev.c; m.t = start + m.at; me.marks.push(m); }
+    if (matAt(me.rl, m.x, m.y) !== MAT.WATER) { m.c = ev.c ?? "mud"; m.t = start + m.at; me.marks.push(m); }
     else if (!old && ev.k === "hit" && m.type === MARK.DROP) me.delayed.push({ x: m.x, y: m.y, t: start + m.at, q: m.w * m.l * 9, c: ev.c });
   }
   if (me.marks.length > MAX_MARKS) me.marks.splice(0, me.marks.length - MAX_MARKS);
@@ -254,15 +276,17 @@ function flush() {
 
 /* ---------- à chaque image ---------- */
 
-/** Film de liquide sous un point (cases) : épaisseur et sécheresse du plus épais des sangs. */
+/** Ce qui colle aux semelles sous un point (cases) : épaisseur et sécheresse du plus épais des sangs, ou la boue. */
 export function bloodUnder(x, y) {
   let best = null;
   if (!state) return null;
+  const wet = state.ground.muddy(x, y);
+  if (wet > 0.3) best = { id: "mud", amount: 0.25 + wet * 0.4, dry: 0 };
   const i = Math.floor(y * state.rl.R) * state.rl.W + Math.floor(x * state.rl.R);
   for (const [id, q] of state.liquids) if (id !== "water" && q.amt[i] > (best?.amount ?? 0)) best = { id, amount: q.amt[i], dry: q.dryness(i, state.now()) };
   return best;
 }
-export const liquidScene = () => (state ? { rl: state.rl, size: state.size, ox: state.ox, oy: state.oy, scene: state.scene, matAt: (x, y) => matAt(state.rl, x, y) } : null);
+export const liquidScene = () => (state ? { rl: state.rl, size: state.size, ox: state.ox, oy: state.oy, scene: state.scene, matAt: (x, y) => matAt(state.rl, x, y), muddy: (x, y) => state.ground.muddy(x, y) } : null);
 
 function tick(me) {
   const t0 = performance.now(), dt = Math.min(0.15, (canvas.app.ticker.deltaMS ?? 16) / 1000), now = me.now();
@@ -271,14 +295,20 @@ function tick(me) {
     while (me.catchUp > 0 && performance.now() - t0 < SLICE_MS) {
       let busy = false;
       for (const q of me.liquids.values()) { q.replay = true; if (q.step(now)) busy = true; }
+      soak(me, STEP);
       me.catchUp = busy ? me.catchUp - STEP : 0;
     }
-    if (me.catchUp <= 0) for (const q of me.liquids.values()) q.replay = false;
+    if (me.catchUp <= 0) {
+      for (const q of me.liquids.values()) { q.replay = false; q.age(now); }
+      // Ce qui a séché entre-temps laisse une boue sèche.
+      me.ground.soak(me.liquids.values(), me.away, Infinity);
+    }
   } else {
     me.acc = Math.min(STEP * 3, me.acc + dt);
     while (me.acc >= STEP) {
       me.acc -= STEP;
       for (const q of me.liquids.values()) q.step(now);
+      soak(me, STEP);
     }
   }
   if (me.delayed.length) me.delayed = me.delayed.filter((m) => { if (m.t > now) return true; liquidOf(me, m.c).add(m.x, m.y, m.q, 0.05, now); return false; });
@@ -302,6 +332,13 @@ function tick(me) {
   if (me.stats && Math.random() < 0.05) me.stats.textContent = `Liquides : ${me.marks.length} marques · ${[...me.liquids.values()].reduce((s, q) => s + q.film.size + q.murk.size, 0)} blocs actifs · calcul ${me.ms.toFixed(2)} ms`;
 }
 
+/** La terre boit quatre fois par seconde : assez pour la voir changer. */
+function soak(me, dt) {
+  if ((me.soakIn += dt) < 0.25) return;
+  me.ground.soak(me.liquids.values(), me.soakIn);
+  me.soakIn = 0;
+}
+
 /** L'eau se trouble autour d'un jeton qui saigne, et le nuage s'étire derrière lui quand il avance. */
 function bleedInWater(me, now, dt) {
   for (const [id, b] of Object.entries(me.store.bl)) {
@@ -323,7 +360,7 @@ function bleedInWater(me, now, dt) {
 }
 
 function draw(me, now) {
-  const ppc = me.size * Math.abs(canvas.stage.scale.x) * (canvas.app.renderer.resolution ?? 1), { rl } = me;
+  const ppc = me.size * Math.abs(canvas.stage.scale.x) * (canvas.app.renderer.resolution ?? 1);
   const budget = performance.now() + 4;
   for (const q of me.liquids.values()) {
     Object.assign(q.shared, { uTime: me.level > 1 ? now % 3600 : 0, uPPC: ppc, uLight: me.light });
@@ -333,11 +370,8 @@ function draw(me, now) {
       let b = q.blocks.get(c);
       if (!b) {
         const S = CHUNK + 4, data = new Uint8Array(S * S * 4), tex = PIXI.Texture.fromBuffer(data, S, S, npm());
-        let ground = me.blocks.get(c);
-        if (!ground) { ground = PIXI.Texture.fromBuffer(groundPixels(rl, c, q.cw), S, S, npm()); me.blocks.set(c, ground); me.textures.add(ground); }
-        const x0 = ((c % q.cw) * CHUNK) / rl.R, y0 = (Math.floor(c / q.cw) * CHUNK) / rl.R, x1 = Math.min(rl.width, x0 + CHUNK / rl.R), y1 = Math.min(rl.height, y0 + CHUNK / rl.R);
-        const geo = new PIXI.Geometry().addAttribute("aVertexPosition", new Float32Array([x0, y0, x1, y0, x0, y1, x1, y1]), 2);
-        const shader = PIXI.Shader.from(SURFACE_VERT, FILM_FRAG, Object.assign(Object.create(null), q.shared, { uTex: tex, uGround: ground, uOrigin: new Float32Array([x0, y0]) }));
+        const { x0, y0, geo } = blockGeometry(me, c);
+        const shader = PIXI.Shader.from(SURFACE_VERT, FILM_FRAG, Object.assign(Object.create(null), q.shared, { uTex: tex, uGround: lookOf(me, c), uOrigin: new Float32Array([x0, y0]) }));
         b = { data, tex, shader, mesh: q.box.addChild(new PIXI.Mesh(geo, shader, undefined, PIXI.DRAW_MODES.TRIANGLE_STRIP)) };
         me.textures.add(tex);
         q.blocks.set(c, b);
@@ -348,11 +382,43 @@ function draw(me, now) {
     }
     for (const b of q.blocks.values()) { const u = b.shader.uniforms; u.uTime = q.shared.uTime; u.uPPC = ppc; u.uLight = me.light; }
   }
+  drawGround(me, budget);
   if (me.dirtyMarks) {
     me.dirtyMarks = false;
     drawMarks(me);
   }
   if (me.marksMesh) Object.assign(me.marksMesh.shader.uniforms, { uTime: now, uPPC: ppc, uLight: me.light });
+}
+
+/** Aspect du sol d'un bloc, partagé par tout ce qui s'y dessine. */
+function lookOf(me, c) {
+  let t = me.blocks.get(c);
+  if (!t) { t = PIXI.Texture.fromBuffer(groundPixels(me.rl, c, me.ground.cw), CHUNK + 4, CHUNK + 4, npm()); me.blocks.set(c, t); me.textures.add(t); }
+  return t;
+}
+
+/** Coin et taille d'un bloc, en cases. */
+function blockGeometry({ rl, ground }, c) {
+  const x0 = ((c % ground.cw) * CHUNK) / rl.R, y0 = (Math.floor(c / ground.cw) * CHUNK) / rl.R, x1 = Math.min(rl.width, x0 + CHUNK / rl.R), y1 = Math.min(rl.height, y0 + CHUNK / rl.R);
+  return { x0, y0, geo: new PIXI.Geometry().addAttribute("aVertexPosition", new Float32Array([x0, y0, x1, y0, x0, y1, x1, y1]), 2) };
+}
+
+function drawGround(me, budget) {
+  for (const c of me.ground.dirty) {
+    if (performance.now() > budget) break;
+    me.ground.dirty.delete(c);
+    let b = me.soilBlocks.get(c);
+    if (!b) {
+      const S = CHUNK + 4, data = new Uint8Array(S * S * 4), tex = PIXI.Texture.fromBuffer(data, S, S, npm()), { x0, y0, geo } = blockGeometry(me, c);
+      const shader = PIXI.Shader.from(SURFACE_VERT, SOIL_FRAG, { uTex: tex, uGround: lookOf(me, c), uOrigin: new Float32Array([x0, y0]), uRes: me.rl.R, uSun: me.sun, uLight: me.light });
+      b = { data, tex, shader, mesh: me.groundBox.addChild(new PIXI.Mesh(geo, shader, undefined, PIXI.DRAW_MODES.TRIANGLE_STRIP)) };
+      me.textures.add(tex);
+      me.soilBlocks.set(c, b);
+    }
+    me.ground.pixels(c, b.data);
+    b.tex.baseTexture.update();
+  }
+  for (const b of me.soilBlocks.values()) b.shader.uniforms.uLight = me.light;
 }
 
 function drawMarks(me) {
@@ -380,12 +446,11 @@ export function toggleRelief(on) {
   if (!state) return false;
   if (state.reliefMesh) { state.reliefMesh.destroy(); state.reliefMesh = null; }
   if (!on) return false;
-  const { rl, root } = state, px = new Uint8Array(rl.W * rl.H * 4);
-  for (let i = 0; i < rl.h.length; i++) { px[i * 4] = Math.max(0, Math.min(255, (rl.h[i] + 2) * 63.75)); px[i * 4 + 2] = rl.m[i] === MAT.WATER ? 255 : 0; px[i * 4 + 3] = 255; }
-  const tex = PIXI.Texture.fromBuffer(px, rl.W, rl.H, npm());
-  state.textures.add(tex);
-  const geo = new PIXI.Geometry().addAttribute("aVertexPosition", new Float32Array([0, 0, rl.width, 0, 0, rl.height, rl.width, rl.height]), 2);
-  state.reliefMesh = root.addChildAt(new PIXI.Mesh(geo, PIXI.Shader.from(SURFACE_VERT, RELIEF_FRAG, { uRelief: tex, uSize: new Float32Array([rl.width, rl.height]) }), undefined, PIXI.DRAW_MODES.TRIANGLE_STRIP), 0);
+  const rl = state.fine?.h ? state.ground.over(state.fine) : state.rl, tex = PIXI.Texture.fromBuffer(reliefImage(rl), rl.W, rl.H, { ...npm(), mipmap: PIXI.MIPMAP_MODES?.ON ?? 2 });
+  // Au-dessus du sol abîmé, sous les liquides.
+  const sprite = state.reliefMesh = state.root.addChildAt(new PIXI.Sprite(tex), 1);
+  sprite.scale.set(1 / rl.R);
+  sprite.once("destroyed", () => tex.destroy(true));
   return true;
 }
 
@@ -410,6 +475,7 @@ export function registerLiquids() {
     if (!state || !(delta > 60)) return;
     state.jump += delta;
     for (const q of state.liquids.values()) { q.evaporate(delta); for (const c of q.used) q.dirty.add(c); for (const s of q.sources) s.start += delta; }
+    state.ground.soak(state.liquids.values(), delta, Infinity);
   });
   Hooks.on("vellumPreload", (scene, add) => { const r = scene.getFlag(MODULE_ID, "relief"); if (r?.src) add(r.src); });
 }

@@ -4,7 +4,7 @@
  */
 import { MODULE_ID, MAX_TEXTURE, log } from "./constants.js";
 import { renderSVG, defaultResolve } from "./render.js";
-import { usedAssetSources } from "./library.js";
+import { usedAssetSources, isAssetKey } from "./library.js";
 import { windFlag, grassZone, normalizeWind } from "./wind.js";
 import { bladeField } from "./grass.js";
 import { paintStillGrass } from "./grass-gl.js";
@@ -19,7 +19,7 @@ import { isEmpty } from "./model.js";
 import { fireflySpots } from "./biomes.js";
 import { TREE_BY_TYPE } from "./trees.js";
 import { packTrees, TREE_PAGE, treePpc } from "./tree-pack.js";
-import { buildRelief, reliefPixels } from "./relief.js";
+import { buildRelief, reliefPixels, fineFactor, grainOf, maskOf, GRAIN } from "./relief.js";
 import { heightSVG, HEIGHT_PPC, MAX_HEIGHT } from "./height-export.js";
 import { makeCanvas } from "./tree-paint.js";
 import { TERRAINS, BIOME_SOILS } from "./catalog.js";
@@ -431,12 +431,12 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
   // Relief : la carte de profondeur sur laquelle coulent les liquides (liquid-layer.js).
   let reliefFlag = null;
   if (!region) try {
-    const rl = buildRelief(map), c = document.createElement("canvas");
+    const F = fineFactor(map.width, map.height), rl = buildRelief(map, { detail: F, ...(await reliefSources(map, resolve)) }), c = document.createElement("canvas");
     c.width = rl.W; c.height = rl.H;
     c.getContext("2d").putImageData(new ImageData(reliefPixels(rl), rl.W, rl.H), 0, 0);
     const blob = await new Promise((done) => c.toBlob(done, "image/png"));
     c.width = c.height = 0;
-    reliefFlag = { v: 1, src: await uploadImage(blob, "png", map.name, "-relief"), W: rl.W, H: rl.H, width: map.width, height: map.height };
+    reliefFlag = { v: 2, F, src: await uploadImage(blob, "png", map.name, "-relief"), W: rl.W, H: rl.H, width: map.width, height: map.height };
   } catch (error) {
     log("Relief non exporté", error);
   }
@@ -501,6 +501,41 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
   else if (scene.getFlag(MODULE_ID, "fireflies")) await scene.unsetFlag(MODULE_ID, "fireflies");
   await refreshThumbnail(scene);
   return { scene, created, reduced, missing };
+}
+
+/** Pixels d'une image, réduite à n × n. null : illisible. */
+async function squarePixels(src, n, fit = false) {
+  try {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true });
+    c.width = c.height = n;
+    // fit = [w, h] : image d'objet, centrée sans déformation dans son rectangle étiré au carré.
+    const w = fit ? img.naturalWidth / fit[0] : 1, h = fit ? img.naturalHeight / fit[1] : 1, k = n / Math.max(w, h);
+    g.drawImage(img, (n - w * k) / 2, (n - h * k) / 2, w * k, h * k);
+    const px = g.getImageData(0, 0, n, n).data;
+    c.width = c.height = 0;
+    return px;
+  } catch (error) {
+    log("Image illisible pour le relief", error);
+    return null;
+  }
+}
+
+/** Ce que le relief lit dans les images : grain des sols peints, silhouettes des objets de la bibliothèque. */
+export async function reliefSources(map, resolve) {
+  const grain = new Map(), masks = new Map(), n = 384;
+  const churn = (map.paths ?? []).some((q) => q.trench) ? churnSoil(map.biome?.id) : null, base = map.biome && BIOME_SOILS[map.biome.id];
+  await Promise.all(TERRAINS.filter((t) => GRAIN[t.id] && t.ground && (map.terrains?.[t.id]?.length || t.id === base || t.id === churn || map.paths?.some((q) => q.terrain === t.id || q.edge === t.id))).map(async (t) => {
+    const uri = await loadGroundTile(t.ground), px = uri && await squarePixels(uri, n);
+    if (px) grain.set(t.id, grainOf(px, n, t.w));
+  }));
+  await Promise.all([...new Set((map.props ?? []).map((p) => p.type).filter(isAssetKey))].map(async (type) => {
+    const def = map.assets?.[type.slice(6)], px = def?.src && await squarePixels(resolve(def.src), 96, [def.w, def.h]);
+    if (px) masks.set(type, maskOf(px, 96));
+  }));
+  return { grain, masks };
 }
 
 /**

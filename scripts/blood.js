@@ -133,8 +133,32 @@ function learn() {
 
 const JUMPS = new Set(["blink", "displace"]);
 
+/** Sols où un corps traîné laisse un sillon. */
+const DIGS = new Set([MAT.EARTH, MAT.SAND, MAT.MUD, MAT.SNOW, MAT.GRASS, MAT.GRAVEL]);
+
+/** Morceaux d'un trajet où test(x, y) est vrai, longs d'au moins 0,3 case. */
+function crossing(pts, test) {
+  const out = [];
+  let run = null, L = 0;
+  const end = () => { if (run && L > 0.3) out.push(run); run = null; L = 0; };
+  for (let k = 0; k + 1 < pts.length; k++) {
+    const [ax, ay] = pts[k], [bx, by] = pts[k + 1], d = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(d / 0.25));
+    let mine = false; // le dernier point du morceau est au milieu de ce segment : le suivant le remplace
+    for (let j = k ? 1 : 0; j <= n; j++) {
+      const p = [ax + ((bx - ax) * j) / n, ay + ((by - ay) * j) / n];
+      if (!test(...p)) { end(); mine = false; continue; }
+      if (!run) { run = [p]; continue; }
+      L += d / n;
+      if (mine) run[run.length - 1] = p; else run.push(p);
+      mine = true;
+    }
+  }
+  end();
+  return out;
+}
+
 function moved(doc, movement) {
-  if (!isActiveGM() || doc.hidden || doc.parent?.id !== canvas.scene?.id || !Number(setting("bloodAmount"))) return;
+  if (!isActiveGM() || doc.hidden || doc.parent?.id !== canvas.scene?.id) return;
   const s = liquidScene();
   if (!s) return;
   const steps = [movement?.origin, ...(movement?.passed?.waypoints ?? []), ...(movement?.passed?.waypoints?.length ? [] : [movement?.destination])].filter(Boolean);
@@ -145,10 +169,15 @@ function moved(doc, movement) {
     if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > 0.02) pts.push(p);
   }
   if (pts.length < 2) return;
-  const r = Math.max(0.2, Math.min(3, doc.width / 2)), b = bleeders()[doc.id], life = known.get(doc.id)?.life ?? 1;
+  const r = Math.max(0.2, Math.min(3, doc.width / 2)), b = bleeders()[doc.id], life = lifeOf(doc, setting("bloodPath").trim(), setting("bloodCounter")) ?? 1;
+  // Un corps : plus de vie, ou « Mort » choisi sur le jeton.
+  const dead = life <= 0 || !!b?.until || !!doc.hasStatusEffect?.(CONFIG.specialStatusEffects?.DEFEATED ?? "dead"), bleeds = b && !(b.until && Date.now() > b.until);
   const high = steps.at(-1).elevation > 0;
-  if (b && !(b.until && Date.now() > b.until)) emitLiquid({ k: "drip", pts, p: b.p, r, v: 6, c: b.c, ...(life <= 0 && !high ? { drag: 1 } : {}) });
-  if (high || life <= 0) return;
+  if (dead && !high && crossing(pts, (x, y) => DIGS.has(s.matAt(x, y))).length) emitLiquid({ k: "drag", pts, r });
+  if (bleeds) emitLiquid({ k: "drip", pts, p: b.p, r, v: 6, c: b.c, ...(dead && !high ? { drag: 1 } : {}) });
+  if (high || (dead && bleeds)) return;
+  // Des pas dans la boue la creusent.
+  if (!dead) for (const run of crossing(pts, (x, y) => s.muddy(x, y) > 0.35)) emitLiquid({ k: "walk", pts: run, r, v: 6 });
   // Dernier point du trajet où le jeton marche dans du sang encore frais : ses pas partent de là.
   let from = null, k0 = 0;
   for (let k = 0; k + 1 < pts.length; k++) {
@@ -162,7 +191,7 @@ function moved(doc, movement) {
   }
   if (!from) return;
   const rest = [[from.x, from.y], ...pts.slice(k0 + 1)], L = rest.slice(1).reduce((q, p, k) => q + Math.hypot(p[0] - rest[k][0], p[1] - rest[k][1]), 0);
-  if (L > 0.4) emitLiquid({ k: "step", pts: rest, p: from.p, r, v: 6, c: from.c });
+  if (L > 0.4) emitLiquid({ ...(dead ? { k: "drip", drag: 1 } : { k: "step" }), pts: rest, p: from.p, r, v: 6, c: from.c });
 }
 
 /* ---------- commandes du MJ ---------- */

@@ -136,9 +136,11 @@ Le réglage **Herbe : rendu** permet de revenir à l'herbe d'avant les optimisat
 
 ## Sang et liquides
 
-À l'export, la carte donne à la scène son **relief** : la profondeur de chaque point (tranchées, cratères, lits d'eau, berges, falaises, murs, objets) et la matière du sol. Tous les liquides coulent dessus. Une carte exportée avant la 0.2.32 est à réexporter ; sinon la scène a un sol plat, barré par ses murs.
+À l'export, la carte donne à la scène son **relief** : la profondeur de chaque point et la matière du sol, jusqu'à 48 points par case. Tout ce qui est dessiné y a sa vraie hauteur : chaque sac de sable, planche, pavé, rondin, pierre, tronc et meuble, les strates des falaises, les galets des rivières. Les objets de ta bibliothèque prennent la forme de leur image. Tous les liquides coulent dessus. Une carte exportée avant la 0.2.33 est à réexporter pour ce relief fin ; exportée avant la 0.2.32, la scène a un sol plat, barré par ses murs.
 
 - **Au sol** : une flaque s'étale, descend les pentes, remplit les creux, s'arrête aux murs. Elle reste en surface sur la pierre et le bois, la terre et le sable la boivent, la neige s'en imbibe autour, l'herbe la cache en partie.
+- **Boue** : la terre et l'herbe détrempées (eau, sang, acide) deviennent de la boue. Les pas y laissent des empreintes et des ornières où le liquide revient, et salissent le sol autour. Elle sèche et se craquelle.
+- **Corps traîné** : un jeton mort qu'on déplace creuse un sillon dans la terre, l'herbe, le sable, la boue ou la neige, en plus du sang. Il n'en laisse pas sur la pierre ni le bois.
 - **Dans l'eau** : le sang se dissout en un nuage qui part avec le courant et se dilue. Il apparaît quand un jeton qui saigne traverse l'eau, ou quand une flaque coule d'une berge.
 - **Jetons** : le sang suit leurs points de vie (giclure à chaque perte, gouttes sous la moitié, flaque à zéro). Le bouton goutte du jeton blesse à la main, arrête le saignement, nettoie autour, et choisit la couleur de son sang. Les créatures artificielles et les élémentaires ne saignent pas (types de D&D 5 et Pathfinder 2).
 - **Outil Liquides** (goutte, dans les outils des jetons, MJ seulement) : verser sang, eau, huile, boue ou acide, éponger, tout nettoyer, voir le relief.

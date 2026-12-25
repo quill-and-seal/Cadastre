@@ -52,14 +52,7 @@ const consts = (s) => s.replaceAll("KINDS", String(kinds.length));
 
 /* ---------- film ---------- */
 
-export const FILM_FRAG = `
-precision highp float;
-varying vec2 vPos;
-uniform sampler2D uTex, uGround;
-uniform vec2 uOrigin;
-uniform float uRes, uPPC, uTime, uK, uGloss, uSwell;
-uniform vec3 uMurk;
-${NOISE}${consts(SHADE)}
+const SOFT = `
 /** Lecture lissée (courbe cubique) : la grille ne se voit pas. */
 vec4 soft(vec2 g) {
   vec2 p = g - 0.5, i = floor(p), f = p - i;
@@ -69,7 +62,17 @@ vec4 soft(vec2 g) {
   return (texture2D(uTex, vec2(a.x, a.y)) * s0.x + texture2D(uTex, vec2(b.x, a.y)) * s1.x) * s0.y
        + (texture2D(uTex, vec2(a.x, b.y)) * s0.x + texture2D(uTex, vec2(b.x, b.y)) * s1.x) * s1.y;
 }
-void main() {
+`;
+
+export const FILM_FRAG = `
+precision highp float;
+varying vec2 vPos;
+uniform sampler2D uTex, uGround, uDetail;
+uniform vec2 uOrigin, uSpan;
+uniform float uRes, uPPC, uTime, uK, uGloss, uSwell, uSilt;
+uniform vec3 uMurk;
+${NOISE}${consts(SHADE)}
+${SOFT}void main() {
   vec2 g = (vPos - uOrigin) * uRes + 2.0;
   // Le bord ondule un peu plus finement que la grille.
   vec2 warp = vec2(noise(vPos * 11.0), noise(vPos * 11.0 + 40.0)) - 0.5;
@@ -104,7 +107,10 @@ void main() {
   }
 
   // Film libre.
-  float h = v.r * 3.0, e = 0.14 + (mid - 0.5) * 0.07;
+  float h = v.r * 3.0;
+  // Relief fin : le film remplit les joints et contourne ce qui dépasse (planche, caillou, sac).
+  h = max(0.0, h - (texture2D(uDetail, vPos * uSpan).r * 255.0 - 128.0) * 0.026 * smoothstep(0.02, 0.4, h));
+  float e = 0.14 + (mid - 0.5) * 0.07;
   float in0 = smoothstep(e - max(0.02, px * 0.35), e + max(0.02, px * 0.35), h);
   if (in0 > 0.0) {
     float t = 0.22 + smoothstep(e, e + 0.6, h) * min(1.15, 0.35 + h);
@@ -123,6 +129,8 @@ void main() {
     f.rgb *= 1.0 - 0.35 * dry * (1.0 - smoothstep(0.0, 0.28, h - e));
     f *= 1.0 - gap * 0.5;
     f *= in0 * (1.0 - grass * 0.4 * smoothstep(0.4, 0.8, noise(vPos * vec2(60.0, 24.0))));
+    // L'eau posée sur la terre ou la boue s'en charge.
+    f.rgb = mix(f.rgb, vec3(0.21, 0.155, 0.10) * f.a * (0.8 + 0.35 * mid), uSilt * smoothstep(0.2, 0.5, matte) * (1.0 - snow) * 0.75);
     outc = f + outc * (1.0 - f.a);
   }
   if (outc.a < 0.003) discard;
@@ -148,6 +156,7 @@ export const MARK_VERT = `
 precision highp float;
 attribute vec2 aVertexPosition;
 attribute vec4 aA, aB, aC, aD;
+varying vec3 vRot;
 uniform mat3 projectionMatrix;
 uniform mat3 translationMatrix;
 uniform float uTime, uFly;
@@ -157,6 +166,7 @@ varying float vSize, vAir, vRound;
 void main() {
   float age = uTime - aC.x;
   vec2 half_ = aA.zw, rot = aB.xy;
+  vRot = vec3(rot, sign(aA.w));
   float type = aC.y, margin = type < 0.5 ? 1.7 : 1.15;
   // En l'air : la goutte part de la blessure et file vers son point de chute.
   float way = max(0.03, length(aA.xy - aB.zw) / 6.0), air = clamp(-age / way, 0.0, 1.0);
@@ -179,6 +189,7 @@ void main() {
 export const MARK_FRAG = `
 precision highp float;
 varying vec2 vUv, vPos;
+varying vec3 vRot;
 varying vec4 vC, vD;
 varying float vSize, vAir, vRound;
 uniform float uPPC, uDry;
@@ -195,6 +206,19 @@ void main() {
     float spikes = vAir > 0.5 ? 0.0 : (noise(vec2(cos(ang) * 1.6 + seed * 50.0, sin(ang) * 1.6 + seed * 91.0)) - 0.3) * 0.32 + pow(noise(vec2(cos(ang) * 4.5 + seed * 20.0, sin(ang) * 4.5 + seed * 37.0)), 4.0) * 0.7 * smoothstep(0.55, 0.95, vRound);
     d = r - (0.72 + spikes * (0.6 + 0.4 * vD.x));
     thick = smoothstep(0.0, -0.5, d) * 0.85 + 0.12;
+  } else if (type > 2.5) {
+    // Pas dans la boue : semelle enfoncée, crampons au fond, bourrelet autour.
+    vec2 s = p - vec2(0.33, 0.0), h = p - vec2(-0.68, 0.0);
+    float a = length(s * vec2(1.55, 1.12 + 0.25 * p.x)) - 0.86, b = length(h * vec2(1.6, 1.3)) - 0.52;
+    d = min(a, b) + (noise(vPos * 22.0) - 0.5) * 0.22;
+    vec2 g = normalize(a < b ? s : h + 1e-4); g.y *= vRot.z;
+    g = vec2(g.x * vRot.x - g.y * vRot.y, g.x * vRot.y + g.y * vRot.x);
+    float wall = smoothstep(-0.38, -0.05, d) * (1.0 - smoothstep(0.0, 0.14, d)), rim = smoothstep(0.0, 0.1, d) * (1.0 - smoothstep(0.12, 0.3, d));
+    float lit = dot(g, normalize(uSun.xy + 1e-4)), pit = 1.0 - smoothstep(-0.1, 0.05, d), tread = smoothstep(0.35, 0.5, abs(fract(p.x * 4.6) - 0.5) * 2.0);
+    float dark = (0.30 + 0.12 * tread) * pit + 0.5 * max(0.0, lit) * wall + 0.25 * max(0.0, -lit) * rim, light = 0.4 * max(0.0, -lit) * wall + 0.3 * max(0.0, lit) * rim;
+    dark *= k; light *= k * uLight;
+    gl_FragColor = vec4(vec3(0.05, 0.032, 0.018) * dark + vec3(0.62, 0.52, 0.40) * light, max(dark, light));
+    return;
   } else if (type < 1.5) {
     // Botte : semelle, talon, crampons.
     vec2 s = p - vec2(0.33, 0.0), h = p - vec2(-0.68, 0.0);
@@ -205,12 +229,17 @@ void main() {
     thick = (0.22 + 0.62 * tread) * smoothstep(0.88 - k * 1.05, 1.12 - k * 0.85, gone);
   } else {
     // Traînée : stries dans le sens du déplacement.
-    float u = fract(vD.w) * 16.0 + p.x * 0.5, y = p.y;
+    float tip = floor(seed * 0.5 + 0.001), u = fract(vD.w) * 16.0 + p.x * 0.5, y = p.y;
+    seed -= tip * 2.0;
     float streak = noise(vec2(u * 0.55 + seed * 9.0, y * 9.0 + seed * 70.0)) * 0.6 + noise(vec2(u * 1.1, y * 26.0 + seed * 13.0)) * 0.4;
     d = max(abs(y) - 0.62 - 0.36 * noise(vec2(u * 0.9 + seed * 5.0, y > 0.0 ? 3.0 : 8.0)), abs(p.x) - 1.02);
     thick = smoothstep(1.02 - k, 1.45 - k * 0.7, streak) * 0.75 * smoothstep(0.0, -0.3, abs(y) - 1.0);
     // Deux morceaux voisins se recouvrent en fondu.
     thick *= smoothstep(1.13, 0.87, abs(p.x));
+    // Aux deux bouts, les stries s'effilent chacune à sa longueur.
+    float ragged = 1.5 * noise(vec2(y * 7.0 + seed * 40.0, 2.0)) - 0.95;
+    if (mod(tip, 2.0) > 0.5) thick *= smoothstep(ragged, ragged + 0.45, p.x);
+    if (tip > 1.5) thick *= smoothstep(ragged, ragged + 0.45, -p.x);
     aa = max(aa, 0.05);
   }
   float in0 = 1.0 - smoothstep(-aa, aa, d);
@@ -257,16 +286,43 @@ export function groundPixels(rl, c, cw) {
   return px;
 }
 
-/** Vue du relief : creux bleus à sombres, bosses claires, courbes de niveau. */
-export const RELIEF_FRAG = `
+/* ---------- sol : boue, ornières, sillons ---------- */
+
+export const SOIL_FRAG = `
 precision highp float;
 varying vec2 vPos;
-uniform sampler2D uRelief;
-uniform vec2 uSize;
+uniform sampler2D uTex, uGround;
+uniform vec2 uOrigin;
+uniform float uRes, uLight;
+uniform vec3 uSun;
+${NOISE}${SOFT}
+float lumps(vec2 p) { return noise(p * 6.0) * 0.55 + noise(p * 14.0 + 3.0) * 0.3 + noise(p * 33.0 + 8.0) * 0.15; }
 void main() {
-  vec4 v = texture2D(uRelief, vPos / uSize);
-  float h = v.r * 4.0 - 2.0;
-  vec3 c = h < 0.0 ? mix(vec3(0.55, 0.53, 0.50), vec3(0.03, 0.05, 0.16), min(1.0, -h / 1.4)) : mix(vec3(0.55, 0.53, 0.50), vec3(1.0, 0.95, 0.82), min(1.0, h / 1.6));
-  if (v.b > 0.5) c = mix(c, vec3(0.05, 0.35, 0.75), 0.6);
-  gl_FragColor = vec4(c, 1.0) * 0.82;
+  vec2 g = (vPos - uOrigin) * uRes + 2.0;
+  vec4 v = soft(g), look = texture2D(uGround, g / ${CHUNK + 4}.0);
+  float dig = (v.b * 255.0 - 128.0) / 640.0, l0 = lumps(vPos), grit = noise(vPos * 41.0);
+  float mud = smoothstep(0.18, 0.62, v.r + (l0 - 0.5) * 0.5), damp = v.g, bare = smoothstep(0.12, 0.6, v.a + (noise(vPos * 19.0) - 0.5) * 0.5);
+  if (mud + bare < 0.01 && abs(dig) < 0.002) discard;
+  // Pente du creux (par case), et mottes de la boue molle.
+  vec2 slope = vec2(soft(g + vec2(1.0, 0.0)).b - soft(g - vec2(1.0, 0.0)).b, soft(g + vec2(0.0, 1.0)).b - soft(g - vec2(0.0, 1.0)).b) * 0.398 * 0.5 * uRes * 1.6;
+  float soft_ = max(mud, bare * 0.35);
+  slope += vec2(lumps(vPos + vec2(0.02, 0.0)) - l0, lumps(vPos + vec2(0.0, 0.02)) - l0) * 3.0 * soft_;
+  vec3 n = normalize(vec3(-slope, 1.0)), h = normalize(uSun + vec3(0.0, 0.0, 1.0));
+  float shade = dot(n, uSun) / max(0.2, uSun.z);
+  // Terre à nu, puis boue par-dessus : sombre et luisante mouillée, claire et craquelée sèche.
+  float a = bare * 0.78;
+  vec3 c = mix(vec3(0.36, 0.26, 0.17), vec3(0.23, 0.16, 0.10), max(damp, 0.35)) * (0.72 + 0.3 * l0 + 0.26 * grit);
+  float am = mud * mix(0.6, 0.84, damp);
+  vec3 cm = mix(vec3(0.40, 0.31, 0.215), vec3(0.27, 0.19, 0.12), smoothstep(0.1, 0.75, damp)) * (0.7 + 0.6 * l0);
+  float ck = cracks(vPos * 5.0 + vec2(noise(vPos * 9.0), noise(vPos * 9.0 + 4.0)) * 0.5);
+  cm *= 1.0 - 0.6 * (1.0 - smoothstep(0.015, 0.075, ck)) * (1.0 - smoothstep(0.08, 0.4, damp)) * smoothstep(0.5, 0.9, mud);
+  c = mix(c, cm, am / max(0.001, max(a, am))); a = max(a, am);
+  vec4 o = vec4(c * clamp(shade, 0.3, 1.5) * a, a);
+  o.rgb += vec3(0.75, 0.80, 0.86) * (pow(max(dot(n, h), 0.0), 60.0) * 0.4 + smoothstep(0.55, 0.8, l0) * 0.05) * smoothstep(0.45, 0.95, damp) * mud * uLight;
+  // Le creux lui-même, ombré sur n'importe quel sol ; bleuté dans la neige.
+  float rest = 1.0 - a, dk = clamp((1.0 - shade) * 0.75 + max(0.0, -dig) * 2.2, 0.0, 0.6) * rest, lt = clamp((shade - 1.0) * 0.55, 0.0, 0.4) * rest * uLight;
+  o += vec4(mix(vec3(0.05, 0.035, 0.02), vec3(0.16, 0.22, 0.34), look.g) * dk, dk);
+  o += vec4(vec3(1.0, 0.96, 0.88) * lt, lt);
+  if (o.a < 0.004) discard;
+  gl_FragColor = o;
 }`;

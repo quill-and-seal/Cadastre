@@ -11,6 +11,7 @@ import * as poly from "./poly.js";
 import { mulberry32 } from "./catalog.js";
 import { flattenNodes } from "./curves.js";
 import { blot, bagRow } from "./war-props.js";
+import { up } from "./depth.js";
 
 const f = (n) => Math.round(n * 100) / 100;
 const WOOD = ["#5e4a33", "#6a543a", "#54412c", "#725b40", "#4a3926"];
@@ -98,7 +99,7 @@ function draw(map, prefix, list, gaps) {
     clods[1] += blot(x, y, s, rand, 0.3, 5);
     clods[2] += blot(x - s * 0.3, y - s * 0.35, s * 0.4, rand, 0.2, 4);
   }
-  out += `<path d="${clods[0]}" fill="#0c0805" fill-opacity="0.45"/><path d="${clods[1]}" fill="${E.clod}"/><path d="${clods[2]}" fill="${E.light}" fill-opacity="0.7"/>`;
+  out += `<path d="${clods[0]}" fill="#0c0805" fill-opacity="0.45"/><path data-z="+0.06~0.01" d="${clods[1]}" fill="${E.clod}"/><path d="${clods[2]}" fill="${E.light}" fill-opacity="0.7"/>`;
 
   // Fond : boue sombre, flaques, puis caillebotis.
   let inner = `<path d="${d}" fill="${E.floor}"/><path d="${d}" fill="url(#${prefix}-t-${soil})" fill-opacity="0.6"/>`;
@@ -126,13 +127,13 @@ function draw(map, prefix, list, gaps) {
       run.push(p);
       if (r() < 0.05) continue;
       const a = (Math.atan2(p.dy, p.dx) * 180) / Math.PI + (r() - 0.5) * 8, L = bw * (0.9 + r() * 0.2), th = 0.125 + r() * 0.025;
-      boards += `<g transform="translate(${f(p.x)} ${f(p.y)}) rotate(${f(a)})"><rect x="${f(-th / 2)}" y="${f(-L / 2)}" width="${f(th)}" height="${f(L)}" fill="${WOOD[Math.floor(r() * 5)]}" stroke="#150e07" stroke-width="0.02"/><path d="M${f(-th * 0.25)} ${f(-L / 2 + 0.04)}V${f(L / 2 - 0.06)}" stroke="#d8c39a" stroke-opacity="0.22" stroke-width="0.02"/></g>`;
+      boards += `<g transform="translate(${f(p.x)} ${f(p.y)}) rotate(${f(a)})"><rect data-z="0.12" data-m="wood" x="${f(-th / 2)}" y="${f(-L / 2)}" width="${f(th)}" height="${f(L)}" fill="${WOOD[Math.floor(r() * 5)]}" stroke="#150e07" stroke-width="0.02"/><path d="M${f(-th * 0.25)} ${f(-L / 2 + 0.04)}V${f(L / 2 - 0.06)}" stroke="#d8c39a" stroke-opacity="0.22" stroke-width="0.02"/></g>`;
     }
     flush();
     drawn.push(...poly.strokeRings(pts, bw / 2 + 0.08));
   }
-  inner += `<path d="${pools}" fill="#0c0805" fill-opacity="0.6" stroke="#0c0805" stroke-opacity="0.4" stroke-width="0.08"/><path d="${pools}" fill="${E.water}"/><path d="${glints}" fill="none" stroke="#cdd3bd" stroke-opacity="0.45" stroke-width="0.025" stroke-linecap="round"/>`
-    + `<path d="${rails}" fill="none" stroke="#0c0805" stroke-opacity="0.6" stroke-width="0.17" transform="translate(0.05 0.07)"/><path d="${rails}" fill="none" stroke="#33271a" stroke-width="0.09"/>${boards}`;
+  inner += `<path d="${pools}" fill="#0c0805" fill-opacity="0.6" stroke="#0c0805" stroke-opacity="0.4" stroke-width="0.08"/><path data-z="+-0.07~0" d="${pools}" fill="${E.water}"/><path d="${glints}" fill="none" stroke="#cdd3bd" stroke-opacity="0.45" stroke-width="0.025" stroke-linecap="round"/>`
+    + `<path d="${rails}" fill="none" stroke="#0c0805" stroke-opacity="0.6" stroke-width="0.17" transform="translate(0.05 0.07)"/><path data-z="0.07" data-m="wood" d="${rails}" fill="none" stroke="#33271a" stroke-width="0.09"/>${boards}`;
 
   // Parois : planches debout tenues par des poteaux, quelques-unes tombées (la terre se voit).
   let seams = "", posts = "", tops = "", holes = "";
@@ -146,8 +147,8 @@ function draw(map, prefix, list, gaps) {
     if (k % 7 === 3) { posts += `M${at(0, 0.02)}L${at(0, 0.38)}`; tops += `M${at(-0.03, 0.05)}L${at(-0.03, 0.34)}`; }
   });
   inner += `<g filter="url(#${id("fine")})">${stroke(1.05, "#050302", 0.6)}</g>` + stroke(0.6, "#1c130b", 1)
-    + tones.map((t, k) => `<path d="${t}" fill="${WOOD[k]}"/>`).join("") + `<path d="${holes}" fill="${E.clod}"/><path d="${seams}" stroke="#120b06" stroke-width="0.028" fill="none"/>`
-    + `<path d="${posts}" stroke="#120b06" stroke-width="0.15" stroke-linecap="round" fill="none"/><path d="${posts}" stroke="#5a452e" stroke-width="0.105" stroke-linecap="round" fill="none"/><path d="${tops}" stroke="#a48c66" stroke-opacity="0.6" stroke-width="0.025" fill="none"/>`
+    + tones.map((t, k) => `<path d="${t}" fill="${WOOD[k]}"/>`).join("") + `<path data-z="+-0.12" d="${holes}" fill="${E.clod}"/><path data-z="+-0.04" d="${seams}" stroke="#120b06" stroke-width="0.028" fill="none"/>`
+    + `<path data-z="+0.14~0.06" data-m="wood" d="${posts}" stroke="#120b06" stroke-width="0.15" stroke-linecap="round" fill="none"/><path d="${posts}" stroke="#5a452e" stroke-width="0.105" stroke-linecap="round" fill="none"/><path d="${tops}" stroke="#a48c66" stroke-opacity="0.6" stroke-width="0.025" fill="none"/>`
     // L'ombre du bord nord-ouest tombe au fond, la paroi sud-est prend la lumière.
     + `<g filter="url(#${id("fine")})">${stroke(0.95, "#050302", 0.62, `transform="translate(0.24 0.28)"`)}</g>` + stroke(0.1, "#e2cfa4", 0.22, `transform="translate(-0.09 -0.1)"`);
   out += `<g clip-path="url(#${id("clip")})">${inner}</g>` + stroke(0.05, "#120b06", 0.9);
@@ -161,7 +162,7 @@ function draw(map, prefix, list, gaps) {
     if (wave > -1.35 && rand() > 0.03) put(0.17 + rand() * 0.04, front);
     if (wave > 0.1 && rand() > 0.06) put(0.43 + rand() * 0.06, back);
   }));
-  return out + bagRow(back, rand, { snow }) + bagRow(front, rand, { snow });
+  return out + bagRow(back, rand, { snow }) + bagRow(front, rand, { snow, z: 0.3 });
 }
 
 /** Réseaux de barbelés : piquets croisés, rouleaux de fil et leurs barbes. */
@@ -189,7 +190,7 @@ export function renderWires(map) {
   }
   if (!dark) return "";
   const p = (d, c, w, o = 1, extra = "") => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-opacity="${o}" stroke-linejoin="round" stroke-linecap="round" ${extra}/>`;
-  return p(shadow + posts, "#0a0604", 0.05, 0.4, `transform="translate(0.08 0.1)"`) + p(posts, "#140d07", 0.15) + p(posts, "#6a5239", 0.095) + p(dark, "#120d0a", 0.058) + p(steel, "#a3968b", 0.026) + p(barbs, "#120d0a", 0.05) + p(barbs, "#c4b6a6", 0.022);
+  return p(shadow + posts, "#0a0604", 0.05, 0.4, `transform="translate(0.08 0.1)"`) + up("0.5~0.1", p(posts, "#140d07", 0.15), "wood") + p(posts, "#6a5239", 0.095) + p(dark, "#120d0a", 0.058) + p(steel, "#a3968b", 0.026) + p(barbs, "#120d0a", 0.05) + p(barbs, "#c4b6a6", 0.022);
 }
 
 /**
@@ -198,28 +199,28 @@ export function renderWires(map) {
  * @param {number[][]} pts  ligne du mur, portes retirées
  */
 export function styledWall(pts, style, seed) {
-  const r = mulberry32(seed), d = pts.map(([x, y], k) => `${k ? "L" : "M"}${f(x)} ${f(y)}`).join("");
+  const r = mulberry32(seed), r2 = mulberry32(seed + 1), d = pts.map(([x, y], k) => `${k ? "L" : "M"}${f(x)} ${f(y)}`).join("");
   const s = (c, w, o = 1, t = "") => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-opacity="${o}" stroke-linejoin="${style === "ruin" ? "round" : "miter"}" stroke-linecap="${style === "ruin" ? "round" : "square"}" ${t}/>`;
   let out = s("#000", 0.85, 0.35, `transform="translate(0.12 0.15)"`);
   if (style === "concrete") {
-    out += s("#1d1b17", 0.86) + s("#858073", 0.76) + s("#a39d8c", 0.42, 0.55, `transform="translate(-0.05 -0.06)"`);
+    out += up(2, s("#1d1b17", 0.86), "stone") + s("#858073", 0.76) + s("#a39d8c", 0.42, 0.55, `transform="translate(-0.05 -0.06)"`);
     let marks = "", stain = "", slits = "";
     for (const p of along(pts, 0.55, 0.3)) { const o = (r() - 0.5) * 0.5; if (r() < 0.6) marks += `M${f(p.x - p.dy * o)} ${f(p.y + p.dx * o)}l${f((r() - 0.5) * 0.4)} ${f((r() - 0.5) * 0.4)}`; if (r() < 0.35) stain += blot(p.x - p.dy * o, p.y + p.dx * o, 0.05 + r() * 0.12, r, 0.35, 8); }
     for (let k = 0; k + 1 < pts.length; k++) {
       const [ax, ay] = pts[k], [bx, by] = pts[k + 1], L = Math.hypot(bx - ax, by - ay);
-      if (L > 3) slits += `<rect x="-0.55" y="-0.2" width="1.1" height="0.4" fill="#0b0907" stroke="#3a372f" stroke-width="0.04" transform="translate(${f((ax + bx) / 2)} ${f((ay + by) / 2)}) rotate(${f((Math.atan2(by - ay, bx - ax) * 180) / Math.PI)})"/>`;
+      if (L > 3) slits += `<rect data-z="+-0.7" x="-0.55" y="-0.2" width="1.1" height="0.4" fill="#0b0907" stroke="#3a372f" stroke-width="0.04" transform="translate(${f((ax + bx) / 2)} ${f((ay + by) / 2)}) rotate(${f((Math.atan2(by - ay, bx - ax) * 180) / Math.PI)})"/>`;
     }
     return out + `<path d="${stain}" fill="#4a4438" fill-opacity="0.5"/><path d="${marks}" stroke="#3b372e" stroke-width="0.022" fill="none"/>${slits}`;
   }
-  out += s("#1e1813", 0.6) + s("#5a5047", 0.48);
+  out += up(0.65, s("#1e1813", 0.6), "stone") + s("#5a5047", 0.48);
   for (const p of along(pts, 0.2, 0.04)) for (const side of [-0.13, 0.13]) {
     if (r() < 0.08) continue;
     const o = side + (r() - 0.5) * 0.06, w = 0.17 + r() * 0.07, h = 0.2 + r() * 0.07;
-    out += `<rect x="${f(-w / 2)}" y="${f(-h / 2)}" width="${f(w)}" height="${f(h)}" rx="0.03" fill="${["#8a8378", "#77716a", "#969083", "#7d4a38", "#8a5542", "#69645d"][Math.floor(r() * 6)]}" stroke="#241d17" stroke-width="0.02" transform="translate(${f(p.x - p.dy * o)} ${f(p.y + p.dx * o)}) rotate(${f((Math.atan2(p.dy, p.dx) * 180) / Math.PI + (r() - 0.5) * 16)})"/>`;
+    out += `<rect data-z="${f(0.75 + r2() * 0.65)}" data-m="stone" x="${f(-w / 2)}" y="${f(-h / 2)}" width="${f(w)}" height="${f(h)}" rx="0.03" fill="${["#8a8378", "#77716a", "#969083", "#7d4a38", "#8a5542", "#69645d"][Math.floor(r() * 6)]}" stroke="#241d17" stroke-width="0.02" transform="translate(${f(p.x - p.dy * o)} ${f(p.y + p.dx * o)}) rotate(${f((Math.atan2(p.dy, p.dx) * 180) / Math.PI + (r() - 0.5) * 16)})"/>`;
   }
   // Éboulis au pied, surtout aux deux bouts.
   let bits = "";
   for (const end of [pts[0], pts.at(-1)]) for (let k = 0; k < 9; k++) bits += blot(end[0] + (r() - 0.5) * 1.1, end[1] + (r() - 0.5) * 1.1, 0.04 + r() * 0.09, r, 0.3, 5);
   for (const p of along(pts, 0.7)) bits += blot(p.x + (r() - 0.5) * 1.3, p.y + (r() - 0.5) * 1.3, 0.03 + r() * 0.06, r, 0.3, 5);
-  return out + `<path d="${bits}" transform="translate(0.03 0.04)" fill="#0c0805" fill-opacity="0.45"/><path d="${bits}" fill="#7f776b" stroke="#2a221b" stroke-width="0.018"/>`;
+  return out + `<path d="${bits}" transform="translate(0.03 0.04)" fill="#0c0805" fill-opacity="0.45"/><path data-z="0.1~0.02" data-m="stone" d="${bits}" fill="#7f776b" stroke="#2a221b" stroke-width="0.018"/>`;
 }

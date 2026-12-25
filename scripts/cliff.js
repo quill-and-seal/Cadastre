@@ -76,6 +76,13 @@ export function cliffGeometry(cliff) {
   return { foot, rim, lit, n };
 }
 
+/** Limites des strates, de 0 (bord du plateau) à 1 (pied) ; r : tirage du dessin, laissé où il en est. */
+export function cliffCuts(cliff, r = mulberry32((cliff.seed ?? 1) * 7 + 3)) {
+  const cuts = [0];
+  for (let k = 1; k < STRATA; k++) cuts.push(k / STRATA + (r() - 0.5) * 0.06);
+  return [...cuts, 1];
+}
+
 /** Nombre au centième de case (1 px à 100 px par case), sans zéro de tête : « .12 », « -.5 ». */
 const num = (v) => {
   const s = String(Math.round(v * 100) / 100);
@@ -121,9 +128,7 @@ export function cliffSVG(cliff, bounds) {
   const seen = (i0, i1) => runs.some(([a, b]) => a <= i1 && b >= i0);
   const r = mulberry32((cliff.seed ?? 1) * 7 + 3), colors = CLIFF_ROCKS[cliff.rock] ?? CLIFF_ROCKS.grey;
   // Limites des strates, de 0 (bord du plateau) à 1 (pied), un peu déchiquetées.
-  const cuts = [0];
-  for (let k = 1; k < STRATA; k++) cuts.push(k / STRATA + (r() - 0.5) * 0.06);
-  cuts.push(1);
+  const cuts = cliffCuts(cliff, r);
   const jags = cuts.map((_, k) => noise1((cliff.seed ?? 1) * 31 + k));
   const at = (k, i) => {
     const t = Math.min(1, Math.max(0, cuts[k] + (k > 0 && k < STRATA ? jags[k](i * STEP * 2.3) * 0.06 + jags[k](i * STEP * 7 + 3) * 0.025 : 0)));
@@ -173,7 +178,7 @@ export function cliffSVG(cliff, bounds) {
     cracks += pathOf([...L, ...R.reverse()]);
     lips += pathOf(L, false);
   }
-  out += `<path d="${cracks}" fill="rgb(14,6,2)" fill-opacity="0.85"/><path d="${lips}" fill="none" stroke="rgb(255,225,190)" stroke-opacity="0.25" stroke-width="0.02"/>`;
+  out += `<path data-z="+-0.35~-0.05" d="${cracks}" fill="rgb(14,6,2)" fill-opacity="0.85"/><path d="${lips}" fill="none" stroke="rgb(255,225,190)" stroke-opacity="0.25" stroke-width="0.02"/>`;
   // Stries d'érosion : de fins traits du haut vers le bas.
   let dark = "", light = "";
   for (let i = 0; i < N; i += 1 + Math.floor(r() * 2)) {
