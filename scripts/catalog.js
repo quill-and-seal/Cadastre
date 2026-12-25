@@ -3,19 +3,13 @@
  * Toutes les dimensions sont en cases (1 = une case de la grille).
  */
 
+import { mulberry32 } from "./rand.js";
 import { WAR_PROPS } from "./war-props.js";
+import { HARBOR_PROPS } from "./harbor-props.js";
+import { VILLAGE_PROPS } from "./village-props.js";
+import { cobbleTile, flagTile, plankTile } from "./finish/tiles.js";
 
-/** Générateur pseudo-aléatoire déterministe : les motifs sont identiques à chaque rendu. */
-export function mulberry32(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export { mulberry32 };
 
 const r3 = (n) => Math.round(n * 1000) / 1000;
 
@@ -35,49 +29,6 @@ function blades(seed, count, colors) {
   for (let i = 0; i < count; i++) {
     const x = r3(rand()), y = r3(rand()), dx = r3((rand() - 0.5) * 0.08), dy = r3(-0.05 - rand() * 0.06);
     out += `<path d="M${x} ${y}l${dx} ${dy}" stroke="${colors[i % colors.length]}" stroke-width="0.018" stroke-linecap="round"/>`;
-  }
-  return out;
-}
-
-function cobbles() {
-  const tones = ["#8b857b", "#7f7a70", "#948e83", "#77726a", "#878177"];
-  const s = 1 / 3;
-  let out = "";
-  for (let row = 0; row < 3; row++) {
-    const off = (row % 2) * (s / 2);
-    for (let i = -1; i < 4; i++) {
-      const x = r3(i * s + off + 0.02), y = r3(row * s + 0.02);
-      out += `<rect data-z="0~-0.018" x="${x}" y="${y}" width="${r3(s - 0.04)}" height="${r3(s - 0.04)}" rx="0.07" fill="${tones[(row * 3 + i + 6) % tones.length]}"/>`;
-    }
-  }
-  return out;
-}
-
-function flagstones() {
-  const tones = ["#7f796f", "#757067", "#827c72", "#6f6a62", "#7a746b"];
-  let out = "";
-  for (let row = 0; row < 2; row++) {
-    const off = row === 0 ? 0 : -0.5;
-    for (let i = 0; i < 3; i++) {
-      out += `<rect data-z="0" x="${off + i + 0.025}" y="${row + 0.025}" width="0.95" height="0.95" rx="0.04" fill="${tones[(row * 2 + i) % tones.length]}"/>`;
-    }
-  }
-  out += `<path data-z="+-0.012" d="M0.2 0.3l0.18 0.1l0.07 0.2M1.6 1.35l-0.15 0.12" stroke="#5a554e" stroke-width="0.012" fill="none"/>`;
-  return out;
-}
-
-function planks() {
-  const tones = ["#93623a", "#85552f", "#8f5d35", "#80522d"];
-  const seams = [0.3, 0.9, 0.55, 0.15];
-  let out = "";
-  for (let row = 0; row < 4; row++) {
-    const y = row * 0.25;
-    out += `<rect x="0" y="${y}" width="2" height="0.25" fill="${tones[row]}"/>`;
-    out += `<path data-z="+-0.02" fill="none" d="M0 ${y}h2" stroke="#4e3119" stroke-width="0.016"/>`;
-    for (const x of [seams[row], seams[row] + 1]) {
-      out += `<path data-z="+-0.02" fill="none" d="M${x} ${y}v0.25" stroke="#4e3119" stroke-width="0.016"/>`;
-    }
-    out += `<path d="M0 ${r3(y + 0.12)}h2" stroke="#ffffff" stroke-opacity="0.05" stroke-width="0.03"/>`;
   }
   return out;
 }
@@ -182,10 +133,11 @@ function waves() {
  * `swatch` sert à l'aperçu de la palette ; `soft` : sol naturel, au bord fondu sur ses voisins.
  */
 export const TERRAINS = [
-  { id: "stone", swatch: "#7a746b", w: 2, h: 2, base: "#4a463f", pit: 0.02, pattern: flagstones() },
-  { id: "wood", swatch: "#8a5a33", w: 2, h: 1, base: "#4e3119", pattern: planks() },
-  { id: "cobble", swatch: "#837d73", w: 1, h: 1, base: "#4f4b45", pit: 0.035, pattern: cobbles() },
-  { id: "dirt", soft: true, swatch: "#83604c", w: 6, h: 6, base: "#7d5a47", pattern: painted("dirt", 6, "#5f4234", "#a07a63", 0.42, 5) + speckles(31, 90, ["#5a3e30", "#b08b72", "#6e4b3a"], 0.01, 0.035, 6, 6) },
+  { id: "stone", swatch: "#8d8576", w: 8, h: 8, base: "#3f372f", pit: 0.02, pattern: flagTile(8) },
+  { id: "wood", swatch: "#8a6644", w: 8, h: 4, base: "#2f2118", pattern: plankTile(8, 4) },
+  { id: "cobble", swatch: "#a08c70", w: 10, h: 10, base: "#4a392b", pit: 0.035, pattern: cobbleTile(10) },
+  { id: "dirt", soft: true, swatch: "#8a6a4c", w: 8, h: 8, base: "#7f6146", ground: "dirt",
+    pattern: painted("dirt", 8, "#6c5039", "#957353", 0.3, 5) + speckles(31, 160, ["#5a4230", "#b0906c", "#6e5038"], 0.01, 0.035, 8, 8) },
   // Herbe : grandes nappes de couleur peintes (motif de 12 cases), puis le tapis de brins par-dessus (motif de 4 cases).
   // Même herbe que les brins dessinés par la carte graphique (grass.js) : elle ne se voit qu'au
   // bord des arbres, de l'eau et des chemins, là où ces brins s'arrêtent.
@@ -344,6 +296,6 @@ export const PROPS = [
   }
 ];
 
-PROPS.push(...WAR_PROPS);
+PROPS.push(...WAR_PROPS, ...HARBOR_PROPS, ...VILLAGE_PROPS);
 
 export const PROP_BY_ID = new Map(PROPS.map((p) => [p.id, p]));

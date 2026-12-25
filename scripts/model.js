@@ -39,7 +39,9 @@ import * as poly from "./poly.js";
 
 export const DOOR_KINDS = ["door", "secret"];
 /** Murs dessinés autrement (trench.js) : béton d'un blockhaus, mur en ruine. */
-export const WALL_STYLES = ["concrete", "ruin"];
+export const WALL_STYLES = ["concrete", "ruin", "rampart", "palisade", "tower", "well", "fountain"];
+/** Toits posés sur un mur fermé (wall.roof), et leur état : 0 intact, 1 troué, 2 en feu. */
+export const ROOFS = ["thatch", "tile", "shingle", "slate"];
 export const WALL_TOLERANCE = 0.02;
 
 const clamp = (v, min, max, fallback) => {
@@ -161,7 +163,7 @@ export function normalizeMap(raw) {
     const nodes = cleanNodes(w?.nodes);
     if (nodes.length < 2) continue;
     // cliff : pied de falaise (canyon), un mur pour Foundry mais rien de dessiné ; b : posé par un biome.
-    map.walls.push({ id: uid(w.id, "w"), closed: !!w.closed && nodes.length > 2, nodes, ...(w.cliff ? { cliff: true } : {}), ...(WALL_STYLES.includes(w.style) ? { style: w.style } : {}), ...(w.b ? { b: 1 } : {}) });
+    map.walls.push({ id: uid(w.id, "w"), closed: !!w.closed && nodes.length > 2, nodes, ...(w.cliff ? { cliff: true } : {}), ...(WALL_STYLES.includes(w.style) ? { style: w.style } : {}), ...(w.closed && ROOFS.includes(w.roof) ? { roof: w.roof, ...(w.smoke ? { smoke: 1 } : {}) } : {}), ...([1, 2].includes(w.hurt) ? { hurt: w.hurt } : {}), ...(w.b ? { b: 1 } : {}) });
   }
   for (const c of Array.isArray(src.cliffs) ? src.cliffs : []) {
     const nodes = cleanNodes(c?.nodes).map(({ x, y }) => ({ x, y }));
@@ -200,9 +202,11 @@ export function normalizeMap(raw) {
       id: uid(p.id, "p"), type: p.type, x: round3(p.x), y: round3(p.y),
       a: round3(((Number(p.a) || 0) % 360 + 360) % 360), k: round3(clamp(p.k, 0.25, 4, 1)),
       ...(Number.isInteger(p.s) ? { s: p.s >>> 0 } : {}),
+      ...(p.hurt ? { hurt: 1 } : {}),
       ...(p.b ? { b: 1 } : {})
     });
   }
+  if (src.finish && typeof src.finish === "object") map.finish = JSON.parse(JSON.stringify(src.finish));
   // Carte d'avant les tailles réelles : ses arbres gardent la taille qu'ils avaient.
   if (src.real !== 1) {
     for (const p of map.props) {
@@ -369,7 +373,7 @@ function clipWalls(map, rings, { keepInside = false } = {}) {
     const pieces = clipNodes(wall.nodes, wall.closed, rings, keepInside);
     if (pieces === null) { next.push(wall); continue; }
     changed = true;
-    for (const nodes of pieces) next.push({ id: nextId(map, "w"), closed: false, nodes, ...(wall.cliff ? { cliff: true } : {}), ...(wall.style ? { style: wall.style } : {}), ...(wall.b ? { b: 1 } : {}) });
+    for (const nodes of pieces) next.push({ id: nextId(map, "w"), closed: false, nodes, ...(wall.cliff ? { cliff: true } : {}), ...(wall.style ? { style: wall.style } : {}), ...(wall.hurt ? { hurt: wall.hurt } : {}), ...(wall.b ? { b: 1 } : {}) });
   }
   if (!changed) return false;
   map.walls = next;
@@ -755,6 +759,19 @@ export function setWallClosed(map, id, closed) {
   if (!wall || wall.closed === !!closed || (closed && wall.nodes.length < 3)) return false;
   wall.closed = !!closed;
   return true;
+}
+
+/** Aspect d'un mur : style, toit, dégâts, cheminée. Une valeur vide retire le champ. */
+export function updateWall(map, id, changes) {
+  const wall = map.walls.find((w) => w.id === id);
+  if (!wall) return false;
+  let changed = false;
+  for (const [k, v] of Object.entries(changes)) {
+    if (!["style", "roof", "hurt", "smoke"].includes(k) || (wall[k] || 0) === (v || 0)) continue;
+    if (v) wall[k] = v; else delete wall[k];
+    changed = true;
+  }
+  return changed;
 }
 
 /** Fait glisser une porte le long de son mur jusqu'au plus près d'un point. */

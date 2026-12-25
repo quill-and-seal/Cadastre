@@ -13,6 +13,7 @@
  * des emplacements des deux côtés, tournés vers elle ; on garde les plus proches du centre qui ne
  * touchent ni une route ni une autre maison.
  */
+import { addHarbor } from "./town-harbor.js";
 import * as M from "./model.js";
 import * as poly from "./poly.js";
 import { flattenNodes } from "./curves.js";
@@ -21,6 +22,7 @@ import { TREE_PREFIX, TREE_BY_TYPE } from "./trees.js";
 import { rowSegments, parcels } from "./farm.js";
 import { MAX_CELLS as MAX } from "./constants.js";
 import { cityToMap } from "./city/to-map.js";
+import { dressTown, TOWN_STATES } from "./town-dress.js";
 
 export const SETTLEMENT_KINDS = ["hamlet", "village", "bourg", "city"];
 export const ENCLOSURES = ["none", "palisade", "wall"];
@@ -200,6 +202,7 @@ export function clearMap(map) {
   for (const k of ["rooms", "walls", "paths", "cliffs", "doors", "props"]) map[k] = [];
   map.terrains = {};
   map.biome = null;
+  delete map.finish;
   if (map.waterData) map.waterData = { ...map.waterData, currents: [] };
 }
 
@@ -213,18 +216,27 @@ const ovalDist = (ov, x, y) => {
  * Remplace le contenu de la carte par une agglomération.
  * @param {object} map
  * @param {() => number} rand
- * @param {{kind?:string, size?:number, roads?:number, enclosure?:string, material?:string, furnish?:boolean, biome?:string|null, fields?:boolean, grow?:boolean}} [o]
+ * @param {{kind?:string, size?:number, roads?:number, enclosure?:string, material?:string, furnish?:boolean, biome?:string|null, fields?:boolean, grow?:boolean, roofs?:boolean, state?:"intact"|"attacked", harbor?:boolean}} [o]
+ *   harbor : un côté de la carte au bord de l'eau, avec quai et pontons
+ *   roofs : toits posés sur les maisons ; state : intacte ou attaquée (toits en feu, impacts, sang)
  *   size : multiplicateur du nombre de maisons (0,5 à 1,5) ; grow : agrandit la carte à la taille voulue
- * @returns {{houses:number, specials:string[], gates:number, width:number, height:number}}
+ * @returns {{houses:number, specials:string[], gates:number, width:number, height:number, centre:number[], harbor:boolean}}
  */
 export function generateSettlement(map, rand, o = {}) {
+  const out = settle(map, rand, o);
+  // Bord de l'eau en dernier : il recouvre champs et biome, et coupe les routes qui y descendent.
+  const harbor = !!o.harbor && addHarbor(map, rand, { centre: out.centre, attacked: o.state === "attacked" });
+  return { ...out, harbor, width: map.width, height: map.height };
+}
+
+function settle(map, rand, o) {
   // Ville : le modèle porté de TownGeneratorOS (quartiers, rues, muraille, citadelle).
   if (o.kind === "city") {
     clearMap(map);
     const size = Math.min(1.5, Math.max(0.5, Number(o.size) || 1));
     return cityToMap(map, 1 + Math.floor(rand() * 2147483000), {
       patches: Math.round(15 * size), walls: o.enclosure ? o.enclosure !== "none" : undefined, palisade: o.enclosure === "palisade",
-      biome: o.biome === null || o.biome === "" ? null : TOWN_BIOMES.includes(o.biome) ? o.biome : "plains", material: o.material, grow: o.grow, density: o.density
+      biome: o.biome === null || o.biome === "" ? null : TOWN_BIOMES.includes(o.biome) ? o.biome : "plains", material: o.material, grow: o.grow, density: o.density, roofs: o.roofs, attacked: o.state === "attacked"
     });
   }
   const kind = KINDS[o.kind] ? o.kind : "village", K = KINDS[kind];
@@ -233,6 +245,8 @@ export function generateSettlement(map, rand, o = {}) {
   const enclosure = ENCLOSURES.includes(o.enclosure) ? o.enclosure : (K.enclosure ?? "none");
   const nRoads = Math.min(4, Math.max(1, Math.round(o.roads ?? K.roads)));
   const target = Math.round(range(rand, K.houses) * size);
+  const attacked = TOWN_STATES.includes(o.state) && o.state === "attacked", homes = [];
+  const raise = (f, role, floor, doorW) => { const h = building(map, f, role, floor, doorW, rand, o.furnish !== false); if (o.roofs !== false) Object.assign(h.wall, roofFor(role, floor, kind, rand)); homes.push(h); };
   clearMap(map);
 
   // L'ovale du village : sa surface vient du nombre de maisons ; les champs l'entourent.
@@ -366,7 +380,7 @@ export function generateSettlement(map, rand, o = {}) {
     if (!pick) continue;
     footprints.push(pick.f);
     specials.push(id);
-    building(map, pick.f, id, S.floor, S.door, rand, o.furnish !== false);
+    raise(pick.f, id, S.floor, S.door);
   }
 
   // Maisons : du centre vers le bord de l'ovale, avec un peu de désordre.
@@ -379,7 +393,7 @@ export function generateSettlement(map, rand, o = {}) {
     footprints.push(c.f);
     houses++;
     const floor = material === "mix" ? (rand() < 0.6 ? "wood" : "stone") : material;
-    building(map, c.f, "house", floor, 0.8, rand, o.furnish !== false);
+    raise(c.f, "house", floor, 0.8);
     // Potager derrière la maison.
     if (rand() < K.gardens) {
       const gd = 3 + rand() * 3, g = frame(c.f.cx + c.f.nx * (c.f.d / 2 + 0.6 + gd / 2), c.f.cy + c.f.ny * (c.f.d / 2 + 0.6 + gd / 2), c.f.ux, c.f.uy, c.f.w, gd);
@@ -388,16 +402,8 @@ export function generateSettlement(map, rand, o = {}) {
   }
   for (const g of gardens) garden(map, g, rand);
 
-  // Place : puits au centre, étals autour.
+  // Place : puits au centre (les étals viennent avec la mise en scène).
   if (K.well) well(map, placeR ? C : lines[0].pts[0], placeR ? 0 : K.road.width / 2 + 1.5, rand);
-  if (placeR && K.stalls) {
-    const n = Math.round(range(rand, K.stalls)), a0 = rand() * 6.28;
-    for (let k = 0; k < n; k++) {
-      const a = a0 + (k / n) * Math.PI * 2 + (rand() - 0.5) * 0.4, r = placeR * (0.5 + rand() * 0.2);
-      stall(map, C[0] + Math.cos(a) * r, C[1] + Math.sin(a) * r, a * 180 / Math.PI + 90, rand);
-    }
-  }
-
   // Arbres dans les cours, entre les maisons.
   const houseZone = poly.union(blocked, footprints.map((f) => poly.pointsRing(grow(f, 1.2).corners)));
   const yard = [];
@@ -412,7 +418,15 @@ export function generateSettlement(map, rand, o = {}) {
 
   // Enceinte ovale, une porte là où passe chaque route ou ruelle.
   let gates = 0;
-  if (enclosure !== "none") gates = addEnclosure(map, ovalPts(Math.max(16, Math.round((Math.PI * (rx + ry)) / 3)), 0.5), lines, enclosure);
+  const doors = [];
+  if (enclosure !== "none") gates = addEnclosure(map, ovalPts(Math.max(16, Math.round((Math.PI * (rx + ry)) / 3)), 0.5), lines, enclosure, doors);
+
+  // Étals, objets de rue, clôtures, et l'attaque s'il y en a une.
+  dressTown(map, rand, {
+    houses: homes, lines, gates: doors, gardens: gardens.map((g) => g.corners), urban: kind === "bourg", attacked,
+    place: placeR ? { x: C[0], y: C[1], r: placeR, hub: 1.4 } : null, stalls: placeR && K.stalls ? Math.round(range(rand, K.stalls)) : 0,
+    inside: (x, y) => ovalDist(ov, x, y) < (enclosure === "none" ? 1.1 : 1 - 1.6 / Math.min(rx, ry))
+  });
 
   const village = [poly.pointsRing(ovalPts(48, 3))];
   // Alentours : le biome, mais rien de grand dans le village, (les champs viennent après).
@@ -428,6 +442,15 @@ export function generateSettlement(map, rand, o = {}) {
       return !big || !poly.pointInRings(clear, p.x, p.y);
     });
   }
+  // Le biome a recouvert la place et les abords : la terre y est tassée par les pas, sans rien qui pousse.
+  const trodden = placePts ? [poly.pointsRing(placePts)] : [];
+  if (placePts) M.paintArea(map, trodden, K.placeSoil);
+  const yards = [];
+  for (const h of homes) yards.push(poly.pointsRing(apron(h, rand)));
+  if (yards.length) M.paintArea(map, poly.difference(poly.difference(poly.union([], yards), map.rooms), trodden), "dirt");
+  for (const g of gardens) M.paintArea(map, [poly.pointsRing(g.corners)], "dirt");
+  const busy = map.props.filter((p) => !p.b && !p.type.startsWith(TREE_PREFIX));
+  map.props = map.props.filter((p) => !p.b || !(poly.pointInRings(trodden, p.x, p.y) || poly.pointInRings(yards, p.x, p.y) || gardens.some((g) => poly.pointInRings([poly.pointsRing(g.corners)], p.x, p.y)) || busy.some((q) => Math.abs(q.x - p.x) < 1.7 && Math.abs(q.y - p.y) < 1.7)));
   // Champs : une ceinture de parcelles autour du village, hors des routes.
   let fieldZone = [];
   if (o.fields !== false && K.fields) {
@@ -457,7 +480,7 @@ export function generateSettlement(map, rand, o = {}) {
     }
   }
 
-  return { houses, specials, gates, width: W, height: H };
+  return { houses, specials, gates, width: W, height: H, centre: C };
 }
 
 /** Polyligne d'une route : chemin courbe ajouté à la carte, et sa forme aplatie. */
@@ -479,6 +502,7 @@ function building(map, f, role, floor, doorW, rand, furnish) {
   map.rooms = poly.union(map.rooms, ring);
   const door = role === "house" ? f.w * (0.3 + rand() * 0.4) : f.w / 2;
   M.addDoor(map, wall.id, door, doorW);
+  const home = { pts: f.corners, face: 0, door: f.local(door, 0), role, wall };
   const P = (x, y, type, a = 0, k = 1) => { const [px, py] = f.local(x, y); M.addProp(map, type, px, py, f.angle + a, k); };
   // Cloison : l'arrière-salle de l'auberge (cuisine), le chœur du temple n'en a pas.
   if (role === "inn" || role === "hall") {
@@ -486,7 +510,7 @@ function building(map, f, role, floor, doorW, rand, furnish) {
     const part = M.addWall(map, [{ x: a[0], y: a[1] }, { x: b[0], y: b[1] }], false);
     M.addDoor(map, part.id, f.w * 0.75, 0.9);
   }
-  if (!furnish) return;
+  if (!furnish) return home;
   const { w, d } = f;
   switch (role) {
     case "house":
@@ -528,6 +552,29 @@ function building(map, f, role, floor, doorW, rand, furnish) {
       P(0.8, 1, "chest", 90, 0.6);
       break;
   }
+  return home;
+}
+
+/** Couverture d'un bâtiment : chaume et bardeaux au village, tuiles et ardoises au bourg ; une cheminée allumée çà et là. */
+export function roofFor(role, floor, kind, rand) {
+  const q = rand(), rural = kind === "hamlet" || kind === "village";
+  const roof = role === "temple" || role === "hall" ? "slate" : role === "inn" ? "tile" : role === "forge" ? "shingle"
+    : rural ? (floor === "wood" ? (q < 0.68 ? "thatch" : "shingle") : q < 0.7 ? "tile" : "slate")
+      : floor === "wood" ? (q < 0.6 ? "tile" : q < 0.88 ? "shingle" : "slate") : q < 0.45 ? "slate" : "tile";
+  return { roof, ...(role === "inn" || role === "forge" || (role === "house" && rand() < 0.16) ? { smoke: 1 } : {}) };
+}
+
+/** Abords d'une maison : une tache de terre battue, plus large devant la porte. */
+function apron(h, rand) {
+  const n = h.pts.length, cx = h.pts.reduce((s, p) => s + p[0], 0) / n, cy = h.pts.reduce((s, p) => s + p[1], 0) / n, out = [];
+  for (let k = 0; k < n; k++) {
+    const a = h.pts[k], b = h.pts[(k + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, m = Math.max(2, Math.round(L / 1.1));
+    for (let i = 0; i < m; i++) {
+      const x = lerp(a[0], b[0], i / m), y = lerp(a[1], b[1], i / m), d = Math.hypot(x - cx, y - cy) || 1, near = h.door ? Math.max(0, 1 - Math.hypot(x - h.door[0], y - h.door[1]) / 2.6) : 0, e = 0.25 + rand() * 0.65 + near * 1.1;
+      out.push([x + ((x - cx) / d) * e, y + ((y - cy) / d) * e]);
+    }
+  }
+  return out;
 }
 
 /** Potager : terre, rangs de plantes basses, un arbre fruitier de temps en temps. */
@@ -553,28 +600,19 @@ function well(map, [cx, cy], offset, rand) {
   const a = rand() * 6.28, x = cx + Math.cos(a) * offset, y = cy + Math.sin(a) * offset, pts = [];
   for (let k = 0; k < 12; k++) pts.push([x + Math.cos((k / 12) * Math.PI * 2) * 0.7, y + Math.sin((k / 12) * Math.PI * 2) * 0.7]);
   M.paintArea(map, [poly.pointsRing(pts)], "stone");
-  M.addWall(map, smoothNodes([...pts, pts[0]]).slice(0, -1), true);
-}
-
-/** Étal : une table, des caisses et des tonneaux autour. */
-function stall(map, x, y, a, rand) {
-  M.addProp(map, "table", x, y, a, 0.8);
-  const r = (a * Math.PI) / 180, ux = Math.cos(r), uy = Math.sin(r);
-  for (let k = 0; k < 2 + Math.floor(rand() * 2); k++) {
-    const s = (k - 1) * 0.8, t = 0.9;
-    M.addProp(map, rand() < 0.5 ? "crate" : "barrel", x + ux * s - uy * t, y + uy * s + ux * t, a + (rand() - 0.5) * 40, 0.55);
-  }
+  M.addWall(map, smoothNodes([...pts, pts[0]]).slice(0, -1), true).style = "well";
 }
 
 /**
  * Enceinte le long d'une boucle : mur fermé, une porte sur chaque route qui la traverse.
- * Muraille : une bande de pierre sous le mur, des tours rondes de loin en loin.
+ * Muraille : chemin de ronde à créneaux, tours rondes de loin en loin. doors : reçoit la place de chaque porte.
  * @returns {number} nombre de portes
  */
-function addEnclosure(map, loop, lines, kind) {
+function addEnclosure(map, loop, lines, kind, doors = []) {
   const W = map.width, H = map.height;
   loop = loop.map(([x, y]) => [Math.min(W - 1.2, Math.max(1.2, x)), Math.min(H - 1.2, Math.max(1.2, y))]);
   const wall = M.addWall(map, loop.map(([x, y]) => ({ x, y })), true);
+  wall.style = kind === "wall" ? "rampart" : "palisade";
   const lw = walker(loop, true);
   const gates = [];
   for (const q of lines) for (const s of crossings(loop, q.pts)) {
@@ -582,17 +620,8 @@ function addEnclosure(map, loop, lines, kind) {
     gates.push({ s, w: q.width + 0.6 });
     M.addDoor(map, wall.id, s, q.width + 0.6);
   }
+  for (const g of gates) { const p = lw.at(g.s); doors.push([p.x, p.y]); }
   if (kind !== "wall") return gates.length;
-  const cuts = gates.map((g) => [g.s - g.w / 2, g.s + g.w / 2]).sort((a, b) => a[0] - b[0]);
-  const pieces = [];
-  if (!cuts.length) pieces.push([...loop, loop[0]]);
-  else for (let k = 0; k < cuts.length; k++) {
-    const s0 = cuts[k][1], s1 = k + 1 < cuts.length ? cuts[k + 1][0] : cuts[0][0] + lw.total;
-    if (s1 - s0 < 0.5) continue;
-    const a = lw.slice(s0, Math.min(s1, lw.total)), b = s1 > lw.total ? lw.slice(0, s1 - lw.total) : [];
-    pieces.push([...a, ...b.slice(1)]);
-  }
-  for (const pts of pieces) M.addPath(map, pts.map(([x, y]) => ({ x, y })), { width: 1.1, terrain: "stone" });
   // Tours : de part et d'autre de chaque porte, puis environ toutes les 28 cases.
   const mod = (s) => ((s % lw.total) + lw.total) % lw.total;
   const near = (a, b) => Math.min(Math.abs(mod(a) - mod(b)), lw.total - Math.abs(mod(a) - mod(b)));
@@ -602,7 +631,7 @@ function addEnclosure(map, loop, lines, kind) {
     const p = lw.at(s), pts = [];
     for (let k = 0; k < 14; k++) pts.push([p.x + Math.cos((k / 14) * Math.PI * 2) * 1.5, p.y + Math.sin((k / 14) * Math.PI * 2) * 1.5]);
     M.paintArea(map, [poly.pointsRing(pts)], "stone");
-    M.addWall(map, pts.map(([x, y]) => ({ x, y })), true);
+    M.addWall(map, pts.map(([x, y]) => ({ x, y })), true).style = "tower";
   }
   return gates.length;
 }

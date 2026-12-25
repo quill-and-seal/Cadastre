@@ -11,7 +11,11 @@ import { flattenNodes } from "./curves.js";
 import * as poly from "./poly.js";
 import { isAssetKey } from "./library.js";
 import { TREE_BY_TYPE } from "./trees.js";
-import { cutIntervals } from "./curves.js";
+import { cutIntervals, polylineLength } from "./curves.js";
+import { finishGround, finishMarks, finishTop, renderSea, renderRoofs, effectDefs } from "./finish/index.js";
+import { WORKS, outerSide } from "./finish/works.js";
+import { paving } from "./finish/floor.js";
+import { wearPattern, COBBLE } from "./finish/tiles.js";
 import { renderTrenches, renderWires, styledWall } from "./trench.js";
 
 const COLORS = {
@@ -99,7 +103,10 @@ export function renderDefs(map, prefix = "cad", resolve = defaultResolve, ground
   out += `<filter id="${prefix}-feather" ${r}><feGaussianBlur stdDeviation="${f3(FEATHER / 2.5)}"/></filter>`;
   out += `<clipPath id="${prefix}-clip"><rect width="${map.width}" height="${map.height}"/></clipPath>`;
   out += `<filter id="${prefix}-drop" ${r}><feDropShadow dx="0.04" dy="0.06" stdDeviation="0.04" flood-color="#000" flood-opacity="0.55"/></filter>`;
-  return out + "</defs>";
+  // Bord d'un chemin de terre : rongé par un bruit, puis fondu.
+  out += `<filter id="${prefix}-worn" ${r} primitiveUnits="userSpaceOnUse"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" seed="12" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="0.75" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="0.075"/></filter>`;
+  out += wearPattern(`${prefix}-wear`);
+  return out + "</defs>" + effectDefs(prefix);
 }
 
 /**
@@ -108,11 +115,13 @@ export function renderDefs(map, prefix = "cad", resolve = defaultResolve, ground
  * fondu qui déborde sur leurs voisins (l'herbe qui mange la terre). Les sols construits
  * (dalles, plancher, pavés) gardent un bord net.
  */
+/** Sols usés par grandes taches, qui cassent la répétition de leur motif. */
+const WORN = new Set(["cobble", "dirt", "wheat"]);
 /** `cliffs` : false pour dessiner les falaises à part (l'éditeur ne les refait que si elles changent). */
 export function renderTerrains(map, prefix = "cad", { feather = true, cliffs: withCliffs = true } = {}) {
   // Biome de la carte : son sol couvre toute la carte, sous les sols peints.
   const soil = map.biome && BIOME_SOILS[map.biome.id];
-  let base = soil ? `<rect width="${map.width}" height="${map.height}" fill="${terrainFill(prefix, soil)}"/>` : "", soft = "";
+  let base = soil ? `<rect width="${map.width}" height="${map.height}" fill="${terrainFill(prefix, soil)}"/>` : "", soft = "", worn = "";
   for (const { key, def: t } of terrainList(map)) {
     const d = ringsPath(map.terrains[key]);
     if (!d) continue;
@@ -120,6 +129,7 @@ export function renderTerrains(map, prefix = "cad", { feather = true, cliffs: wi
     const over = t.overlay ? `url(#${terrainPatternId(prefix, key)}-o)` : null;
     base += `<path d="${d}" fill="${fill}"/>`;
     if (over) base += `<path d="${d}" fill="${over}"/>`;
+    if (WORN.has(key)) worn += `<path d="${d}" fill="url(#${prefix}-wear)"${key === "wheat" ? ' opacity="0.45"' : ""}/>`;
     if (!feather || !t.soft) continue;
     const mask = `${prefix}-m-${safeKey(key)}`;
     soft += `<mask id="${mask}" maskUnits="userSpaceOnUse" ${region(map)}>`
@@ -130,7 +140,7 @@ export function renderTerrains(map, prefix = "cad", { feather = true, cliffs: wi
   }
   // Falaises par-dessus les sols. Les bords fondus ne débordent pas hors de la carte.
   const cliffs = withCliffs ? renderCliffs(map) : "";
-  return base || soft || cliffs ? `<g clip-path="url(#${prefix}-clip)">${base}${soft}${cliffs}</g>` : "";
+  return base || soft || cliffs ? `<g clip-path="url(#${prefix}-clip)">${base}${soft}${worn}${cliffs}</g>` : "";
 }
 
 /* -------------------------------------------- */
@@ -289,6 +299,7 @@ function bankPath(rings, w, h) {
  */
 export function renderPaths(map, prefix = "cad") {
   let shadow = "", body = "";
+  const worn = new Map();
   for (const q of map.paths ?? []) {
     if (q.terrain === "water" || q.trench || q.wire) continue; // dessinés avec l'eau, par trench.js
     const pts = flattenNodes(q.nodes, q.closed, 0.01);
@@ -300,18 +311,66 @@ export function renderPaths(map, prefix = "cad") {
       continue;
     }
     const outer = q.width + (q.edge ? 2 * q.edgeWidth : 0);
-    const cap = `stroke-linecap="round" stroke-linejoin="round" fill="none"`;
+    const cap = `stroke-linecap="${q.terrain === "cobble" ? "butt" : "round"}" stroke-linejoin="round" fill="none"`;
+    // Chemin de terre : fondu dans le sol, bord rongé par l'herbe, ornières au milieu.
+    if (q.terrain === "dirt" && !q.edge) {
+      const g = worn.get(q.terrain) ?? { mask: "", ruts: "" };
+      g.mask += `<path data-path="${q.id}" d="${d}" stroke="#fff" stroke-width="${f3(q.width)}" ${cap}/>`;
+      if (q.width > 1.2) for (const s of [-1, 1]) g.ruts += side(pts, s * Math.min(0.62, q.width * 0.24), idSeed(q.id));
+      worn.set(q.terrain, g);
+      continue;
+    }
     shadow += `<path d="${d}" stroke="#000" stroke-opacity="0.35" stroke-width="${f3(outer + 0.12)}" ${cap}/>`;
     if (q.edge) {
       body += `<path d="${d}" stroke="${terrainFill(prefix, q.edge)}" stroke-width="${f3(outer)}" ${cap}/>`;
       body += `<path d="${d}" stroke="#000" stroke-opacity="0.45" stroke-width="${f3(q.width + 0.06)}" ${cap}/>`;
     }
     body += `<path data-path="${q.id}" d="${d}" stroke="${terrainFill(prefix, q.terrain)}" stroke-width="${f3(q.width)}" ${cap}/>`;
+    if (q.terrain === "cobble") body += pavedPath(q, pts);
+  }
+  let earth = "";
+  for (const [key, g] of worn) {
+    const id = `${prefix}-pm-${key}`;
+    earth += `<mask id="${id}" maskUnits="userSpaceOnUse" ${region(map)}><g filter="url(#${prefix}-worn)">${g.mask}</g></mask>`
+      + `<g mask="url(#${id})"><rect width="${map.width}" height="${map.height}" fill="${terrainFill(prefix, key)}"/><rect width="${map.width}" height="${map.height}" fill="url(#${prefix}-wear)"/>`
+      + `<path d="${g.ruts}" fill="none" stroke="#3a2616" stroke-opacity="0.17" stroke-width="0.26" stroke-linejoin="round" stroke-linecap="round"/><path d="${g.ruts}" transform="translate(0.09 0.11)" fill="none" stroke="#e2c394" stroke-opacity="0.09" stroke-width="0.07"/></g>`;
   }
   // Du plus bas au plus haut : cratères et gravats, tranchées, chemins et passerelles, barbelés.
   const flats = renderFlats(map), trenches = renderTrenches(map, prefix), wires = renderWires(map);
   if (shadow) body = `<g filter="url(#${prefix}-blur)">${shadow}</g>${body}`;
+  body = earth + body;
   return flats || trenches || body || wires ? `<g clip-path="url(#${prefix}-clip)">${flats}${trenches}${body}${wires}</g>` : "";
+}
+
+/** Ornière : ligne à la distance `o` du milieu du chemin, un peu tremblée, interrompue par endroits. */
+function side(pts, o, seed) {
+  const r = mulberry32(seed + (o > 0 ? 1 : 2)), len = polylineLength(pts, false);
+  let d = "", on = false;
+  for (let s = 0; s <= len; s += 0.8) {
+    const p = along(pts, s);
+    if (r() < 0.07) { on = false; continue; }
+    const e = o + Math.sin(s * 0.35 + (seed % 7)) * 0.1 + (r() - 0.5) * 0.06;
+    d += `${on ? "L" : "M"}${f3(p.x - p.ty * e)} ${f3(p.y + p.tx * e)}`; on = true;
+  }
+  return d;
+}
+/** Point d'une ligne à la longueur s, et sa direction. */
+function along(pts, s) {
+  let k = 0, acc = 0, L = 0;
+  for (; k < pts.length - 1; k++) { L = Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]); if (acc + L >= s || k === pts.length - 2) break; acc += L; }
+  const t = L ? Math.min(1, (s - acc) / L) : 0, [a, b] = [pts[k], pts[k + 1]];
+  return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, tx: L ? (b[0] - a[0]) / L : 1, ty: L ? (b[1] - a[1]) / L : 0 };
+}
+
+/** Pavés posés le long d'une rue : les rangées suivent sa courbe. Gardés en mémoire tant que la rue ne change pas. */
+const paved = new Map();
+function pavedPath(q, pts) {
+  const key = JSON.stringify([q.id, q.width, q.closed, q.nodes]);
+  if (!paved.has(key)) {
+    if (paved.size > 400) paved.clear();
+    paved.set(key, paving({ guide: q.closed ? [...pts, pts[0]] : pts, from: -q.width / 2, to: q.width / 2, course: 0.4, len: [0.38, 0.75], tones: COBBLE, seed: idSeed(q.id) }, [-1e4, -1e4, 1e4, 1e4]));
+  }
+  return paved.get(key);
 }
 
 /** Objets à plat (cratères, gravats) : sous les tranchées et les chemins, sans ombre portée. */
@@ -324,7 +383,7 @@ function renderFlats(map) {
   return out;
 }
 
-const propGroup = (p, def, resolve) => `<g data-prop="${p.id}" transform="translate(${p.x} ${p.y}) rotate(${p.a}) scale(${p.k}) translate(${-def.w / 2} ${-def.h / 2})">${propArt(def, resolve, p.s)}</g>`;
+const propGroup = (p, def, resolve) => `<g data-prop="${p.id}" transform="translate(${p.x} ${p.y}) rotate(${p.a}) scale(${p.k}) translate(${-def.w / 2} ${-def.h / 2})">${propArt(def, resolve, p.s, !!p.hurt, p.a)}</g>`;
 
 /** Graine stable tirée de l'identifiant d'un élément. */
 export function idSeed(id) {
@@ -398,8 +457,8 @@ export function plankBridge(q, pts) {
 }
 
 /** Dessin d'un type d'objet dans son rectangle w×h (catalogue : SVG, bibliothèque : image). */
-export function propArt(def, resolve = defaultResolve, seed = 0) {
-  if (def.make) return def.make(seed ?? 0);
+export function propArt(def, resolve = defaultResolve, seed = 0, hurt = false, a = 0) {
+  if (def.make) return def.make(seed ?? 0, hurt, a);
   return def.src
     ? `<image href="${attr(resolve(def.src))}" width="${def.w}" height="${def.h}" preserveAspectRatio="xMidYMid meet"/>`
     : def.svg;
@@ -454,10 +513,13 @@ export function wallPieces(map, mode = "export", styled = null) {
     const cuts = map.doors
       .filter((d) => d.wall === wall.id && (d.kind === "door" || mode === "editor"))
       .map((d) => [d.s - d.w / 2, d.s + d.w / 2]);
-    for (const piece of cutIntervals(pts, wall.closed, cuts)) pieces.push(styled ? { piece, style: wall.style, seed: idSeed(wall.id) } : piece);
+    for (const piece of cutIntervals(pts, wall.closed, cuts)) pieces.push(styled ? { piece, style: wall.style, seed: idSeed(wall.id), hurt: !!wall.hurt, out: WORKS[wall.style] ? outerSide(pts) : 1 } : piece);
   }
   return pieces;
 }
+
+/** Mur dessiné selon son style : ouvrage de pierre ou de bois (finish/works.js), béton ou ruine (trench.js). */
+export const drawWall = ({ piece, style, seed, hurt, out }) => (WORKS[style] ? WORKS[style](piece, seed, out, hurt) : styledWall(piece, style, seed));
 
 export function renderWalls(map, mode = "export", prefix = "cad") {
   const pieces = wallPieces(map, mode, false);
@@ -469,7 +531,7 @@ export function renderWalls(map, mode = "export", prefix = "cad") {
   const wallD = pieces.map(polylinePath).join("");
   const chordD = doors.map(({ ends }) => polylinePath([ends.a, ends.b])).join("");
   // Béton et ruines d'abord : les murs ordinaires et les portes passent dessus.
-  let out = wallPieces(map, mode, true).map((w) => styledWall(w.piece, w.style, w.seed)).join("");
+  let out = wallPieces(map, mode, true).map(drawWall).join("");
   if (wallD || chordD) {
     out += `<path d="${wallD}${chordD}" stroke="#000" stroke-opacity="0.5" stroke-width="0.45" stroke-linecap="round" stroke-linejoin="round" fill="none" filter="url(#${prefix}-blur)"/>`;
   }
@@ -512,17 +574,21 @@ export function renderGrid(map, opacity = 0.12) {
 }
 
 /** Contenu complet (sans la balise <svg>). */
-export function renderContent(map, { mode = "export", grid = false, prefix = "cad", resolve = defaultResolve, part = "all", treeArt = null, groundPpc } = {}) {
+export function renderContent(map, { mode = "export", grid = false, prefix = "cad", resolve = defaultResolve, part = "all", treeArt = null, groundPpc, roofs = true, flames = true, view = null } = {}) {
   // « ground » : fond, sols et eau ; « top » : chemins, objets et murs. L'eau animée et l'herbe
   // se glissent entre les deux.
   const ground = part !== "top", top = part !== "ground";
   return renderDefs(map, prefix, resolve, groundPpc)
     + (ground ? `<rect x="0" y="0" width="${map.width}" height="${map.height}" fill="${map.background}"/>`
       + renderTerrains(map, prefix)
-      + renderWater(map, prefix) : "")
+      + (map.finish?.sea ? renderSea(map, prefix) : renderWater(map, prefix))
+      + (map.finish ? finishGround(map, prefix) : "") : "")
     + (top ? renderPaths(map, prefix)
+      + (map.finish ? finishMarks(map, prefix) : "")
       + renderProps(map, prefix, resolve, { treeArt })
       + renderWalls(map, mode, prefix)
+      + (roofs ? renderRoofs(map, prefix, { flames, view }) : "")
+      + (map.finish ? finishTop(map, prefix, { flames }) : "")
       + (grid ? renderGrid(map) : "") : "");
 }
 
@@ -531,11 +597,11 @@ export function renderContent(map, { mode = "export", grid = false, prefix = "ca
  * @param {{scale?:number, grid?:boolean, mode?:"editor"|"export", resolve?:(src:string)=>string}} [options]
  *   scale = pixels par case ; resolve = URL de chaque image d'asset (à l'export : images intégrées)
  */
-export function renderSVG(map, { scale = map.gridSize, grid = false, mode = "export", resolve = defaultResolve, part = "all", treeArt = null, groundPpc, view = null, cast = true } = {}) {
+export function renderSVG(map, { scale = map.gridSize, grid = false, mode = "export", resolve = defaultResolve, part = "all", treeArt = null, groundPpc, view = null, cast = true, roofs = true, flames = true } = {}) {
   // cast : garder les ombres portées peintes (non quand la scène pose les siennes).
   // view : portion de la carte (en cases) à rendre seule, pour un fond découpé en tuiles.
   const [vx, vy, vw, vh] = view ?? [0, 0, map.width, map.height];
-  const w = Math.round(vw * scale), h = Math.round(vh * scale), content = renderContent(map, { mode, grid, resolve, part, treeArt, groundPpc });
+  const w = Math.round(vw * scale), h = Math.round(vh * scale), content = renderContent(map, { mode, grid, resolve, part, treeArt, groundPpc, roofs, flames, view });
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}" height="${h}" viewBox="${vx} ${vy} ${vw} ${vh}" shape-rendering="geometricPrecision">`
     + (cast ? content : withoutCast(content))
     + "</svg>";

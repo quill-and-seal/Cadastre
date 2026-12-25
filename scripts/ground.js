@@ -4,7 +4,7 @@
  * qui se raccorde sur ses quatre bords (bruit périodique, éléments recopiés de l'autre côté), posée
  * en motif comme les autres sols. Marche dans la page comme dans un worker (OffscreenCanvas).
  */
-import { mulberry32 } from "./catalog.js";
+import { mulberry32 } from "./rand.js";
 import { leafShape } from "./tree-gen.js";
 import { makeCanvas } from "./tree-paint.js";
 
@@ -505,6 +505,31 @@ export function paintGround(kind, ppc = GROUND_PPC, seed = 1) {
     scatter(area * 10, 0.12, (qx, qy, rr) => pebble(qx, qy, 0.04 + rr() * 0.07, rr));
     scatter(area * 0.4, 0.5, (qx, qy, rr) => twig(qx, qy, 0.2 + rr() * 0.4, jitter(hex("#9a8a70"), 0.15, rr), 2, rr));
     relief(ppc * 2.2, 103, 0.86, 0.26);
+  } else if (kind === "dirt") {
+    // Terre battue : sol tassé par les pas et les roues, cailloux enfoncés, brindilles, paille, touffes rases.
+    soilBase("#64492f", "#97754f", 131, 0.13);
+    crumbs(area * 700, ["#a5825a", "#5a4029", "#7a5a3c", "#b8966b"], 0.005);
+    scatter(area * 9, 0.16, (qx, qy, rr) => {
+      // Creux usés : une tache sombre et son bord éclairé.
+      const L = (0.05 + rr() * 0.1) * M, a = rr() * 6.28;
+      x.save(); x.translate(qx, qy); x.rotate(a);
+      x.fillStyle = "rgba(38,24,14,0.2)"; x.beginPath(); x.ellipse(0, 0, L, L * 0.4, 0, 0, 6.28); x.fill();
+      x.strokeStyle = "rgba(214,178,128,0.32)"; x.lineWidth = Math.max(0.6, 0.01 * M); x.beginPath(); x.ellipse(0, 0, L, L * 0.4, 0, 0.2, 2.8); x.stroke(); x.restore();
+    });
+    scatter(area * 26, 0.05, (qx, qy, rr) => pebble(qx, qy, 0.008 + rr() * rr() * 0.032, rr));
+    scatter(area * 14, 0.1, (qx, qy, rr) => {
+      const a = rr() * 6.28, L = (0.03 + rr() * 0.07) * M;
+      x.strokeStyle = rgb(hex(pick(["#c9ad74", "#b5975e", "#4a3420"], rr)), 0.75); x.lineWidth = Math.max(0.6, 0.007 * M);
+      x.beginPath(); x.moveTo(qx, qy); x.quadraticCurveTo(qx + Math.cos(a + 0.3) * L * 0.5, qy + Math.sin(a + 0.3) * L * 0.5, qx + Math.cos(a) * L, qy + Math.sin(a) * L); x.stroke();
+    });
+    scatter(area * 5, 0.12, (qx, qy, rr) => {
+      for (let k = 0, n = 5 + rr() * 9; k < n; k++) {
+        const a = rr() * 6.28, L = (0.025 + rr() * 0.05) * M, u = qx + (rr() - 0.5) * 0.07 * M, v = qy + (rr() - 0.5) * 0.07 * M;
+        x.strokeStyle = rgb(hex(pick(["#5b6b30", "#74823e", "#46552a"], rr)), 0.9); x.lineWidth = Math.max(0.7, 0.008 * M);
+        x.beginPath(); x.moveTo(u, v); x.lineTo(u + Math.cos(a) * L, v + Math.sin(a) * L); x.stroke();
+      }
+    }, (px, py) => fbm(px, py, ppc * 1.6, 137) > 0.52);
+    relief(ppc * 2.4, 133, 0.87, 0.26);
   } else if (kind === "wheat") {
     // Champ de blé mûr : épis dorés serrés en lignes de semis (tous les 18 cm environ, un nombre
     // entier par tuile : raccordées), creux plus sombres entre elles, reflets du vent, quelques

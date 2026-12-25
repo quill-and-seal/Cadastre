@@ -1,6 +1,7 @@
 /**
  * Traduction des murs de la carte en données de murs Foundry (pur, testable).
  */
+import { LOW_WORKS } from "./finish/works.js";
 import { MODULE_ID } from "./constants.js";
 import { wallPoints, doorEnds } from "./model.js";
 import { cutIntervals, rdp, flattenNodes } from "./curves.js";
@@ -22,13 +23,16 @@ export const EXPORT_TOLERANCE = 0.05;
 export function buildWallData(map, { gridSize = map.gridSize, tolerance = EXPORT_TOLERANCE } = {}) {
   const px = ([x, y]) => [Math.round(x * gridSize * 10) / 10, Math.round(y * gridSize * 10) / 10];
   const out = [];
+  let low = false;
   const push = (a, b, door) => {
     const c = [...px(a), ...px(b)];
     if (c[0] === c[2] && c[1] === c[3]) return;
-    out.push({ c, door, flags: { [MODULE_ID]: { generated: true } } });
+    // Margelle d'un puits, bord d'une fontaine : on ne passe pas, mais on voit et on entend par-dessus.
+    out.push({ c, door, ...(low ? { sight: 0, light: 0, sound: 0 } : {}), flags: { [MODULE_ID]: { generated: true } } });
   };
 
   for (const wall of map.walls) {
+    low = LOW_WORKS.includes(wall.style);
     const pts = wallPoints(wall, tolerance / 2);
     const cuts = map.doors.filter((d) => d.wall === wall.id).map((d) => [d.s - d.w / 2, d.s + d.w / 2]);
     for (const piece of cutIntervals(pts, wall.closed, cuts)) {
@@ -36,6 +40,7 @@ export function buildWallData(map, { gridSize = map.gridSize, tolerance = EXPORT
       for (let k = 0; k + 1 < simple.length; k++) push(simple[k], simple[k + 1], DOOR.NONE);
     }
   }
+  low = false;
   // Pied des falaises : on ne l'escalade pas (la partie hors de la carte est laissée).
   const inside = ([x, y]) => x >= 0 && y >= 0 && x <= map.width && y <= map.height;
   for (const cliff of map.cliffs ?? []) {
