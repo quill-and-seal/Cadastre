@@ -80,7 +80,7 @@ function timber(pts, seed, out, hurt) {
     if (L < 0.02) continue;
     const n = Math.max(1, Math.round(L / 2.4)), a = (Math.atan2(dy, dx) * 180) / Math.PI;
     let beam = "";
-    for (let i = 0; i < n; i++) beam += plank((i * L) / n - 0.02, ((i + 1) * L) / n + 0.02, -W, W, r, { tone: pick(T, r), nails: true, z: 1.9, burn: hurt ? r() * 0.7 : 0 });
+    for (let i = 0; i < n; i++) beam += plank((i * L) / n - 0.02, ((i + 1) * L) / n + 0.02, -W, W, r, { tone: pick(T, r), nails: true, z: 1.9, burn: hurt && hurt < 3 ? r() * 0.7 : 0 });
     svg += at(ax, ay, a, beam);
   }
   for (const [x, y] of [pts[0], ...pts.slice(1).filter((p, k) => Math.hypot(p[0] - pts[k][0], p[1] - pts[k][1]) > 0.6)]) posts += shape(path(hand(box(x - 0.2, y - 0.2, 0.4, 0.4), r, 0.012, 0.2)), "#94714b", 0.04, ` data-z="2" data-m="wood"`) + line(`M${f(x - 0.14)} ${f(y + 0.12)}V${f(y - 0.14)}H${f(x + 0.12)}`, "#ffe9c0", 0.022, 0.5) + disc(x, y, 0.03, INK);

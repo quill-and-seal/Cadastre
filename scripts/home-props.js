@@ -11,6 +11,8 @@ const STONE = ["#a39a8b", "#8f877a", "#b1a797", "#7f786d"], IRON = "#3f3d42";
 const DARK = ["#6d4a30", "#7a5436", "#644229"], WARM = ["#8d6240", "#99704a", "#825937"];
 const COVERS = [["#8e2f33", "#c98f4a"], ["#3f6a5a", "#cdb98f"], ["#3c5478", "#c8b895"], ["#7a4a7a", "#d8c69a"], ["#a5702e", "#e2d2a4"]];
 const BOOKS = ["#7c3230", "#3d6266", "#8a6a2e", "#4f5f38", "#5a3f63", "#2f4a6a", "#a08a5a"];
+/** Abandonné depuis longtemps (hurt 2) : braises éteintes, rien de renversé qui soit encore frais. */
+let cold = false;
 const rect = (x, y, w, h) => path(box(x, y, w, h));
 
 /* ---------- Petites choses posées sur les meubles ---------- */
@@ -20,10 +22,10 @@ const mug = (x, y, r, q = 0.062) => { const a = r() * 360; return at(x, y, a, di
 const bottle = (x, y, r, q = 0.05) => { const c = pick(["#4f6b3a", "#2f4f4a", "#6e3d2a", "#7a6a35"], r); return disc(x + 0.02, y + 0.03, q, "#0d0a18", 0, ` fill-opacity="0.4"`) + disc(x, y, q, c, 0.02, z("+0.16")) + disc(x, y, q * 0.42, "#c9a878", 0.012) + line(`M${f(x - q * 0.6)} ${f(y - q * 0.2)}Q${f(x - q * 0.5)} ${f(y - q * 0.6)} ${f(x - q * 0.1)} ${f(y - q * 0.7)}`, "#e6f2d8", 0.012, 0.8); };
 const lying = (x, y, a, r) => at(x, y, a, cast("M-0.14 -0.045H0.06L0.09 -0.02H0.16V0.02H0.09L0.06 0.045H-0.14Z", 0.04, a, 0.35) + shape("M-0.14 -0.045H0.06L0.09 -0.02H0.16V0.02H0.09L0.06 0.045H-0.14Z", pick(["#4f6b3a", "#2f4f4a", "#6e3d2a"], r), 0.018) + line("M-0.11 -0.02H0.05", "#e6f2d8", 0.012, 0.7));
 const knife = (x, y, a) => at(x, y, a, shape("M-0.12 -0.014H0.05Q0.12 -0.01 0.14 0.014H-0.12Z", "#c9ced4", 0.012) + shape(rect(-0.2, -0.016, 0.09, 0.032), "#4c2f22", 0.012));
-const candle = (x, y, lit = true, q = 0.045) => disc(x + 0.02, y + 0.03, q * 1.6, "#0d0a18", 0, ` fill-opacity="0.35"`) + disc(x, y, q * 1.6, "#8f7238", 0.018, z("+0.03", "metal")) + disc(x, y, q, "#efe3c2", 0.014, z("+0.14")) + (lit ? disc(x, y, q * 0.62, "#ffb63c") + disc(x, y, q * 0.3, "#fff6cf") : disc(x, y, 0.01, INK));
+const candle = (x, y, on = true, q = 0.045, lit = on && !cold) => disc(x + 0.02, y + 0.03, q * 1.6, "#0d0a18", 0, ` fill-opacity="0.35"`) + disc(x, y, q * 1.6, "#8f7238", 0.018, z("+0.03", "metal")) + disc(x, y, q, "#efe3c2", 0.014, z("+0.14")) + (lit ? disc(x, y, q * 0.62, "#ffb63c") + disc(x, y, q * 0.3, "#fff6cf") : disc(x, y, 0.01, INK));
 const paper = (x, y, a, w, h, r, map = false) => { let ink = ""; if (map) { ink = line(`M${f(-w * 0.3)} ${f(-h * 0.2)}Q${f(-w * 0.1)} ${f(-h * 0.38)} ${f(w * 0.12)} ${f(-h * 0.18)}T${f(w * 0.3)} ${f(h * 0.12)}Q${f(w * 0.05)} ${f(h * 0.36)} ${f(-w * 0.2)} ${f(h * 0.2)}Z`, "#7a5a34", 0.012, 0.9) + line(`M${f(-w * 0.1)} ${f(-h * 0.05)}L${f(w * 0.1)} ${f(h * 0.1)}M${f(w * 0.1)} ${f(-h * 0.05)}L${f(-w * 0.02)} ${f(h * 0.14)}`, "#a13a2c", 0.014); } else { let d = ""; for (let k = 0; k < 5; k++) d += `M${f(-w * 0.36)} ${f(-h * 0.32 + k * h * 0.15)}H${f(w * (0.15 + r() * 0.22))}`; ink = line(d, "#6d5236", 0.01, 0.8); } return at(x, y, a, `<path d="${path(box(-w / 2 + 0.02, -h / 2 + 0.025, w, h))}" fill="#0d0a18" fill-opacity="0.3"/>` + shape(path(hand(box(-w / 2, -h / 2, w, h), r, 0.01, 0.1)), pick(["#e5d3a2", "#dcc793", "#ead9b0"], r), 0.016) + ink); };
 const book = (x, y, a, r, k = 1) => { const c = pick(BOOKS, r); return at(x, y, a, `<path d="${rect(-0.09, -0.11, 0.22, 0.28)}" fill="#0d0a18" fill-opacity="0.3"/>` + shape(rect(-0.1, -0.13, 0.2, 0.26), c, 0.02, z("+0.05", "cloth")) + line("M-0.07 -0.12V0.12", shade(c, -0.45), 0.014) + line("M-0.02 -0.05H0.06M-0.02 0H0.06", "#e0c37a", 0.012, 0.8), k); };
-const spill = (x, y, q, r, c = "#5a1116") => `<path d="${smooth(blob(x, y, q, r, 0.4, 10, 0.8))}" fill="${c}" fill-opacity="0.75"/>`;
+const spill = (x, y, q, r, c = "#5a1116") => cold ? "" : `<path d="${smooth(blob(x, y, q, r, 0.4, 10, 0.8))}" fill="${c}" fill-opacity="0.75"/>`;
 
 /** Plateau de planches (épaisses, au bord inégal) sur ses pieds. */
 function boards(x, y, w, h, n, r, { tone = pick(WARM, r), up = 0.5, hurt = false } = {}) {
@@ -199,7 +201,7 @@ function arch(x, y, q0, q1, a, b, n, r, h, sy = 1) {
   return out;
 }
 const logs = (x, y, r, k = 1) => [18, -24, 4].map((a, i) => at(x + (i - 1) * 0.06, y + i * 0.05 - 0.04, a, shape(path(hand(box(-0.3, -0.055, 0.6, 0.11), r, 0.01)), mix("#4a3020", "#17110f", r() * 0.6), 0.026, z("+0.08")) + disc(0.3, 0, 0.05, "#a9794c", 0.02) + line("M-0.22 0.01H0.2", "#ff8a30", 0.02, 0.7), k)).join("");
-const embers = (x, y, q, r) => { let out = shape(smooth(blob(x, y, q, r, 0.18, 13, 0.7)), "#2a1510", 0.02) + `<path d="${smooth(blob(x, y, q * 0.75, r, 0.25, 12, 0.7))}" fill="#c4430f"/><path d="${smooth(blob(x, y, q * 0.45, r, 0.3, 10, 0.7))}" fill="#ff9a2c"/>`; for (let k = 0; k < 14; k++) { const a = r() * 6.28, d = q * Math.sqrt(r()) * 0.9; out += disc(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.7, 0.012 + r() * 0.02, pick(["#ffd060", "#ff7a1c", "#5a1a0c"], r)); } return out; };
+const embers = (x, y, q, r) => { if (cold) return shape(smooth(blob(x, y, q, r, 0.18, 13, 0.7)), "#2b2522", 0.02) + `<path d="${smooth(blob(x, y, q * 0.7, r, 0.3, 12, 0.7))}" fill="#5c5650"/>`; let out = shape(smooth(blob(x, y, q, r, 0.18, 13, 0.7)), "#2a1510", 0.02) + `<path d="${smooth(blob(x, y, q * 0.75, r, 0.25, 12, 0.7))}" fill="#c4430f"/><path d="${smooth(blob(x, y, q * 0.45, r, 0.3, 10, 0.7))}" fill="#ff9a2c"/>`; for (let k = 0; k < 14; k++) { const a = r() * 6.28, d = q * Math.sqrt(r()) * 0.9; out += disc(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.7, 0.012 + r() * 0.02, pick(["#ffd060", "#ff7a1c", "#5a1a0c"], r)); } return out; };
 
 /** Cheminée adossée : manteau de pierre en haut, foyer, âtre en demi-lune devant. */
 function hearth(seed, hurt) {
@@ -215,8 +217,8 @@ function forge(seed, hurt) {
   const r = rng(seed);
   let out = cast(smooth(blob(1.15, 1.05, 0.95, r, 0.01, 22)), 0.6) + disc(1.15, 1.05, 0.97, "#4b423a", 0.055, z(0.6, "stone")) + arch(1.15, 1.05, 0.62, 0.98, 0, 6.283, 17, r, 0.62) + arch(1.15, 1.05, 0.5, 0.63, 0.1, 6.383, 13, r, 0.6);
   out += disc(1.15, 1.05, 0.51, "#2a1510", 0.03, z(0.4, "stone")) + embers(1.15, 1.07, 0.48, r);
-  for (let k = 0; k < 22; k++) { const a = r() * 6.28, d = 0.28 + r() * 0.2; out += shape(path(blob(1.15 + Math.cos(a) * d, 1.05 + Math.sin(a) * d, 0.045, r, 0.4, 5)), mix("#2b2a2f", "#e0501a", r() * 0.6), 0.012); }
-  out += at(1.2, 0.98, -35, shape(rect(-0.05, -0.03, 0.75, 0.06), "#ff9a2c", 0.02) + shape(rect(0.35, -0.03, 0.4, 0.06), "#77706c", 0.02));
+  for (let k = 0; k < 22; k++) { const a = r() * 6.28, d = 0.28 + r() * 0.2; out += shape(path(blob(1.15 + Math.cos(a) * d, 1.05 + Math.sin(a) * d, 0.045, r, 0.4, 5)), mix("#2b2a2f", "#e0501a", r() * (cold ? 0 : 0.6)), 0.012); }
+  out += at(1.2, 0.98, -35, shape(rect(-0.05, -0.03, 0.75, 0.06), cold ? "#6b4a35" : "#ff9a2c", 0.02) + shape(rect(0.35, -0.03, 0.4, 0.06), "#77706c", 0.02));
   const b = "M0 -0.07L0.2 -0.24Q0.5 -0.3 0.62 0Q0.5 0.3 0.2 0.24L0 0.07Z";
   out += at(2.05, 1.2, 22, cast(b, 0.3, 22, 0.4) + shape(rect(-0.32, -0.04, 0.36, 0.08), IRON, 0.026) + shape(b, hurt ? "#3a2418" : "#7a4a2c", 0.04, z("0.6~0.4")) + line("M0.15 -0.18Q0.35 0 0.15 0.18M0.28 -0.22Q0.47 0 0.28 0.22", INK, 0.022, 0.8) + shape(rect(0.58, -0.035, 0.28, 0.07), "#94714b", 0.022));
   return out + (hurt ? rubble(0.5, 1.9, 0.5, 16, r, STONE) : "");
@@ -270,7 +272,7 @@ const crate = (seed, hurt) => crateTop(0.5, 0.5, 0.78, 0, rng(seed), 0.5, hurt);
 
 /* ---------- Liste ---------- */
 
-const make = (draw) => (seed, hurt, a) => turned(a, () => draw(seed, hurt));
+const make = (draw) => (seed, hurt, a) => { cold = hurt === 2; try { return turned(a, () => draw(seed, hurt)); } finally { cold = false; } };
 const P = (id, w, h, draw, extra = {}) => ({ id, w, h, harbor: true, make: make(draw), ...extra });
 /** Objets de base de la bibliothèque, redessinés : même nom et même taille qu'avant. */
 export const BASE_PROPS = [P("barrel", 1, 1, barrel, { round: true }), P("crate", 1, 1, crate), P("chest", 1, 1, chest), P("table", 2, 1, table), P("chair", 1, 1, chair), P("bed", 1, 2, bed), P("pillar", 1, 1, pillar), P("stairs", 1, 1, stairs)];

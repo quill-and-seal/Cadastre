@@ -1,4 +1,5 @@
 /** Toits vus de dessus, tuile par tuile : deux pans éclairés selon leur orientation, faîtage, lucarnes, cheminées, trous d'incendie. */
+import { ivy, patches } from "./overgrowth.js";
 import { INK, SUN, f, rng, pick, mix, shade, noise, path, smooth, hand, blob, box, shape, line, disc, crack, rubble, plank, cast, turned, at } from "./ink.js";
 
 const STYLES = {
@@ -42,6 +43,14 @@ function innards(o, r, hot) {
   const half = (v) => Math.sqrt(Math.max(0, (o.r * 1.05) ** 2 - v * v));
   for (let u = -o.r + 0.2; u < o.r; u += 0.52) { const h = half(u), cut = r(); out += `<g transform="translate(${f(o.x + u)} ${f(o.y)}) rotate(${f(90 + (r() - 0.5) * 8)})">${plank(cut < 0.35 ? -h : -h, cut < 0.35 ? -h * (0.2 + r() * 0.3) : cut > 0.75 ? h * (0.1 + r() * 0.4) : h, -0.065, 0.065, r, { tone: "#2f211a", ends: [0, cut < 0.35 || cut > 0.75], nails: false, z: "+0.3" })}</g>`; }
   for (let v = -o.r + 0.35; v < o.r; v += 0.75) { const h = half(v); out += `<g transform="translate(${f(o.x)} ${f(o.y + v)}) rotate(${f((r() - 0.5) * 7)})">${plank(-h, h * (r() < 0.5 ? 1 : -0.1), -0.05, 0.05, r, { tone: "#3a291f", ends: [0, 1], nails: false, z: "+0.4" })}</g>`; }
+  return out;
+}
+
+/** Chevrons rompus au-dessus d'un toit effondré : on voit la pièce entre eux. */
+function rafters(o, r) {
+  let out = "";
+  const tone = () => pick(["#5d4e3c", "#6b5a45", "#4e4234"], r);
+  for (let u = -o.r + 0.25; u < o.r; u += 0.55 + r() * 0.3) { const h = Math.sqrt(Math.max(0, (o.r * 1.1) ** 2 - u * u)), s = r() < 0.5 ? 1 : -1, l = r() < 0.2 ? 2 * h : h * (0.25 + r() * 0.6); out += at(o.x + u, o.y, 90 + (r() - 0.5) * 9, plank(s > 0 ? -h : h - l, s > 0 ? -h + l : h, -0.065, 0.065, r, { tone: tone(), ends: [s < 0, s > 0], nails: false, z: "+0.3" })); }
   return out;
 }
 
@@ -164,7 +173,7 @@ function pan(face, g, st, style, seed, world, holes) {
   const y0 = Math.min(...F.map((p) => p[1])), y1 = Math.max(...F.map((p) => p[1])), rows = Math.max(1, Math.round((y1 - y0) / st.h)), h = (y1 - y0) / rows;
   const span = (y) => { let a = Infinity, b = -Infinity; F.forEach((p, k) => { const q = F[(k + 1) % F.length]; if ((p[1] - y) * (q[1] - y) > 0 || p[1] === q[1]) return; const x = p[0] + ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1]); a = Math.min(a, x); b = Math.max(b, x); }); return a < b ? [a, b] : null; };
   const groups = new Map(), add = (c, d) => groups.set(c, (groups.get(c) ?? "") + d), k0 = lum(world) * 0.24, thatch = style === "thatch";
-  const fate = (x, y) => { let burn = 0, gone = false; for (const o of H) { const e = Math.hypot(x - o.x, y - o.y) / o.r + (noise(x * 2.2, y * 2.2, seed) - 0.5) * 0.55; if (e < 0.9) gone = true; burn = Math.max(burn, 1.75 - e); } return [gone, Math.round(Math.min(0.85, Math.max(0, burn) * 0.9) * 5) / 5]; };
+  const fate = (x, y) => { let burn = 0, gone = false; for (const o of H) { const e = Math.hypot(x - o.x, y - o.y) / o.r + (noise(x * 2.2, y * 2.2, seed) - 0.5) * 0.55; if (e < 0.9) gone = true; burn = Math.max(burn, (1.75 - e) * (o.old ? 0.3 : 1)); } return [gone, Math.round(Math.min(0.85, Math.max(0, burn) * 0.9) * 5) / 5]; };
   let ink = "", joints = "", sh = "", shine = "";
   for (let i = 0; i < rows; i++) {
     const lo = y1 - i * h, hi = lo - h, A = span(lo - 0.004), B = span(hi + 0.004);
@@ -206,7 +215,7 @@ const roofCache = new Map();
 /**
  * Toit d'un bâtiment de n'importe quelle forme (convexe de préférence), posé sur le contour de ses murs.
  * @param {number[][]} walls  contour, en cases
- * @param {{style?:string, hurt?:0|1|2, seed?:number, eave?:number, smoke?:boolean}} o  hurt : 1 troué, 2 en feu ; smoke : cheminée allumée
+ * @param {{style?:string, hurt?:0|1|2|3, seed?:number, eave?:number, smoke?:boolean}} o  hurt : 1 troué, 2 en feu, 3 effondré et envahi ; smoke : cheminée allumée
  * @returns {{shadow:string, svg:string, box:number[], fires:{x,y,r}[], smokes:{x,y,r}[]}}  positions sur la carte
  */
 export function roofOver(walls, { style = "tile", hurt = 0, seed = 1, eave = 0.24, smoke = false } = {}) {
@@ -216,25 +225,29 @@ export function roofOver(walls, { style = "tile", hurt = 0, seed = 1, eave = 0.2
   if (pts.reduce((s, [x, y], k) => { const q = pts[(k + 1) % pts.length]; return s + x * q[1] - q[0] * y; }, 0) < 0) pts = pts.reverse();
   const T = pts.length > 2 && roofFrame(pts), none = { shadow: "", svg: "", box: [0, 0, 0, 0], fires: [], smokes: [] };
   if (!T) return none;
-  const st = style === "thatch" ? THATCH : STYLES[style] ?? STYLES.tile, r = rng(seed), ink = (p) => [(p[0] - T.x) * T.c + (p[1] - T.y) * T.s, -(p[0] - T.x) * T.s + (p[1] - T.y) * T.c], out0 = ([u, v]) => [T.x + u * T.c - v * T.s, T.y + u * T.s + v * T.c];
+  const old = hurt === 3, base = style === "thatch" ? THATCH : STYLES[style] ?? STYLES.tile, st = old ? { ...base, tones: base.tones.map((c) => mix(c, "#6d6c58", 0.35)), ridge: mix(base.ridge, "#6d6c58", 0.35) } : base, r = rng(seed), ink = (p) => [(p[0] - T.x) * T.c + (p[1] - T.y) * T.s, -(p[0] - T.x) * T.s + (p[1] - T.y) * T.c], out0 = ([u, v]) => [T.x + u * T.c - v * T.s, T.y + u * T.s + v * T.c];
   const P = outset(pts.map(ink), eave), hd = T.d / 2 + eave, hw = T.w / 2 + eave, h = style === "thatch" ? 2 : 2.3, thatch = style === "thatch";
   const square = pts.length === 4 && P.every(([u, v]) => Math.abs(Math.abs(u) - hw) < 0.08 && Math.abs(Math.abs(v) - hd) < 0.08);
   const hip = square && T.w > T.d * 1.15 && r() < (thatch ? 0.75 : 0.35) ? hd * 0.85 : 0;
   // Trous : un ou deux, au milieu d'un pan.
   const holes = [];
-  if (hurt) for (let k = 0, n = hurt > 1 && T.w > 4.5 ? 2 : 1; k < n; k++) { const q = Math.min(1.35, hd * (0.42 + r() * 0.16)); holes.push({ x: (n > 1 ? (k ? 0.24 : -0.24) : (r() - 0.5) * 0.4) * T.w, y: (r() < 0.5 ? -1 : 1) * hd * (0.3 + r() * 0.15), r: q * (k ? 0.75 : 1), hot: hurt > 1 }); }
+  // Ruine : de grands trous froids, jusqu'à voir la pièce dessous.
+  if (old) for (let k = 0, n = T.w > 4.5 ? 2 : 1; k < n; k++) holes.push({ x: (n > 1 ? (k ? 0.24 : -0.24) : (r() - 0.5) * 0.2) * T.w, y: (r() < 0.5 ? -1 : 1) * hd * (0.12 + r() * 0.35), r: Math.min(hd * 0.72, (T.w / n) * 0.38) * (0.7 + r() * 0.3), old: true });
+  else if (hurt) for (let k = 0, n = hurt > 1 && T.w > 4.5 ? 2 : 1; k < n; k++) { const q = Math.min(1.35, hd * (0.42 + r() * 0.16)); holes.push({ x: (n > 1 ? (k ? 0.24 : -0.24) : (r() - 0.5) * 0.4) * T.w, y: (r() < 0.5 ? -1 : 1) * hd * (0.3 + r() * 0.15), r: q * (k ? 0.75 : 1), hot: hurt > 1 }); }
   const faces = hip
     ? [[[-hw, hd], [-hw + hip, 0], [hw - hip, 0], [hw, hd]], [[hw, -hd], [hw - hip, 0], [-hw + hip, 0], [-hw, -hd]], [[hw, hd], [hw - hip, 0], [hw, -hd]], [[-hw, -hd], [-hw + hip, 0], [-hw, hd]]].map((p, k) => [p, [[0, 1], [0, -1], [1, 0], [-1, 0]][k]])
     : [1, -1].map((s) => [clipHalf(P, (p) => s * p[1]), [0, s]]);
   const id = `rf${(seed >>> 0).toString(36)}${hurt}`, bent = pts.some((p, k) => { const n = pts.length, a = pts[(k + n - 1) % n], b = pts[(k + 1) % n]; return (p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]) < -0.02; });
+  // Fond du toit, percé : les trous laissent voir la maison.
+  const sunken = old ? `<path data-z="${h}" data-m="wood" fill-rule="evenodd" d="${path(P)}${holes.map((o) => smooth(blob(o.x, o.y, o.r * 1.12, rng(seed + 5), 0.12, 11))).join("")}" fill="#1a1110"/>` : "";
   const edge = path(P), svg = turned(0, () => {
-    let out = "", body = `<path data-z="${h}" data-m="wood" d="${edge}" fill="${hurt ? "#1a1110" : shade(st.tones[2], -0.4)}"/>`;
-    for (const o of holes) body += innards(o, r, o.hot);
+    let out = "", body = old ? sunken : `<path data-z="${h}" data-m="wood" d="${edge}" fill="${hurt ? "#1a1110" : shade(st.tones[2], -0.4)}"/>`;
+    for (const o of holes) body += old ? rafters(o, r) : innards(o, r, o.hot);
     faces.forEach(([p, g], k) => { if (p.length > 2) body += pan(p, g, st, style, seed + k * 9, T.a + (Math.atan2(g[1], g[0]) * 180) / Math.PI, holes); });
-    out += bent ? `<clipPath id="${id}"><path d="${edge}"/></clipPath><g clip-path="url(#${id})">${body}</g>` : body;
+    out += bent || old ? `<clipPath id="${id}"><path d="${edge}"/></clipPath><g clip-path="url(#${id})">${body}</g>` : body;
     // Contour, planches de rive sur les pignons.
     out += line(edge, INK, 0.08);
-    const near = (x, y) => Math.max(0, ...holes.map((o) => 1.7 - Math.hypot(x - o.x, y - o.y) / o.r));
+    const dark = old ? 0.35 : 1, near = (x, y) => Math.max(0, ...holes.map((o) => 1.7 - Math.hypot(x - o.x, y - o.y) / o.r));
     if (!hip) P.forEach((p, k) => {
       const q = P[(k + 1) % P.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), a = Math.atan2(q[1] - p[1], q[0] - p[0]);
       if (Math.abs(Math.sin(a)) < 0.6 || L < 0.5) return;
@@ -248,7 +261,7 @@ export function roofOver(walls, { style = "tile", hurt = 0, seed = 1, eave = 0.2
       for (let k = 0; k < n; k++) {
         const s = (k + 0.5) / n, x = p[0] + (q[0] - p[0]) * s, y = p[1] + (q[1] - p[1]) * s, b = near(x, y), l = L / n;
         if (b > 0.75 || (hurt && r() < 0.05)) continue;
-        const tone = mix(shade(st.ridge, 0.08 + (r() - 0.5) * 0.2), "#17100f", b);
+        const tone = mix(shade(st.ridge, 0.08 + (r() - 0.5) * 0.2), "#17100f", b * dark);
         // Chaume : boudin de paille tressée, lié en croix.
         out += at(x, y, ang, thatch
           ? shape(path(hand(box(-l / 2 - 0.02, -0.22, l + 0.04, 0.44), r, 0.02)), tone, 0.03) + line(`M${f(-l / 2)} -0.2L${f(l / 2)} 0.2M${f(-l / 2)} 0.2L${f(l / 2)} -0.2`, "#4a3516", 0.03, 0.8) + line(`M${f(-l / 2)} -0.13H${f(l / 2)}`, "#fff0c8", 0.03, 0.3)
@@ -257,6 +270,13 @@ export function roofOver(walls, { style = "tile", hurt = 0, seed = 1, eave = 0.2
     };
     if (hip && !thatch) for (const s of [-1, 1]) for (const v of [-1, 1]) ridge([s * hw, v * hd], [s * (hw - hip), 0]);
     if (ends[1] - ends[0] > 0.3) ridge([ends[0], 0], [ends[1], 0]);
+    if (old) {
+      // La mousse gagne par les égouts et le nord, le lierre grimpe par les bords.
+      const spots = [], n = P.length;
+      for (let k = 0; k < T.w * T.d * 0.9; k++) { const u = (r() * 2 - 1) * hw * 0.94, v = (r() * 2 - 1) * hd * 0.94, q = Math.abs(v) / hd + (v < 0 ? 0.25 : 0); if (near(u, v) > 0.6 || r() > 0.25 + q * 0.6) continue; spots.push([u, v, 0.12 + r() * 0.3]); }
+      out += `<g clip-path="url(#${id})">${patches(spots, r)}</g>`;
+      P.forEach((p, k) => { if (r() < 0.75) { const q = P[(k + 1) % n], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, a = r() * 0.4, b = 0.6 + r() * 0.4, g = (t) => [p[0] + (q[0] - p[0]) * t - ((p[1] - q[1]) / L) * -0.18, p[1] + (q[1] - p[1]) * t - ((q[0] - p[0]) / L) * -0.18]; out += ivy([g(a), g((a + b) / 2), g(b)], (seed + k * 31) % 99991, { much: 0.62, half: 0.24 }); } });
+    }
     // Mousse au nord et près de l'égout, sur le bois et le chaume surtout.
     if (hurt < 2 && style !== "slate") { let m = ""; for (let k = 0; k < T.w * (style === "tile" ? 1.2 : 3); k++) { const s = r() < 0.7 ? -1 : 1, u = (r() - 0.5) * T.w * 0.92, v = s * hd * (0.45 + r() * 0.42); if (near(u, v) || (hip && Math.abs(u) > hw - hip)) continue; m += path(blob(u, v, 0.05 + r() * r() * 0.17, r, 0.4, 8, 0.7)); } if (!bent && square) out += `<path d="${m}" fill="#5f6b35" fill-opacity="0.5"/>`; }
     return out;
@@ -264,7 +284,7 @@ export function roofOver(walls, { style = "tile", hurt = 0, seed = 1, eave = 0.2
   // Cheminée près du faîte, loin des trous.
   let top = "";
   const smokes = [];
-  if (T.w > 3.2 && T.d > 2.6 && !(hurt > 1)) {
+  if (T.w > 3.2 && T.d > 2.6 && hurt !== 2) {
     const u = (r() < 0.5 ? -1 : 1) * T.w * 0.27, v = -hd * 0.34, ok = !holes.some((o) => Math.hypot(o.x - u, o.y - v) < o.r + 0.5);
     if (ok) { top = turned(T.a, () => chimney(u, v, r, 0.3)); if (smoke) { const [x, y] = out0([u, v]); smokes.push({ x, y, r: 0.24 }); } }
   }

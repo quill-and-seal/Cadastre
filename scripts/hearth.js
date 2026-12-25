@@ -15,7 +15,7 @@ export const MAX_LIGHTS = 40;
  *   en cases ; r : portée de la lueur ; flame : rayon des flammes (0 : une chandelle) ; indoor : sous un toit
  */
 export function firePlaces(map) {
-  const list = (map.props ?? []).filter((p) => PROP_BY_ID.get(p.type)?.light && !(p.hurt && !PROP_BY_ID.get(p.type).flame));
+  const list = (map.props ?? []).filter((p) => PROP_BY_ID.get(p.type)?.light && p.hurt !== 2 && !(p.hurt && !PROP_BY_ID.get(p.type).flame));
   if (!list.length) return [];
   const roofs = map.walls.filter((w) => w.roof && w.closed).map((w) => [wallPoints(w, 0.05).flat()]);
   return list.map((p) => {

@@ -12,6 +12,7 @@ import * as poly from "./poly.js";
 import { isAssetKey } from "./library.js";
 import { TREE_BY_TYPE, plantOrder } from "./trees.js";
 import { cutIntervals, polylineLength } from "./curves.js";
+import { abandoned, breach, ivy } from "./finish/overgrowth.js";
 import { firePlaces, glows } from "./hearth.js";
 import { fire } from "./finish/effects.js";
 import { pick, rng, shade as tint, path as polyD, hand, line as inkLine } from "./finish/ink.js";
@@ -386,7 +387,7 @@ function renderFlats(map) {
   return out;
 }
 
-const propGroup = (p, def, resolve) => `<g data-prop="${p.id}" transform="translate(${p.x} ${p.y}) rotate(${p.a}) scale(${p.k}) translate(${-def.w / 2} ${-def.h / 2})">${propArt(def, resolve, propSeed(p), !!p.hurt, p.a)}</g>`;
+const propGroup = (p, def, resolve) => `<g data-prop="${p.id}" transform="translate(${p.x} ${p.y}) rotate(${p.a}) scale(${p.k}) translate(${-def.w / 2} ${-def.h / 2})">${propArt(def, resolve, propSeed(p), p.hurt ?? 0, p.a)}</g>`;
 /** Graine du dessin d'un objet : la sienne, ou tirée de son identifiant (deux tables ne se ressemblent pas). */
 export const propSeed = (p) => p.s ?? idSeed(p.id) % 9973;
 
@@ -462,8 +463,8 @@ export function plankBridge(q, pts) {
 }
 
 /** Dessin d'un type d'objet dans son rectangle w×h (catalogue : SVG, bibliothèque : image). */
-export function propArt(def, resolve = defaultResolve, seed = 0, hurt = false, a = 0) {
-  if (def.make) return def.make(seed ?? 0, hurt, a);
+export function propArt(def, resolve = defaultResolve, seed = 0, hurt = 0, a = 0) {
+  if (def.make) return hurt === 2 ? abandoned(def.make(seed ?? 0, 2, a), def, seed ?? 0) : def.make(seed ?? 0, hurt, a);
   return def.src
     ? `<image href="${attr(resolve(def.src))}" width="${def.w}" height="${def.h}" preserveAspectRatio="xMidYMid meet"/>`
     : def.svg;
@@ -518,15 +519,29 @@ export function wallPieces(map, mode = "export", styled = null) {
     if (wall.cliff || (styled !== null && !!wall.style !== styled)) continue;
     const pts = wallPoints(wall);
     const cuts = map.doors
-      .filter((d) => d.wall === wall.id && (d.kind === "door" || mode === "editor"))
+      .filter((d) => d.wall === wall.id && (d.kind !== "secret" || mode === "editor"))
       .map((d) => [d.s - d.w / 2, d.s + d.w / 2]);
-    for (const piece of cutIntervals(pts, wall.closed, cuts)) pieces.push(styled ? { piece, style: wall.style, seed: idSeed(wall.id), hurt: !!wall.hurt, out: WORKS[wall.style] ? outerSide(pts) : 1 } : piece);
+    for (const piece of cutIntervals(pts, wall.closed, cuts)) pieces.push(styled ? { piece, style: wall.style, seed: idSeed(wall.id), hurt: wall.hurt ?? 0, out: WORKS[wall.style] ? outerSide(pts) : 1 } : piece);
   }
   return pieces;
 }
 
 /** Mur dessiné selon son style : ouvrage de pierre ou de bois (finish/works.js), béton ou ruine (trench.js). */
 export const drawWall = ({ piece, style, seed, hurt, out }) => (WORKS[style] ? WORKS[style](piece, seed, out, hurt) : styledWall(piece, style, seed));
+
+/** Éboulis des brèches (portes de genre « breach »). */
+export const breaches = (map) => map.doors.filter((d) => d.kind === "breach").map((d) => {
+  const ends = doorEnds(map, d);
+  return ends ? breach(ends.a, ends.b, { style: map.walls.find((w) => w.id === d.wall)?.style, seed: idSeed(d.id) }) : "";
+});
+/** Lierre et mousse sur les murs en ruine. */
+function overgrown(map, mode) {
+  const old = map.walls.filter((w) => w.hurt === 3 && !w.cliff), dry = DRY_BIOMES.includes(map.biome?.id);
+  if (!old.length) return "";
+  const own = { ...map, walls: old };
+  return [true, false].flatMap((styled) => wallPieces(own, mode, styled)).map((q) => q.piece ?? q).map((pts, k) => ivy(pts, Math.round(pts[0][0] * 131 + pts[0][1] * 977) + k, { half: WIDE.has(old.find((w) => w.style && Math.hypot(w.nodes[0].x - pts[0][0], w.nodes[0].y - pts[0][1]) < 0.01)?.style) ? 0.5 : 0.2, dry })).join("");
+}
+const DRY_BIOMES = ["desert", "savanna"], WIDE = new Set(["rampart"]);
 
 /** Vantail vu de dessus : épaisseur de planches, deux pentures de fer, un montant de chaque côté. */
 const doorLeaf = (len) => `<rect x="0.04" y="-0.09" width="${f3(Math.max(0.05, len - 0.08))}" height="0.18" fill="${COLORS.doorWood}" stroke="${COLORS.doorEdge}" stroke-width="0.036"/>`
@@ -562,7 +577,7 @@ function masonry(pieces) {
 export function renderWalls(map, mode = "export", prefix = "cad") {
   const pieces = wallPieces(map, mode, false);
   const doors = map.doors
-    .filter((d) => d.kind === "door" || mode === "editor")
+    .filter((d) => d.kind === "door" || (d.kind === "secret" && mode === "editor"))
     .map((d) => ({ door: d, ends: doorEnds(map, d) }))
     .filter((x) => x.ends);
 
@@ -582,6 +597,7 @@ export function renderWalls(map, mode = "export", prefix = "cad") {
     out += `<g transform="translate(${f3(ax)} ${f3(ay)}) rotate(${f3(ang)})">`
       + doorLeaf(len) + `</g>`;
   }
+  const fallen = breaches(map).join("");
 
   if (wallD) {
     const stroke = (color, width, extra = "") =>
@@ -590,6 +606,8 @@ export function renderWalls(map, mode = "export", prefix = "cad") {
     out += stroke(COLORS.wallBody, 0.25);
     out += masonry(pieces);
   }
+
+  out += fallen + overgrown(map, mode);
 
   // Éditeur : la porte secrète est dessinée comme un mur, marquée en pointillé.
   const secrets = doors.filter(({ door }) => door.kind === "secret");

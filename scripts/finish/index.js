@@ -7,11 +7,12 @@ import { roof, tower, roofOver } from "./roof.js";
 import { renderSea } from "./sea.js";
 import { impact, pool, drag, fire, smoke, soot, grime, lighting, effectDefs } from "./effects.js";
 
+import { moss } from "./overgrowth.js";
 import { flattenNodes } from "../curves.js";
 
 export { renderSea, effectDefs };
 const each = (list, fn) => (list ?? []).map(fn).join("");
-const MARKS = { impact, pool, drag };
+const MARKS = { impact, pool, drag, moss };
 
 /** Sous les objets : pavés, quai, pontons. */
 export function finishGround(map, prefix = "cad") {
@@ -20,8 +21,8 @@ export function finishGround(map, prefix = "cad") {
 }
 /** Traces au sol, par-dessus l'herbe et les chemins : impacts, suie, sang. */
 export function finishMarks(map, prefix = "cad") {
-  const F = map.finish, of = (hit) => each((F.marks ?? []).filter((m) => (m.k === "impact") === hit && MARKS[m.k]), (m) => MARKS[m.k](m));
-  return of(true) + soot((F.soot ?? []).filter((s) => !s.top), prefix) + of(false);
+  const F = map.finish, of = (hit) => each((F.marks ?? []).filter((m) => (m.k === "impact") === hit && m.k !== "moss" && MARKS[m.k]), (m) => MARKS[m.k](m));
+  return each((F.marks ?? []).filter((m) => m.k === "moss"), moss) + of(true) + soot((F.soot ?? []).filter((s) => !s.top), prefix) + of(false);
 }
 /** Au-dessus des objets : toits, tours, suie, feu, fumée, lumière. */
 export function finishTop(map, prefix = "cad", { flames = true } = {}) {

@@ -784,7 +784,7 @@ export class MapEditor {
         html = this._waterPanel({ title, segmented, slider });
         break;
       case "door":
-        html = title("CADASTRE.Panel.Door") + segmented("doorKind", ["door", "secret"], "CADASTRE.Panel.DoorKinds")
+        html = title("CADASTRE.Panel.Door") + segmented("doorKind", M.DOOR_KINDS, "CADASTRE.Panel.DoorKinds")
           + number("doorWidth", "CADASTRE.Panel.DoorWidth", o.doorWidth, 0.25, 8, 0.25);
         break;
       case "prop":
@@ -927,7 +927,7 @@ export class MapEditor {
         <label class="cad-check"><input type="checkbox" data-field="selWallClosed" ${wall.closed ? "checked" : ""} ${wall.nodes.length < 3 ? "disabled" : ""}> ${esc(t("CADASTRE.Panel.WallClosed"))}</label>
         ${pick("selWallStyle", "WallLook", ["", ...M.WALL_STYLES], wall.style, "WallLooks")}
         ${wall.closed ? pick("selWallRoof", "Roof", ["", ...M.ROOFS], wall.roof, "RoofKinds") : ""}
-        ${wall.roof || wall.style ? pick("selWallHurt", "Damage", wall.roof ? [0, 1, 2] : [0, 1], wall.hurt ?? 0, "Damages") : ""}
+        ${!wall.cliff ? pick("selWallHurt", "Damage", wall.roof ? [0, 1, 2, 3] : wall.style ? [0, 1, 3] : [0, 3], wall.hurt ?? 0, "Damages") : ""}
         ${wall.closed && wall.roof ? `<label class="cad-check"><input type="checkbox" data-field="selWallSmoke" ${wall.smoke ? "checked" : ""}> ${esc(t("CADASTRE.Panel.Chimney"))}</label>` : ""}
         ${actions()}`;
     }
@@ -959,7 +959,7 @@ export class MapEditor {
       const door = this.map.doors.find((d) => d.id === sel.id);
       if (!door) return "";
       return `<p class="cad-note"><strong>${esc(t("CADASTRE.Panel.SelDoor"))}</strong></p>
-        <div class="cad-segmented">${["door", "secret"].map((k) =>
+        <div class="cad-segmented">${M.DOOR_KINDS.map((k) =>
           `<button type="button" data-sel-door-kind="${k}" class="${door.kind === k ? "active" : ""}">${esc(t(`CADASTRE.Panel.DoorKinds.${k}`))}</button>`).join("")}</div>
         <label>${esc(t("CADASTRE.Panel.DoorWidth"))}<input type="number" data-field="selDoorWidth" min="0.25" max="8" step="0.25" value="${door.w}"></label>
         ${actions(false)}`;

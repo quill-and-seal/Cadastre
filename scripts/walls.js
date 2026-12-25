@@ -65,7 +65,8 @@ export function buildWallData(map, { gridSize = map.gridSize, tolerance = EXPORT
   }
   for (const door of map.doors) {
     const ends = doorEnds(map, door);
-    if (ends) push(ends.a, ends.b, door.kind === "secret" ? DOOR.SECRET : DOOR.DOOR);
+    // Une brèche est un trou : on passe et on voit au travers.
+    if (ends && door.kind !== "breach") push(ends.a, ends.b, door.kind === "secret" ? DOOR.SECRET : DOOR.DOOR);
   }
   return out;
 }

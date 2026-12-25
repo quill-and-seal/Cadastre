@@ -12,7 +12,7 @@
  *              optionnelle (edge : un sol, edgeWidth : largeur de chaque bord) ; purement visuel
  *              planks : passerelle ; trench : tranchée (walled : murs Foundry à ses bords) ;
  *              wire : barbelés (dessinés par trench.js)
- *   doors    : [{ id, wall, s, w, kind:"door"|"secret" }]   s : position du centre le long du mur
+ *   doors    : [{ id, wall, s, w, kind:"door"|"secret"|"breach" }]   s : position du centre le long du mur
  *   props    : [{ id, type, x, y, a, k }]                   centre, angle en degrés, échelle
  *   wind     : vent dans l'herbe (voir wind.js)
  *   water    : rendu et animation de l'eau (voir water.js)
@@ -37,7 +37,7 @@ import { normalizeWaterData, emptyWaterData } from "./water-data.js";
 import { flattenNodes, flattenWithParams, subNodes, cleanNode, project, polylineLength, round3 } from "./curves.js";
 import * as poly from "./poly.js";
 
-export const DOOR_KINDS = ["door", "secret"];
+export const DOOR_KINDS = ["door", "secret", "breach"];
 /** Murs dessinés autrement (trench.js) : béton d'un blockhaus, mur en ruine. */
 export const WALL_STYLES = ["timber", "concrete", "ruin", "rampart", "palisade", "tower", "well", "fountain"];
 /** Toits posés sur un mur fermé (wall.roof), et leur état : 0 intact, 1 troué, 2 en feu. */
@@ -163,7 +163,7 @@ export function normalizeMap(raw) {
     const nodes = cleanNodes(w?.nodes);
     if (nodes.length < 2) continue;
     // cliff : pied de falaise (canyon), un mur pour Foundry mais rien de dessiné ; b : posé par un biome.
-    map.walls.push({ id: uid(w.id, "w"), closed: !!w.closed && nodes.length > 2, nodes, ...(w.cliff ? { cliff: true } : {}), ...(WALL_STYLES.includes(w.style) ? { style: w.style } : {}), ...(w.closed && ROOFS.includes(w.roof) ? { roof: w.roof, ...(w.smoke ? { smoke: 1 } : {}) } : {}), ...([1, 2].includes(w.hurt) ? { hurt: w.hurt } : {}), ...(w.b ? { b: 1 } : {}) });
+    map.walls.push({ id: uid(w.id, "w"), closed: !!w.closed && nodes.length > 2, nodes, ...(w.cliff ? { cliff: true } : {}), ...(WALL_STYLES.includes(w.style) ? { style: w.style } : {}), ...(w.closed && ROOFS.includes(w.roof) ? { roof: w.roof, ...(w.smoke ? { smoke: 1 } : {}) } : {}), ...([1, 2, 3].includes(w.hurt) ? { hurt: w.hurt } : {}), ...(w.b ? { b: 1 } : {}) });
   }
   for (const c of Array.isArray(src.cliffs) ? src.cliffs : []) {
     const nodes = cleanNodes(c?.nodes).map(({ x, y }) => ({ x, y }));
@@ -202,7 +202,7 @@ export function normalizeMap(raw) {
       id: uid(p.id, "p"), type: p.type, x: round3(p.x), y: round3(p.y),
       a: round3(((Number(p.a) || 0) % 360 + 360) % 360), k: round3(clamp(p.k, 0.25, 4, 1)),
       ...(Number.isInteger(p.s) ? { s: p.s >>> 0 } : {}),
-      ...(p.hurt ? { hurt: 1 } : {}),
+      ...(p.hurt ? { hurt: p.hurt === 2 ? 2 : 1 } : {}),
       ...(p.b ? { b: 1 } : {})
     });
   }

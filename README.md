@@ -195,7 +195,7 @@ Les scènes ne voyagent pas : chaque monde les refait à l'identique, à conditi
 
 Outil **Agglomération** (touche V) : hameau, village, bourg ou ville, avec toits (chaume, tuiles, bardeaux, ardoise), rues pavées ou en terre, marché, puits, jardins, muraille ou palissade. Deux réglages à connaître :
 
-- **État** : *Intacte*, ou *Attaquée* (toits crevés ou en feu, impacts, sang, étals renversés).
+- **État** : *Intacte*, *Attaquée* (toits crevés ou en feu, impacts, sang, étals renversés) ou *Ruine* (lieu abandonné depuis longtemps : toits effondrés ou disparus, murs écroulés, mobilier rongé, plantes selon le biome). Une **brèche** laisse passer et voir ; l'outil Porte en pose aussi à la main.
 - **Au bord de l'eau** : un quai, des pontons et des bateaux sur un côté de la carte.
 
 Chaque bâtiment est meublé selon son rôle : maison (cheminée, lit, table, rangements), auberge (salle, comptoir, cuisine), temple, halle, forge. Les meubles sont des objets ordinaires, dans l'outil **Objet** : cheminée, comptoir, étagères, tapis, établi, râtelier, autel, statue… Chacun existe intact ou abîmé, et un village attaqué a des intérieurs saccagés. À l'export, les foyers et les chandelles deviennent de vraies lumières de la scène (40 au plus), remplacées à chaque export ; celles que tu poses à la main restent.

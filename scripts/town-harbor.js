@@ -19,10 +19,10 @@ const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
  * Ajoute l'eau sur un côté de la carte.
  * @param {object} map  carte déjà générée
  * @param {() => number} rand
- * @param {{centre:number[], attacked?:boolean}} o
+ * @param {{centre:number[], attacked?:boolean, ruin?:boolean}} o
  * @returns {boolean}  false : pas assez de place entre les maisons et le bord
  */
-export function addHarbor(map, rand, { centre, attacked = false }) {
+export function addHarbor(map, rand, { centre, attacked = false, ruin = false }) {
   const built = map.walls.flatMap((w) => w.nodes), roads = map.paths.map((q) => flattenNodes(q.nodes, q.closed, 0.05));
   const plans = SIDES.map(([nx, ny]) => {
     // Repère du rivage : t le long de l'eau (l'eau à droite), v vers le large.
@@ -74,10 +74,12 @@ export function addHarbor(map, rand, { centre, attacked = false }) {
   }
 
   const F = (map.finish ??= { grime: false }), seed = () => Math.floor(rand() * 9999), r2 = (n) => Math.round(n * 100) / 100, deg = (Math.atan2(ny, nx) * 180) / Math.PI;
-  const hits = attacked ? Array.from({ length: 3 }, () => { const [x, y] = at(t0 + (rand() - 0.5) * half * 1.7, line - 0.7 - rand() * 3); return { x: r2(x), y: r2(y), r: r2(0.7 + rand() * 0.5) }; }) : [];
+  const hits = attacked || ruin ? Array.from({ length: 3 }, () => { const [x, y] = at(t0 + (rand() - 0.5) * half * 1.7, line - 0.7 - rand() * 3); return { x: r2(x), y: r2(y), r: r2(0.7 + rand() * 0.5) }; }) : [];
   const guide = [at(t0 - half, line - 0.02), at(t0, line - 0.02), at(t0 + half, line - 0.02)].map((p) => p.map(r2));
   F.paving = [...(F.paving ?? []), { guide, from: 0.6, to: 2.1, course: 0.75, len: [1, 1.7], hits, seed: seed() }];
   F.coping = [...(F.coping ?? []), { guide, width: 0.62, drop: 0.34, hits, seed: seed() }];
+  // Ruine : le quai est disjoint et moussu, sans trace de feu.
+  if (ruin) F.marks = [...(F.marks ?? []).filter((m) => m.k !== "moss" || m.x * nx + m.y * ny < line - m.r), ...Array.from({ length: Math.round(half * 1.6) }, () => { const [x, y] = at(t0 + (rand() * 2 - 1) * half, line - 0.4 - rand() * (QUAY - 0.8)); return { k: "moss", x: r2(x), y: r2(y), r: r2(0.5 + rand() * 0.9), seed: seed() }; })];
   if (attacked) { F.marks = [...(F.marks ?? []), ...hits.map((h) => ({ k: "impact", ...h, seed: seed() }))]; F.soot = [...(F.soot ?? []), ...hits.map((h) => ({ ...h, r: r2(h.r * 1.7) }))]; }
 
   // Objets : ni l'un sur l'autre, ni en travers de l'arrivée de la route.
@@ -86,8 +88,10 @@ export function addHarbor(map, rand, { centre, attacked = false }) {
     const def = PROP_BY_ID.get(type), r = (Math.min(def.w, def.h) * 0.5 + Math.max(def.w, def.h) * 0.5) * 0.5 * k;
     if (taken.some((q) => Math.hypot(q[0] - t, q[1] - v) < q[2] + r)) return null;
     taken.push([t, v, r]);
+    if (ruin && (type === "hcog" || type === "hbasket" || rand() < 0.45)) return null;
     const [x, y] = at(t, v), p = M.addProp(map, type, x, y, deg - 90 + turn, k, Math.floor(rand() * 997));
     if (p && attacked && rand() < 0.45) p.hurt = 1;
+    if (p && ruin) p.hurt = 2;
     return p;
   };
 
@@ -97,7 +101,7 @@ export function addHarbor(map, rand, { centre, attacked = false }) {
   // Grue entre deux pontons, le bras au-dessus de l'eau.
   put("hcrane", n === 3 ? t0 + (rand() < 0.5 ? -1 : 1) * half * 0.34 : t0, line + 0.5, 180, 0.9);
   for (const [k, p] of piers.entries()) {
-    const [x, y] = at(p.t, line - 0.35), broken = attacked && rand() < 0.7 ? [at(p.t + (rand() - 0.5), line + p.length * (0.35 + rand() * 0.4))].map(([u, v]) => ({ x: r2(u), y: r2(v), r: 0.9 })) : [];
+    const [x, y] = at(p.t, line - 0.35), broken = ruin || (attacked && rand() < 0.7) ? (ruin ? [0.3, 0.62, 0.9] : [0.35 + rand() * 0.4]).map((q) => at(p.t + (rand() - 0.5), line + p.length * q)).map(([u, v]) => ({ x: r2(u), y: r2(v), r: 0.9 })) : [];
     M.paintArea(map, [rect(p.t - p.width / 2, p.t + p.width / 2, line - 0.4, line - 0.35 + p.length)], "wood");
     F.decks.push({ x: r2(x), y: r2(y), a: deg, length: r2(p.length), width: p.width, hits: broken, seed: seed() });
     taken.push([p.t, line - 1, 1.5]);

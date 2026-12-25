@@ -5,6 +5,7 @@ import * as M from "../scripts/model.js";
 import { generateSettlement } from "../scripts/town.js";
 import { HOME_PROPS, BASE_PROPS } from "../scripts/home-props.js";
 import { firePlaces, lightData, MAX_LIGHTS } from "../scripts/hearth.js";
+import { buildWallData } from "../scripts/walls.js";
 import { renderSVG } from "../scripts/render.js";
 import { emberSpots } from "../scripts/roof-export.js";
 import { pointInRings } from "../scripts/poly.js";
@@ -56,4 +57,29 @@ test("foyers : flammes peintes sous un toit, Ember en plein air, lumières plafo
 test("village attaqué : des meubles abîmés dans les maisons touchées", () => {
   const map = town({ state: "attacked" }), hit = homes(map).filter((h) => h.w.hurt);
   assert.ok(hit.length && hit.some((h) => map.props.some((p) => p.hurt && p.type !== "vsign" && pointInRings(h.ring, p.x, p.y))));
+});
+
+test("ruine : maisons ouvertes ou trouées, brèches franchissables, plus un feu ni une trace de sang", () => {
+  const map = town({ state: "ruin", enclosure: "wall" }), houses = map.walls.filter((w) => w.closed && w.hurt === 3);
+  assert.ok(houses.some((w) => w.roof) && houses.some((w) => !w.roof && !w.style?.match(/rampart|tower|well/)));
+  assert.equal(firePlaces(map).length, 0);
+  assert.equal(emberSpots(map).length, 0);
+  assert.ok(map.finish.marks.length > 50 && map.finish.marks.every((m) => m.k === "moss"));
+  const breaches = map.doors.filter((d) => d.kind === "breach"), doors = map.doors.filter((d) => d.kind === "door");
+  assert.ok(breaches.length > 10);
+  // Une brèche n'est ni un mur ni une porte : autant de portes que de vraies portes, rien d'autre.
+  assert.equal(buildWallData(map).filter((w) => w.door).length, doors.length);
+  const walled = buildWallData({ ...map, doors: doors }).length;
+  assert.notEqual(buildWallData(map).length, walled);
+  // Tout survit à l'enregistrement.
+  const again = M.normalizeMap(JSON.parse(JSON.stringify(map)));
+  assert.equal(again.doors.filter((d) => d.kind === "breach").length, breaches.length);
+  assert.equal(again.props.filter((p) => p.hurt === 2).length, map.props.filter((p) => p.hurt === 2).length);
+  assert.ok(!/NaN|undefined/.test(renderSVG(again)));
+});
+
+test("ruine : la même graine donne la même carte, l'état intact n'a pas de brèche", () => {
+  const strip = (m) => JSON.stringify(m.walls) + JSON.stringify(m.finish);
+  assert.equal(strip(town({ state: "ruin" })), strip(town({ state: "ruin" })));
+  assert.ok(!town({}).doors.some((d) => d.kind === "breach"));
 });
