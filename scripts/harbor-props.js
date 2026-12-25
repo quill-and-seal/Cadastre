@@ -9,18 +9,18 @@ const IRON = "#3f3d42";
 const z = (h, m = "wood") => ` data-z="${h}" data-m="${m}"`;
 const planks = (x, y, w, h, n, r, o = {}) => { let out = ""; for (let k = 0; k < n; k++) out += plank(x, x + w, y + (k * h) / n, y + ((k + 1) * h) / n - 0.008, r, o); return out; };
 
-function barrelTop(x, y, q, r, hurt = false) {
+export function barrelTop(x, y, q, r, hurt = false) {
   const c = woodTone(r), a = r() * 180;
   let staves = ""; for (let k = -2; k <= 2; k++) { const u = (k * q * 0.62) / 2.4, h = Math.sqrt(Math.max(0, (q * 0.72) ** 2 - u * u)); staves += `M${f(u)} ${f(-h)}V${f(h)}`; }
   return cast(smooth(blob(x, y, q, r, 0.01, 14)), 0.45, 0, 0.42) + disc(x, y, q, shade(c, -0.25), 0.045, z(0.65)) + disc(x, y, q * 0.9, "none", 0, ` stroke="#6b6460" stroke-width="${f(q * 0.13)}"`) + disc(x, y, q * 0.8, shade(c, 0.05), 0.026)
     + at(x, y, a, line(staves, INK, 0.018, 0.8) + (hurt ? shape(path(blob(q * 0.1, 0, q * 0.42, r, 0.4, 9)), "#140d0b", 0.025) : disc(q * 0.42, 0, 0.035, INK)))
     + line(`M${f(x - q * 0.62)} ${f(y - q * 0.38)}A${f(q * 0.75)} ${f(q * 0.75)} 0 0 1 ${f(x - q * 0.05)} ${f(y - q * 0.74)}`, "#fff0cf", 0.035, 0.45);
 }
-function barrelSide(x, y, a, r, k = 1) {
+export function barrelSide(x, y, a, r, k = 1) {
   const c = woodTone(r), d = "M-0.46 -0.26Q0 -0.42 0.46 -0.26V0.26Q0 0.42 -0.46 0.26Z";
   return at(x, y, a, cast(d, 0.3, a, 0.42) + shape(d, c, 0.042, z("0.6~0.1")) + `<path d="M-0.46 0.05Q0 0.12 0.46 0.05V0.26Q0 0.42 -0.46 0.26Z" fill="#1a0f12" fill-opacity="0.35"/>` + line("M-0.45 -0.13Q0 -0.21 0.45 -0.13M-0.46 0Q0 0 0.46 0M-0.45 0.13Q0 0.21 0.45 0.13", INK, 0.018, 0.75) + line("M-0.3 -0.3Q-0.26 0 -0.3 0.3M0.3 -0.3Q0.34 0 0.3 0.3", INK, 0.085) + line("M-0.3 -0.29Q-0.26 0 -0.3 0.29M0.3 -0.29Q0.34 0 0.3 0.29", "#77706c", 0.045) + line("M-0.2 -0.27Q0 -0.31 0.2 -0.27", "#fff0cf", 0.035, 0.45), k);
 }
-function crateTop(x, y, s, a, r, h = 0.6, hurt = false) {
+export function crateTop(x, y, s, a, r, h = 0.6, hurt = false) {
   const c = shade(woodTone(r), 0.05), q = s / 2, b = path(hand(box(-q, -q, s, s), r, 0.01));
   let out = cast(b, h * 0.75, a, 0.42) + shape(b, shade(c, -0.3), 0.045, z(h)) + planks(-q * 0.8, -q * 0.8, s * 0.8, s * 0.8, 4, r, { tone: c, nails: false, z: "+-0.02" });
   if (hurt) out += shape(path(blob(q * 0.15, 0, q * 0.55, r, 0.4, 10)), "#120c0b", 0.025);

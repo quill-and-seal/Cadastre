@@ -13,6 +13,7 @@
  * des emplacements des deux côtés, tournés vers elle ; on garde les plus proches du centre qui ne
  * touchent ni une route ni une autre maison.
  */
+import { furnishHome } from "./home-dress.js";
 import { addHarbor } from "./town-harbor.js";
 import * as M from "./model.js";
 import * as poly from "./poly.js";
@@ -59,7 +60,7 @@ const KINDS = {
 const SPECIALS = {
   temple: { w: [6, 7], d: [10, 12], floor: "stone", door: 2 },
   hall: { w: [9, 10], d: [6.5, 7.5], floor: "stone", door: 1.4 },
-  inn: { w: [8, 9], d: [6.5, 7.5], floor: "wood", door: 1.2 },
+  inn: { w: [9, 10.5], d: [8, 9.5], floor: "wood", door: 1.2 },
   forge: { w: [5, 6], d: [4.5, 5.5], floor: "stone", door: 1.6 }
 };
 
@@ -499,59 +500,21 @@ function building(map, f, role, floor, doorW, rand, furnish) {
   const ring = [poly.pointsRing(f.corners)];
   M.paintArea(map, ring, floor);
   const wall = M.addWall(map, f.corners.map(([x, y]) => ({ x, y })), true);
+  if (floor === "wood") wall.style = "timber";
   map.rooms = poly.union(map.rooms, ring);
   const door = role === "house" ? f.w * (0.3 + rand() * 0.4) : f.w / 2;
   M.addDoor(map, wall.id, door, doorW);
   const home = { pts: f.corners, face: 0, door: f.local(door, 0), role, wall };
-  const P = (x, y, type, a = 0, k = 1) => { const [px, py] = f.local(x, y); M.addProp(map, type, px, py, f.angle + a, k); };
   // Cloison : l'arrière-salle de l'auberge (cuisine), le chœur du temple n'en a pas.
-  if (role === "inn" || role === "hall") {
-    const y = f.d * 0.68, a = f.local(0, y), b = f.local(f.w, y);
+  const split = role === "inn" || role === "hall" ? f.d * 0.68 : null;
+  if (split) {
+    const y = split, a = f.local(0, y), b = f.local(f.w, y);
     const part = M.addWall(map, [{ x: a[0], y: a[1] }, { x: b[0], y: b[1] }], false);
+    if (floor === "wood") part.style = "timber";
     M.addDoor(map, part.id, f.w * 0.75, 0.9);
   }
   if (!furnish) return home;
-  const { w, d } = f;
-  switch (role) {
-    case "house":
-      if (d >= 4) P(w - 1, d - 1.45, "bed", 0, 0.8);
-      P(w / 2 - 0.4, d / 2, "table", 0, 0.7);
-      P(w / 2 - 0.4, d / 2 - 0.85, "chair", 180, 0.55);
-      P(w / 2 - 0.4, d / 2 + 0.85, "chair", 0, 0.55);
-      P(0.75, d - 0.75, "chest", 180, 0.7);
-      if (rand() < 0.6) P(0.7, 0.75, "barrel", 0, 0.6);
-      break;
-    case "inn": {
-      const front = d * 0.68;
-      for (let x = 1.8; x < w - 1; x += 2.6) for (let y = 1.6; y < front - 1; y += 2.2) {
-        P(x, y, "table", 90, 0.55);
-        P(x - 0.8, y, "chair", 90, 0.5);
-        P(x + 0.8, y, "chair", 270, 0.5);
-      }
-      for (let x = 0.7; x < w - 0.5; x += 0.9) P(x, d - 0.7, "barrel", 0, 0.6);
-      P(w - 1.2, front + 0.9, "table", 0, 0.6);
-      break;
-    }
-    case "temple":
-      for (let y = 2.5; y < d - 3; y += 2.4) { P(1.3, y, "pillar", 0, 0.7); P(w - 1.3, y, "pillar", 0, 0.7); }
-      for (let y = 2.5; y < d - 4; y += 1.6) P(w / 2, y, "table", 0, 0.5);
-      P(w / 2, d - 1.3, "table", 0, 0.8);
-      break;
-    case "hall": {
-      P(w / 2, d * 0.34, "table", 0, 1.4);
-      for (let x = w / 2 - 1.1; x <= w / 2 + 1.1; x += 1.1) { P(x, d * 0.34 - 1, "chair", 180, 0.5); P(x, d * 0.34 + 1, "chair", 0, 0.5); }
-      P(0.8, d - 0.8, "chest", 180, 0.7);
-      P(w - 0.8, d - 0.8, "chest", 180, 0.7);
-      break;
-    }
-    case "forge":
-      P(w / 2, d / 2, "table", 0, 0.6);
-      P(0.8, d - 0.8, "barrel", 0, 0.65);
-      P(w - 0.8, d - 0.8, "crate", 0, 0.7);
-      P(w - 1.6, d - 0.8, "crate", 20, 0.6);
-      P(0.8, 1, "chest", 90, 0.6);
-      break;
-  }
+  furnishHome(map, f, role, rand, { door, doorW, split, pass: f.w * 0.75 });
   return home;
 }
 

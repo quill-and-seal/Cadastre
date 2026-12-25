@@ -142,6 +142,13 @@ function assault(map, rand, { houses, lines, place, gates, added, inside, put, G
     for (let k = 0; k < w.hurt + 1; k++) { const p = pick(h.pts, rand), a = Math.atan2(p[1] - y, p[0] - x) + (rand() - 0.5) * 0.7, d = Math.hypot(p[0] - x, p[1] - y) * (0.8 + rand() * 0.35) + 0.6; put("hdebris", x + Math.cos(a) * d, y + Math.sin(a) * d, rand() * 360, { road: -5 }); if (w.hurt > 1) soot.push({ x: x + Math.cos(a) * d * 0.95, y: y + Math.sin(a) * d * 0.95, r: 0.8 + rand() * 0.8 }); }
   }
   for (const p of added) if (rand() < heat(p.x, p.y) * 0.95) p.hurt = 1;
+  // Dedans aussi : meubles renversés, sang sur le sol.
+  for (const h of houses) {
+    if (!h.wall?.hurt) continue;
+    const xs = h.pts.map((p) => p[0]), ys = h.pts.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    for (const p of map.props) if (!p.b && p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1 && polyDist(h.pts, p.x, p.y) < 0 && rand() < 0.28 + h.wall.hurt * 0.2) p.hurt = 1;
+    for (let k = 0; k < 6; k++) { const x = x0 + rand() * (x1 - x0), y = y0 + rand() * (y1 - y0); if (rand() < 0.3 && polyDist(h.pts, x, y) < -1) marks.push({ k: "pool", x, y, r: 0.25 + rand() * 0.35, seed: seed() }); }
+  }
   for (const w of map.walls) if (["rampart", "palisade", "tower", "fountain"].includes(w.style)) { const p = w.nodes[0]; if (w.style === "rampart" || w.style === "palisade" || rand() < heat(p.x, p.y) * 0.7) w.hurt = 1; }
   // Sur les rues : impacts, combats, traînées de sang.
   const step = (x, y) => [x + (rand() - 0.5) * 2, y + (rand() - 0.5) * 2], open = (x, y, r) => inside(x, y) && houses.every((h) => Math.abs(h.pts[0][0] - x) > 25 || polyDist(h.pts, x, y) > r);

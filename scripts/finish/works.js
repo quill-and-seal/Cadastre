@@ -71,8 +71,24 @@ function fountain(pts, seed, out, hurt) {
   return at(x, y, 0, svg);
 }
 
+/** Mur de maison en pans de bois : sablière en longues poutres, un poteau à chaque angle et au bord des portes. */
+function timber(pts, seed, out, hurt) {
+  const r = rng(seed), W = 0.15, d = path(pts, false), T = ["#76553a", "#6a4c33", "#815f41"];
+  let svg = `<path data-cast="1" d="${d}" transform="translate(0.14 0.17)" fill="none" stroke="#0d0a18" stroke-opacity="0.45" stroke-width="0.34" stroke-linejoin="round"/>`, posts = "";
+  for (let k = 0; k + 1 < pts.length; k++) {
+    const [ax, ay] = pts[k], dx = pts[k + 1][0] - ax, dy = pts[k + 1][1] - ay, L = Math.hypot(dx, dy);
+    if (L < 0.02) continue;
+    const n = Math.max(1, Math.round(L / 2.4)), a = (Math.atan2(dy, dx) * 180) / Math.PI;
+    let beam = "";
+    for (let i = 0; i < n; i++) beam += plank((i * L) / n - 0.02, ((i + 1) * L) / n + 0.02, -W, W, r, { tone: pick(T, r), nails: true, z: 1.9, burn: hurt ? r() * 0.7 : 0 });
+    svg += at(ax, ay, a, beam);
+  }
+  for (const [x, y] of [pts[0], ...pts.slice(1).filter((p, k) => Math.hypot(p[0] - pts[k][0], p[1] - pts[k][1]) > 0.6)]) posts += shape(path(hand(box(x - 0.2, y - 0.2, 0.4, 0.4), r, 0.012, 0.2)), "#94714b", 0.04, ` data-z="2" data-m="wood"`) + line(`M${f(x - 0.14)} ${f(y + 0.12)}V${f(y - 0.14)}H${f(x + 0.12)}`, "#ffe9c0", 0.022, 0.5) + disc(x, y, 0.03, INK);
+  return svg + posts;
+}
+
 const round = (pts, seed, out, hurt) => { const [x, y, q] = hub(pts); return tower({ x, y, r: q + 0.15, hurt, seed }); };
-export const WORKS = { rampart, palisade, tower: round, well, fountain };
+export const WORKS = { timber, rampart, palisade, tower: round, well, fountain };
 /** Murets bas : on ne les traverse pas, mais on voit par-dessus. */
 export const LOW_WORKS = ["well", "fountain"];
 

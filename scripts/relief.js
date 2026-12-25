@@ -11,7 +11,7 @@
 import * as poly from "./poly.js";
 import { TERRAINS, BIOME_SOILS, PROP_BY_ID, mulberry32 } from "./catalog.js";
 import { flattenNodes } from "./curves.js";
-import { waterRings, wallPieces, riverbedPattern, RIVERBED, plankBridge, propArt, drawWall } from "./render.js";
+import { waterRings, wallPieces, riverbedPattern, RIVERBED, plankBridge, propArt, propSeed, drawWall } from "./render.js";
 import { propRings } from "./wind.js";
 import { propHeight, WALL_HEIGHT, MAX_HEIGHT, MAX_DEPTH } from "./height-export.js";
 import { TREE_BY_TYPE, treeRadius } from "./trees.js";
@@ -368,7 +368,7 @@ export function buildRelief(map, { detail = 1, grain = null, masks = null, shade
   // Ce qui est posé, dans l'ordre où c'est dessiné. Les gravats et les planches épousent le sol ;
   // un objet d'une pièce garde son niveau.
   const ground = h.slice(), stamp = (svg, at, b = ground) => stampSVG(rl, svg, { at, base: b, mats: NAMED });
-  const draw = (p, def, b) => stamp(propArt(def, String, p.s, !!p.hurt, p.a), matrixOf(`translate(${p.x} ${p.y}) rotate(${p.a ?? 0}) scale(${p.k ?? 1}) translate(${-def.w / 2} ${-def.h / 2})`), b);
+  const draw = (p, def, b) => stamp(propArt(def, String, propSeed(p), !!p.hurt, p.a), matrixOf(`translate(${p.x} ${p.y}) rotate(${p.a ?? 0}) scale(${p.k ?? 1}) translate(${-def.w / 2} ${-def.h / 2})`), b);
   const props = (map.props ?? []).map((p) => [p, propDef(map, p.type)]).filter(([, def]) => def);
   for (const [p, def] of props) if (def.flat && PROP_BY_ID.has(p.type)) draw(p, def);
   if (F.length) stamp(renderTrenches(map));

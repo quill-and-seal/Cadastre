@@ -190,7 +190,7 @@ function market(map, ward, to, rng) {
   const obj = ward.geometry[0];
   if (!obj) return;
   const c = G.center(obj), [x, y] = to(c);
-  if (ward.statue) M.addProp(map, "pillar", x, y, 0, 1.4);
+  if (ward.statue) M.addProp(map, "istatue", x, y, 0, 1.2, 7);
   else {
     const ring = [];
     for (let k = 0; k < 14; k++) ring.push([x + Math.cos((k / 14) * Math.PI * 2) * 1.6, y + Math.sin((k / 14) * Math.PI * 2) * 1.6]);

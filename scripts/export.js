@@ -3,6 +3,7 @@
  * envoyée dans les données du monde, puis scène et murs natifs.
  */
 import { packRoofs, emberSpots } from "./roof-export.js";
+import { lightData } from "./hearth.js";
 import { MODULE_ID, MAX_TEXTURE, log } from "./constants.js";
 import { renderSVG, defaultResolve } from "./render.js";
 import { usedAssetSources, isAssetKey } from "./library.js";
@@ -469,6 +470,8 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
   await setBackground(scene, src);
   const walls = buildWallData(map);
   if (walls.length) await scene.createEmbeddedDocuments("Wall", walls);
+  // Foyers et chandelles : de vraies lumières ; un feu en plein air a déjà la sienne avec Ember.
+  if (!region) await placeLights(scene, lightData(map, map.gridSize, { skip: (o) => live && o.flame && !o.indoor }));
   // Eau vivante : animée dans la scène par le calque du module (water-layer.js).
   if (water && !region) await scene.setFlag(MODULE_ID, "water", water);
   else if (scene.getFlag(MODULE_ID, "water")) await scene.unsetFlag(MODULE_ID, "water");
@@ -558,6 +561,20 @@ export async function reliefSources(map, resolve) {
     if (px) masks.set(type, maskOf(px, 96));
   }));
   return { grain, masks };
+}
+
+/** Lumières posées par Cadastre : celles d'un export précédent sont remplacées, celles du MJ restent. */
+async function placeLights(scene, list) {
+  try {
+    const old = (scene.lights ?? []).filter((l) => l.getFlag(MODULE_ID, "generated")).map((l) => l.id);
+    if (old.length) await scene.deleteEmbeddedDocuments("AmbientLight", old);
+    if (!list.length) return;
+    // Portées en unités de la scène (mètres ou pieds par case).
+    const unit = scene.grid?.distance || 1, ox = scene.dimensions?.sceneX ?? 0, oy = scene.dimensions?.sceneY ?? 0;
+    await scene.createEmbeddedDocuments("AmbientLight", list.map((l) => ({ ...l, x: l.x + ox, y: l.y + oy, config: { ...l.config, dim: l.config.dim * unit, bright: l.config.bright * unit }, flags: { [MODULE_ID]: { generated: true } } })));
+  } catch (error) {
+    log("Lumières non posées", error);
+  }
 }
 
 /** L'API du module Ember, s'il est actif. */

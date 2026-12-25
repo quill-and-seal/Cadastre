@@ -2,7 +2,7 @@
  * Banc d'essai des agglomérations hors de Foundry : génère une carte (graine fixe), la rend avec son
  * herbe et ses arbres, comme à l'export.
  *   node tools/town-lab.mjs <dossier> '<json>'
- * json : { kind, seed, state, enclosure, biome, ppc, view: [x, y, w, h] | "tout", w, h, at: [x, y], port (cadrer le quai), name, roofs }
+ * json : { kind, seed, state, enclosure, biome, ppc, view: [x, y, w, h] | "tout", w, h, at: [x, y], port (cadrer le quai), near (cadrer le premier objet de ce type), name, roofs }
  * kind « biome » avec biome, mw, mh (taille de la carte) et path : une étendue sauvage et son sentier.
  * Une liste de json rend plusieurs images. PLAYWRIGHT_FROM : où trouver playwright.
  */
@@ -47,6 +47,8 @@ for (const job of [JSON.parse(arg)].flat()) {
     const res = o.kind === "biome" ? wild() : generateSettlement(map, mulberry32(o.seed ?? 1), { kind: "village", ...o, size: o.size ?? 1 });
     const t1 = ms(), ppc = o.ppc ?? 60, full = M.normalizeMap(JSON.parse(JSON.stringify(map)));
     if (o.port && map.finish?.coping) { const g = map.finish.coping[0].guide[1]; res.centre = g; }
+    const seen = o.near && map.props.find((p) => p.type === o.near);
+    if (seen) res.centre = [seen.x, seen.y];
     const vw = Math.min(map.width, o.w ?? 30), vh = Math.min(map.height, o.h ?? 20), at = o.at ?? (res.centre ? res.centre : [map.width / 2, map.height / 2]);
     const view = Array.isArray(o.view) ? o.view : o.view === "tout" ? [0, 0, map.width, map.height] : [Math.max(0, Math.min(map.width - vw, at[0] - vw / 2)), Math.max(0, Math.min(map.height - vh, at[1] - vh / 2)), vw, vh].map((n) => Math.round(n * 100) / 100);
     await Promise.all(TERRAINS.filter((t) => t.ground && (map.terrains[t.id]?.length || t.id === BIOME_SOILS[map.biome?.id])).map((t) => loadGroundTile(t.ground)));
