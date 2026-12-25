@@ -12,7 +12,7 @@
 - **Voir le relief** montre ce relief fin, ombré par une lumière rasante.
 - Les liquides remplissent les joints et contournent ce qui dépasse : planches, cailloux, sacs.
 - **Boue.** La terre et l'herbe détrempées par l'eau, le sang ou l'acide deviennent de la boue : les liquides s'y comportent comme sur la boue, les pas y laissent empreintes et ornières, et on en emporte sous ses semelles. En séchant, elle s'éclaircit et se craquelle.
-- **Corps traîné** : un sillon bordé de bourrelets dans la terre, l'herbe, le sable, la boue ou la neige, plus ou moins profond selon le sol, en plus de la traînée de sang. Les liquides suivent ce sillon.
+- **Corps traîné** : un sillon bordé de bourrelets dans la terre, l'herbe, le sable, la boue ou la neige, plus ou moins profond selon le sol, en plus de la traînée de sang. Les liquides suivent ce sillon. Le sang frotté est irrégulier : il ondule, s'amasse, s'interrompt, et se mélange à la boue.
 
 ## 0.2.32
 
