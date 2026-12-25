@@ -19,6 +19,7 @@ import { isEmpty } from "./model.js";
 import { fireflySpots } from "./biomes.js";
 import { TREE_BY_TYPE } from "./trees.js";
 import { packTrees, TREE_PAGE, treePpc } from "./tree-pack.js";
+import { buildRelief, reliefPixels } from "./relief.js";
 import { heightSVG, HEIGHT_PPC, MAX_HEIGHT } from "./height-export.js";
 import { makeCanvas } from "./tree-paint.js";
 import { TERRAINS, BIOME_SOILS } from "./catalog.js";
@@ -427,6 +428,19 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
     log("Ombres des objets et des murs non exportées", error);
   }
 
+  // Relief : la carte de profondeur sur laquelle coulent les liquides (liquid-layer.js).
+  let reliefFlag = null;
+  if (!region) try {
+    const rl = buildRelief(map), c = document.createElement("canvas");
+    c.width = rl.W; c.height = rl.H;
+    c.getContext("2d").putImageData(new ImageData(reliefPixels(rl), rl.W, rl.H), 0, 0);
+    const blob = await new Promise((done) => c.toBlob(done, "image/png"));
+    c.width = c.height = 0;
+    reliefFlag = { v: 1, src: await uploadImage(blob, "png", map.name, "-relief"), W: rl.W, H: rl.H, width: map.width, height: map.height };
+  } catch (error) {
+    log("Relief non exporté", error);
+  }
+
   const sceneData = {
     width: sceneWidth,
     height: sceneHeight,
@@ -475,6 +489,8 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
   else if (scene.getFlag(MODULE_ID, "progressive")) await scene.unsetFlag(MODULE_ID, "progressive");
   if (shadeFlag) await scene.setFlag(MODULE_ID, "shade", shadeFlag);
   else if (scene.getFlag(MODULE_ID, "shade")) await scene.unsetFlag(MODULE_ID, "shade");
+  if (reliefFlag) await scene.setFlag(MODULE_ID, "relief", reliefFlag);
+  else if (scene.getFlag(MODULE_ID, "relief")) await scene.unsetFlag(MODULE_ID, "relief");
   if (treeFlag) await scene.setFlag(MODULE_ID, "trees", treeFlag);
   else if (scene.getFlag(MODULE_ID, "trees")) await scene.unsetFlag(MODULE_ID, "trees");
   // Lucioles du marais : animées par leur calque (firefly-layer.js).

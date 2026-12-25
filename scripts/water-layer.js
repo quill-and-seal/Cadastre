@@ -28,6 +28,8 @@ let state = null;
 
 /** Le mode diagnostic a changé : l'eau est remise en place avec ou sans sa ligne. */
 export const refreshWater = () => refresh();
+/** Champ de courant de l'eau affichée (liquid-layer.js y fait dériver le sang), ou null. */
+export const waterField = () => state?.field ?? null;
 
 export function registerWater() {
   game.settings.register(MODULE_ID, "waterLevel", {
@@ -216,7 +218,7 @@ function refresh() {
     };
     tick();
     canvas.app.ticker.add(tick);
-    state = { root, tick, texture, bed, coastTex, waterTex, noShade, stats };
+    state = { root, tick, field, texture, bed, coastTex, waterTex, noShade, stats };
     diagLoaded("eau", start);
   } catch (error) {
     log("Eau non animée", error);

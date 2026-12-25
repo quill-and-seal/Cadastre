@@ -16,6 +16,9 @@
  *   model                  : fonctions du modèle de carte (voir model.js)
  *   setSunTime(h)          : heure du soleil (5 à 21), toutes les ombres suivent chez tous les joueurs
  *   sunState()             : soleil actuel (direction et longueur des ombres)
+ *   wound(token, p, o)     : blesse un jeton (p : gravité 0 à 1 ; o : { dead, angle }) : giclure, saignement
+ *   stopBleeding(token)    : arrête son saignement
+ *   pour(liquid, x, y, q)  : verse un liquide ("blood", "water", "oil"…) en un point de la scène (pixels ; q en cases carrées)
  */
 import { MODULE_ID, log } from "./constants.js";
 import { CadastreEditorApp, CadastreManagerApp } from "./app.js";
@@ -30,6 +33,8 @@ import { registerTrees } from "./tree-layer.js";
 import { registerSun, setSunTime, sunState } from "./sun.js";
 import { registerShade } from "./shade-layer.js";
 import { registerFireflies } from "./firefly-layer.js";
+import { registerLiquids } from "./liquid-layer.js";
+import { registerBlood, wound, stopBleeding, pourAt } from "./blood.js";
 import { isMapEntry } from "./storage.js";
 import { exportMap } from "./export.js";
 import { registerBackground } from "./pyramid-export.js";
@@ -43,7 +48,7 @@ import * as model from "./model.js";
 
 Hooks.once("init", () => {
   // Chaque partie s'enregistre à part : si l'une échoue, les autres (eau, vent) restent actives.
-  for (const [name, register] of [["bibliothèque", registerLibrarySettings], ["eau", registerWater], ["vent", registerWind], ["sols", registerSoil], ["soleil", registerSun], ["ombres", registerShade], ["arbres", registerTrees], ["lucioles", registerFireflies], ["fond", registerBackground], ["scène de case", registerRegionQuality], ["chargement progressif", registerProgressive], ["diagnostic", registerDiagnostic], ["atlas", registerAtlas], ["synchro", registerSync]]) {
+  for (const [name, register] of [["bibliothèque", registerLibrarySettings], ["eau", registerWater], ["vent", registerWind], ["sols", registerSoil], ["soleil", registerSun], ["ombres", registerShade], ["arbres", registerTrees], ["lucioles", registerFireflies], ["liquides", registerLiquids], ["sang", registerBlood], ["fond", registerBackground], ["scène de case", registerRegionQuality], ["chargement progressif", registerProgressive], ["diagnostic", registerDiagnostic], ["atlas", registerAtlas], ["synchro", registerSync]]) {
     try {
       register();
     } catch (error) {
@@ -59,6 +64,9 @@ Hooks.once("init", () => {
     // Heure du soleil (5 à 21) : toutes les ombres de la scène suivent, chez tous les joueurs.
     setSunTime,
     sunState,
+    wound,
+    stopBleeding,
+    pour: pourAt,
     openLibrary: () => CadastreLibraryApp.open(),
     library: {
       get: getLibrary,

@@ -508,7 +508,30 @@
         "3": "Strong (default)"
       },
       "SunTime": "Sun time",
-      "SunTimeHint": "Time of day in Cadastre scenes, from 5 to 21. Every shadow (trees, objects, walls) turns and stretches live for every player: the sun rises in the east, is south at noon (short shadows towards the top of the map), sets in the west. Macro: game.modules.get(\"cadastre\").api.setSunTime(18)."
+      "SunTimeHint": "Time of day in Cadastre scenes, from 5 to 21. Every shadow (trees, objects, walls) turns and stretches live for every player: the sun rises in the east, is south at noon (short shadows towards the top of the map), sets in the west. Macro: game.modules.get(\"cadastre\").api.setSunTime(18).",
+      "liquidLevel": "Blood and liquids",
+      "liquidLevelHint": "In every scene: pools, drops, footprints, clouded water. Set per player.",
+      "liquidLevels": {
+        "0": "None (nothing shown)",
+        "1": "Without animated spatter",
+        "2": "Full"
+      },
+      "liquidDry": "Blood drying time (minutes)",
+      "liquidDryHint": "Real time for a pool of blood to dry: it clots, browns from the rim, then cracks. Passing world time (rest, travel) dries it as much.",
+      "bloodAmount": "Amount of blood",
+      "bloodAmountHint": "For the whole table. \"None\": tokens don't bleed; other liquids stay available.",
+      "bloodAmounts": {
+        "0": "None",
+        "0_5": "Discreet",
+        "1": "Realistic",
+        "1_8": "Excessive"
+      },
+      "bloodAuto": "Automatic bleeding",
+      "bloodAutoHint": "Blood follows hit points: spatter on each loss, bleeding below half, a pool at zero. Unticked: only with the token's drop button.",
+      "bloodPath": "Hit point attribute",
+      "bloodPathHint": "Leave empty for automatic detection. Otherwise the path in the sheet, for example system.attributes.hp.",
+      "bloodCounter": "This attribute counts wounds",
+      "bloodCounterHint": "Tick it if the value goes up when hurt, like Trench Crusade blood markers (6 at most if the sheet has no maximum)."
     },
     "Progressive": {
       "Loading": "Loading scene",
@@ -778,6 +801,40 @@
       "Table": "Trench Crusade table",
       "TableOn": "48 × 48, 1 square = 1 inch",
       "TableOff": "Back to 1 square = 1.5 m"
+    },
+    "Blood": {
+      "Panel": "Liquids",
+      "Close": "Close",
+      "Pour": "Pour",
+      "Sponge": "Sponge",
+      "Liquid": "Liquid",
+      "Quantity": "Amount",
+      "PanelHint": "Click on the scene. The liquid follows the relief: it runs into hollows, the ground soaks it up, water carries it away.",
+      "Relief": "Show relief",
+      "CleanAll": "Clean all",
+      "CleanAllConfirm": "Remove all blood and poured liquids from this scene?",
+      "NoScene": "No liquids in this scene.",
+      "Hud": "Blood",
+      "scratch": "Scratch",
+      "wound": "Wound",
+      "grave": "Severe wound",
+      "death": "Death",
+      "stop": "Stop the bleeding",
+      "wipe": "Clean around",
+      "Kind": "Its blood",
+      "Auto": "From its sheet",
+      "Liquids": {
+        "blood": "Blood",
+        "black": "Black blood",
+        "green": "Green blood",
+        "blue": "Blue blood",
+        "gold": "Golden ichor",
+        "none": "Doesn't bleed",
+        "water": "Water",
+        "oil": "Oil",
+        "mud": "Mud",
+        "acid": "Acid"
+      }
     }
   }
 }

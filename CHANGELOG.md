@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.32
+
+- **Relief de la carte.** Chaque scène exportée garde une carte de profondeur : tranchées, cratères, lits d'eau, berges, falaises, murs et objets, avec la matière du sol. Réexporte tes cartes pour l'avoir ; une scène sans relief a un sol plat. **Voir le relief** l'affiche en jeu.
+- **Liquides qui suivent ce relief.** Une flaque descend les pentes, remplit les creux et le fond des tranchées, s'arrête aux murs et aux objets. La pierre la garde en surface, la terre et le sable la boivent, la neige s'en imbibe autour, la boue l'étale. Outil **Liquides** (goutte, dans les outils des jetons) : verser du sang, de l'eau, de l'huile, de la boue ou de l'acide, éponger, tout nettoyer. L'eau versée délave le sang.
+- **L'eau se trouble.** Un jeton qui saigne dans une rivière, un lac ou un marais y laisse un nuage qui tourbillonne, part avec le courant et se dilue. Le sang versé sur une berge finit dans l'eau.
+- **Sang des jetons**, d'après leurs points de vie : giclure à l'opposé du coup, gouttes en marchant sous la moitié de la vie, flaque à zéro, traînée d'un corps qu'on déplace, empreintes de qui marche dans une flaque fraîche. Bouton goutte sur le jeton pour blesser à la main ou choisir son sang (rouge, noir, vert, bleu, doré, aucun).
+- **Séchage** : le sang fige, brunit par les bords, se craquelle. Durée réglable ; le temps du monde compte aussi.
+- Réglages : quantité de sang pour la table, affichage pour chaque joueur, attribut des points de vie, attribut qui compte les blessures (marqueurs de sang de Trench Crusade).
+
 ## 0.2.31
 
 - **Guerre de tranchées**, un sous-état des biomes, pensé pour Trench Crusade. Dans l'outil Biome, choisis ton biome, puis **État du biome → Guerre de tranchées**, et applique à toute la carte. Le biome garde son sol, son eau et ce qui reste de sa végétation ; le front passe dessus. Tous les biomes sauf les deux canyons.
