@@ -3,7 +3,9 @@
  */
 import { MODULE_ID } from "./constants.js";
 import { wallPoints, doorEnds } from "./model.js";
-import { cutIntervals, rdp } from "./curves.js";
+import { cutIntervals, rdp, flattenNodes } from "./curves.js";
+import { trenchRings } from "./trench.js";
+import * as poly from "./poly.js";
 
 /** Types de porte de Foundry (CONST.WALL_DOOR_TYPES). */
 const DOOR = { NONE: 0, DOOR: 1, SECRET: 2 };
@@ -41,6 +43,20 @@ export function buildWallData(map, { gridSize = map.gridSize, tolerance = EXPORT
     const pts = cliff.nodes.map((n) => [n.x, n.y]);
     if (cliff.closed) pts.push(pts[0]);
     for (let k = 0; k + 1 < pts.length; k++) if (inside(pts[k]) || inside(pts[k + 1])) push(clampPt(map, pts[k]), clampPt(map, pts[k + 1]), DOOR.NONE);
+  }
+  // Bords des tranchées murées : ouverts aux échelles et sous les passerelles.
+  const trenches = trenchRings(map, { walled: true });
+  if (trenches.length) {
+    const open = [];
+    for (const p of map.props) if (p.type === "ladder") open.push(...poly.strokeRings([[p.x, p.y], [p.x + 0.001, p.y]], 0.7 * p.k));
+    for (const q of map.paths) if (q.planks) open.push(...poly.strokeRings(flattenNodes(q.nodes, q.closed, 0.05), q.width / 2));
+    const gaps = open.length ? poly.union([], open) : [], bounds = poly.rectRings(0, 0, map.width, map.height);
+    for (const ring of trenches) for (const inMap of poly.clipPolyline(poly.ringPoints(ring), true, bounds, { inside: true })) {
+      for (const piece of gaps.length ? poly.clipPolyline(inMap, false, gaps) : [inMap]) {
+        const simple = rdp(piece, tolerance);
+        for (let k = 0; k + 1 < simple.length; k++) push(simple[k], simple[k + 1], DOOR.NONE);
+      }
+    }
   }
   for (const door of map.doors) {
     const ends = doorEnds(map, door);

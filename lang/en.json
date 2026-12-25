@@ -70,9 +70,9 @@
       "eraser": "Drag to erase.",
       "pan": "Right click, middle button or Space + click: pan. Wheel: zoom. Esc: cancel the path.",
       "fill": "Click inside a room: lays the floor up to the walls (closed doors included). Outside, fills everything not enclosed.",
-      "path": "Road, quay: trace the curve with the pen (click: corner, click-drag: curve, Enter: finish) or freehand. Width, floor and edge in the panel. With selection, drag its points to reshape it. Rivers are traced with the Water tool.",
+      "path": "Road, quay: trace the curve with the pen (click: corner, click-drag: curve, Enter: finish) or freehand. Width, floor and edge in the panel. With selection, drag its points to reshape it. Rivers are traced with the Water tool. “Trench” and “Barbed wire” are drawn the same way.",
       "trees": "Click: one tree. Drag: scatters trees within the brush, spaced by density. Every tree is unique; select one afterwards to move, rotate or resize it.",
-      "biome": "Pick a biome then “Apply to the whole map”: its ground becomes the map background and its vegetation is sown wherever it can grow (not in water, rooms, paths or on built floors). Small plants stay under the trees. Dragging on the map paints the biome on a single area.",
+      "biome": "Pick a biome then “Apply to the whole map”: its ground becomes the map background and its vegetation is sown wherever it can grow (not in water, rooms, paths or on built floors). Small plants stay under the trees. Dragging on the map paints the biome on a single area. “Trench warfare” digs the front line into the chosen biome.",
       "water": "Extent: paint, fill, draw or trace a river (Alt: erase). Depth and type: brush that deepens or raises the bed (Alt: the opposite), or paints a water type. Currents: drag to draw a current in its direction, click a river to set its own.",
       "cliff": "Draw the foot of the cliff, freehand or with the pen (click: corner, click-drag: curve, Enter: finish, click the first point: close). The face rises on the chosen side up to the plateau; a Foundry wall follows the foot. Ctrl+Z to undo.",
       "town": "Pick a settlement type and its settings, then Generate: roads, square, houses (rooms with walls and doors), temple, inn, forge, gardens, enclosure and surroundings. Everything can then be edited with the other tools."
@@ -302,7 +302,14 @@
         "0": "No"
       },
       "CliffFlip": "Flip the last one",
-      "CliffDelete": "Delete the last one"
+      "CliffDelete": "Delete the last one",
+      "PathStyle": "Kind",
+      "PathStyles": {
+        "soil": "Ground",
+        "trench": "Trench",
+        "wire": "Barbed wire"
+      },
+      "PathWalled": "Foundry walls along the edges (open at ladders and footbridges)"
     },
     "Biomes": {
       "broadleaf": "Broadleaf forest",
@@ -348,7 +355,10 @@
       "gravel": "Gravel bed",
       "clifftop": "Cliff ledge",
       "redclifftop": "Sandstone cliff ledge",
-      "wheat": "Ripe wheat"
+      "wheat": "Ripe wheat",
+      "churn": "Shelled earth",
+      "churnsand": "Shelled sand",
+      "churnsnow": "Shelled snow"
     },
     "Props": {
       "barrel": "Barrel",
@@ -358,7 +368,25 @@
       "chair": "Chair",
       "bed": "Bed",
       "pillar": "Pillar",
-      "stairs": "Stairs"
+      "stairs": "Stairs",
+      "crater": "Crater",
+      "rubble": "Rubble",
+      "ruinfloor": "Ruined floor",
+      "splinter": "Shattered tree",
+      "ladder": "Ladder",
+      "mgnest": "Machine gun",
+      "mortar": "Mortar",
+      "howitzer": "Field gun",
+      "tank": "Tank wreck",
+      "dugout": "Dugout",
+      "barricade": "Sandbags",
+      "hedgehog": "Cheval de frise",
+      "grave": "Grave",
+      "shrine": "Shrine",
+      "calvary": "Fallen calvary",
+      "shells": "Shells",
+      "bones": "Bones",
+      "brazier": "Brazier"
     },
     "EraseModes": {
       "all": "All",
@@ -721,6 +749,35 @@
       "Note": "Generating replaces everything on the map (Ctrl+Z to undo) and enlarges it if needed: about 110 × 90 squares for a hamlet, 180 × 145 for a village, 200 × 160 for a market town (1 square = 1.5 m). The settlement fits in an oval (its enclosure, if any), with lanes, trees in the yards and fields around. Each click gives a new settlement. The city (ported from watabou's city generator) is split into wards, with a wall, gates, a market square and sometimes a citadel, on a map of up to 300 × 300 squares.",
       "Generate": "Generate settlement",
       "Done": "Settlement generated: {houses} houses and {specials} special buildings."
+    },
+    "War": {
+      "State": "Biome state",
+      "States": {
+        "none": "Untouched",
+        "trenches": "Trench warfare"
+      },
+      "Impossible": "A canyon can't be dug: this biome stays untouched.",
+      "Layout": "Layout",
+      "Layouts": {
+        "front": "Front",
+        "network": "Network",
+        "ruins": "Ruins"
+      },
+      "LayoutHints": {
+        "front": "Two facing lines with their communication trenches and saps, and a churned no man's land in between.",
+        "network": "Parallel lines linked together: most of the fighting is inside the trenches.",
+        "ruins": "A razed village crossed by a trench."
+      },
+      "Level": "Intensity of the fighting",
+      "Width": "Trench width (squares)",
+      "Walls": "Foundry walls along the edges",
+      "WallModes": {
+        "0": "No",
+        "1": "Yes, open at ladders"
+      },
+      "Table": "Trench Crusade table",
+      "TableOn": "48 × 48, 1 square = 1 inch",
+      "TableOff": "Back to 1 square = 1.5 m"
     }
   }
 }

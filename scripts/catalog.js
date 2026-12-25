@@ -3,6 +3,8 @@
  * Toutes les dimensions sont en cases (1 = une case de la grille).
  */
 
+import { WAR_PROPS } from "./war-props.js";
+
 /** Générateur pseudo-aléatoire déterministe : les motifs sont identiques à chaque rendu. */
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -238,7 +240,14 @@ export const TERRAINS = [
     pattern: painted("wheat", 8, "#a8823e", "#e0be6e", 0.25, 111) + speckles(117, 600, ["#f0d890", "#a8823e", "#c89c48"], 0.01, 0.04, 8, 8) },
   // Vase de marais : terre gorgée d'eau, luisante, flaques, tiges mortes et algues.
   { id: "mud", soft: true, swatch: "#5a5430", w: 8, h: 8, base: "#4a4428", ground: "mud",
-    pattern: painted("mud", 8, "#3a3420", "#6a6236", 0.3, 23) + speckles(61, 260, ["#4a5a32", "#2e2618", "#7a7044"], 0.02, 0.06, 8, 8) }
+    pattern: painted("mud", 8, "#3a3420", "#6a6236", 0.3, 23) + speckles(61, 260, ["#4a5a32", "#2e2618", "#7a7044"], 0.02, 0.06, 8, 8) },
+  // Terre retournée par les obus (guerre de tranchées) : boue, sable, neige sale.
+  { id: "churn", soft: true, swatch: "#4e3c2a", w: 8, h: 8, base: "#4a3827", ground: "churn",
+    pattern: painted("churn", 8, "#33261a", "#66503a", 0.45, 121) + speckles(127, 420, ["#7d654a", "#2a1e13", "#5e4934"], 0.02, 0.07, 8, 8) },
+  { id: "churnsand", soft: true, swatch: "#9c7c50", w: 8, h: 8, base: "#94744a", ground: "churnsand",
+    pattern: painted("churnsand", 8, "#7a5c38", "#b8955f", 0.45, 121) + speckles(127, 420, ["#c9a873", "#6a4e2e", "#8f6f46"], 0.02, 0.07, 8, 8) },
+  { id: "churnsnow", soft: true, swatch: "#8c8378", w: 8, h: 8, base: "#7f766c", ground: "churnsnow",
+    pattern: painted("churnsnow", 8, "#574b40", "#b5b4b3", 0.45, 121) + speckles(127, 420, ["#d8dde2", "#463a30", "#9a948c"], 0.02, 0.07, 8, 8) }
 ];
 
 /** Rides de vent sur le sable, très douces. */
@@ -334,5 +343,7 @@ export const PROPS = [
 <path d="M0.05 0.23h0.9M0.05 0.41h0.9M0.05 0.59h0.9M0.05 0.77h0.9" stroke="#2f2c28" stroke-width="0.02"/>`
   }
 ];
+
+PROPS.push(...WAR_PROPS);
 
 export const PROP_BY_ID = new Map(PROPS.map((p) => [p.id, p]));

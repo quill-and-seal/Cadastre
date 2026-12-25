@@ -35,7 +35,7 @@ export function heightSVG(map, resolve, ppc = HEIGHT_PPC) {
   let props = "";
   for (const p of map.props ?? []) {
     const def = PROP_BY_ID.get(p.type) ?? TREE_BY_TYPE.get(p.type) ?? (isAssetKey(p.type) ? map.assets?.[p.type.slice(6)] : null);
-    if (!def || def.tree) continue;
+    if (!def || def.tree || def.flat) continue;
     const h = propHeight(def, p);
     if (!h) continue;
     const v = level(h);

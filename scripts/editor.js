@@ -7,6 +7,7 @@ import { TREES, TREE_PREFIX, TREE_BY_TYPE, pickTreeKind, treeRadius } from "./tr
 import { treeSprites } from "./tree-sprites.js";
 import { BIOMES, sowBiome, applyBiome, pruneBiome, clearCliffFaces } from "./biomes.js";
 import { onGroundTile } from "./ground-tiles.js";
+import { WAR_LAYOUTS, WARLESS } from "./war.js";
 import { generateSettlement, settlementDefaults, SETTLEMENT_KINDS, ENCLOSURES, MATERIALS, TOWN_BIOMES } from "./town.js";
 import * as M from "./model.js";
 import * as P from "./poly.js";
@@ -137,6 +138,7 @@ export class MapEditor {
       cliffWall: "1",
       pathWidth: 2,
       pathTerrain: "cobble",
+      pathStyle: "soil",
       pathEdge: "wood",
       pathEdgeWidth: 0.35,
       pathFlow: 1,
@@ -157,6 +159,12 @@ export class MapEditor {
       biome: "broadleaf",
       biomeRadius: 3,
       biomeDensity: 1,
+      // Guerre de tranchées, sous-état du biome de toute la carte (war.js).
+      warState: "none",
+      warLayout: "front",
+      warLevel: 1,
+      warWidth: 2.4,
+      warWalls: "0",
       // Outil Agglomération : type, taille, routes, enceinte, matériau, mobilier, biome autour.
       townKind: "village",
       townSize: 1,
@@ -520,8 +528,8 @@ export class MapEditor {
         break;
       }
       case "path": {
-        const w = o.pathWidth + (o.pathEdge ? 2 * o.pathEdgeWidth : 0);
-        const band = (pts) => `<path d="${polylinePath(pts)}" fill="none" stroke="${this._fill(o.pathTerrain)}" stroke-opacity="0.7" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+        const w = o.pathWidth + (o.pathEdge && o.pathStyle === "soil" ? 2 * o.pathEdgeWidth : 0);
+        const band = (pts) => `<path d="${polylinePath(pts)}" fill="none" stroke="${o.pathStyle === "soil" ? this._fill(o.pathTerrain) : o.pathStyle === "wire" ? "#8b7f76" : "#2a1d12"}" stroke-opacity="0.7" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
         if (drag?.kind === "freepath" && drag.points.length > 1) out += band(drag.points);
         if (this.pen?.purpose === "path" && this.pen.nodes.length > 1) out += band(flattenNodes(this.pen.nodes, false, 0.02));
         if (this.pen) out += this._penPreview(px);
@@ -732,8 +740,10 @@ export class MapEditor {
         break;
       case "path":
         html = title("CADASTRE.Panel.WallMode") + segmented("pathMode", ["pen", "free"], "CADASTRE.Panel.WallModes")
-          + title("CADASTRE.Panel.PathWidth") + slider("pathWidth", o.pathWidth, 0.2, 12, 0.1)
-          + terrains("pathTerrain", "CADASTRE.Panel.PathTerrain")
+          + title("CADASTRE.Panel.PathStyle") + segmented("pathStyle", M.PATH_STYLES, "CADASTRE.Panel.PathStyles")
+          + title("CADASTRE.Panel.PathWidth") + slider("pathWidth", o.pathWidth, 0.2, 12, 0.1);
+        // Tranchée, barbelés : ni sol ni bordure à choisir.
+        if (o.pathStyle === "soil") html += terrains("pathTerrain", "CADASTRE.Panel.PathTerrain")
           + (o.pathTerrain === "water"
             ? title("CADASTRE.Panel.Flow") + `<div class="cad-segmented">${[1, -1, 0].map((v) =>
                 `<button type="button" data-opt="pathFlow" data-val="${v}" class="${o.pathFlow === v ? "active" : ""}">${esc(t(`CADASTRE.Panel.FlowModes.${v}`))}</button>`).join("")}</div>`
@@ -753,7 +763,7 @@ export class MapEditor {
         html = title("CADASTRE.Panel.Props") + `<div class="cad-swatches cad-props">${PROPS.map((p) => {
           const side = Math.max(p.w, p.h);
           return `<button type="button" data-opt="propType" data-val="${p.id}" class="${p.id === o.propType ? "active" : ""}" title="${esc(t(`CADASTRE.Props.${p.id}`))}">
-            <svg viewBox="0 0 ${side} ${side}"><g transform="translate(${(side - p.w) / 2} ${(side - p.h) / 2})">${p.svg}</g></svg>
+            <svg viewBox="0 0 ${side} ${side}"><g transform="translate(${(side - p.w) / 2} ${(side - p.h) / 2})">${propArt(p, this.resolve, 1)}</g></svg>
             <span>${esc(t(`CADASTRE.Props.${p.id}`))}</span></button>`;
         }).join("")}</div>${this._libraryPalette("prop", "propType")}
           <div class="cad-row">${number("propAngle", "CADASTRE.Panel.Angle", o.propAngle, -360, 360, 15)}${number("propScale", "CADASTRE.Panel.Scale", o.propScale, 0.25, 4, 0.05)}</div>`;
@@ -764,6 +774,15 @@ export class MapEditor {
             <svg viewBox="0 0 2 2"><rect width="2" height="2" fill="url(#${this.prefix}-t-${b.soil})"/><circle cx="1.25" cy="0.8" r="0.55" fill="${b.swatch[1]}" stroke="#13221a" stroke-width="0.06"/><circle cx="0.6" cy="1.35" r="0.32" fill="${b.swatch[1]}" stroke="#13221a" stroke-width="0.05" opacity="0.85"/></svg>
             <span>${esc(t(`CADASTRE.Biomes.${b.id}`))}</span></button>`).join("")}</div>`
           + title("CADASTRE.Panel.TreeDensity") + slider("biomeDensity", o.biomeDensity, 0.2, 3, 0.1)
+          + title("CADASTRE.War.State") + segmented("warState", ["none", "trenches"], "CADASTRE.War.States")
+          + (o.warState !== "trenches" ? "" : WARLESS.includes(o.biome) ? `<p class="cad-note">${esc(t("CADASTRE.War.Impossible"))}</p>`
+            : title("CADASTRE.War.Layout") + segmented("warLayout", WAR_LAYOUTS, "CADASTRE.War.Layouts")
+              + `<p class="cad-note">${esc(t(`CADASTRE.War.LayoutHints.${o.warLayout}`))}</p>`
+              + title("CADASTRE.War.Level") + slider("warLevel", o.warLevel, 0.3, 2, 0.1)
+              + title("CADASTRE.War.Width") + slider("warWidth", o.warWidth, 1.5, 4, 0.1)
+              + title("CADASTRE.War.Walls") + segmented("warWalls", ["0", "1"], "CADASTRE.War.WallModes")
+              + title("CADASTRE.War.Table")
+              + `<div class="cad-row"><button type="button" data-action="war-table"><i class="fa-solid fa-ruler-combined"></i> ${esc(t(this.map.inches ? "CADASTRE.War.TableOff" : "CADASTRE.War.TableOn"))}</button></div>`)
           + title("CADASTRE.Panel.BiomeWhole")
           + (this.map.biome ? `<p class="cad-note">${esc(t("CADASTRE.Panel.BiomeCurrent").replace("{name}", t(`CADASTRE.Biomes.${this.map.biome.id}`)))}</p>` : "")
           + `<div class="cad-row"><button type="button" data-action="biome-apply"><i class="fa-solid fa-earth-europe"></i> ${esc(t("CADASTRE.Panel.BiomeApply"))}</button>`
@@ -885,15 +904,18 @@ export class MapEditor {
           <label>${esc(t("CADASTRE.Panel.PathWidth"))}<input type="number" data-field="selPathWidth" min="0.2" max="20" step="0.1" value="${q.width}"></label>
           <label>${esc(t("CADASTRE.Panel.EdgeWidth"))}<input type="number" data-field="selPathEdgeWidth" min="0.05" max="3" step="0.05" value="${q.edgeWidth}"></label>
         </div>
-        <label>${esc(t("CADASTRE.Panel.PathTerrain"))}<select data-field="selPathTerrain">${options(q.terrain, false)}</select></label>
-        <label>${esc(t("CADASTRE.Panel.PathEdge"))}<select data-field="selPathEdge">${options(q.edge, true)}</select></label>
-        ${q.terrain === "water" ? `<div class="cad-row">
+        <label>${esc(t("CADASTRE.Panel.PathStyle"))}<select data-field="selPathStyle">${M.PATH_STYLES.map((v) =>
+          `<option value="${v}" ${M.pathStyle(q) === v ? "selected" : ""}>${esc(t(`CADASTRE.Panel.PathStyles.${v}`))}</option>`).join("")}</select></label>
+        ${q.trench ? `<label class="cad-check"><input type="checkbox" data-field="selPathWalled" ${q.walled ? "checked" : ""}> ${esc(t("CADASTRE.Panel.PathWalled"))}</label>` : ""}
+        ${M.pathStyle(q) !== "soil" ? "" : `<label>${esc(t("CADASTRE.Panel.PathTerrain"))}<select data-field="selPathTerrain">${options(q.terrain, false)}</select></label>
+        <label>${esc(t("CADASTRE.Panel.PathEdge"))}<select data-field="selPathEdge">${options(q.edge, true)}</select></label>`}
+        ${q.terrain === "water" && M.pathStyle(q) === "soil" ? `<div class="cad-row">
           <label>${esc(t("CADASTRE.Panel.Flow"))}<select data-field="selPathFlow">${[1, -1, 0].map((v) =>
             `<option value="${v}" ${q.flow === v ? "selected" : ""}>${esc(t(`CADASTRE.Panel.FlowModes.${v}`))}</option>`).join("")}</select></label>
           <label>${esc(t("CADASTRE.Panel.FlowSpeed"))}<input type="number" data-field="selPathSpeed" min="0.2" max="3" step="0.1" value="${q.speed}"></label>
         </div>` : ""}
         <label class="cad-check"><input type="checkbox" data-field="selPathClosed" ${q.closed ? "checked" : ""} ${q.nodes.length < 3 ? "disabled" : ""}> ${esc(t("CADASTRE.Panel.PathClosed"))}</label>
-        ${q.terrain !== "water" ? `<label class="cad-check"><input type="checkbox" data-field="selPathPlanks" ${q.planks ? "checked" : ""}> ${esc(t("CADASTRE.Panel.PathPlanks"))}</label>` : ""}
+        ${q.terrain !== "water" && M.pathStyle(q) === "soil" ? `<label class="cad-check"><input type="checkbox" data-field="selPathPlanks" ${q.planks ? "checked" : ""}> ${esc(t("CADASTRE.Panel.PathPlanks"))}</label>` : ""}
         ${actions()}`;
     }
     if (sel.type === "door") {
@@ -1294,13 +1316,25 @@ export class MapEditor {
         globalThis.ui?.notifications?.info?.(this.t("CADASTRE.Town.Done", { houses: res.houses, specials: res.specials.length }));
         return this._renderPanel();
       }
+      case "war-table": {
+        // Table de Trench Crusade : 48 × 48 cases d'un pouce. Un second clic revient à l'échelle habituelle.
+        this._begin();
+        if (this.map.inches) delete this.map.inches;
+        else { this.map.inches = true; M.resizeMap(this.map, 48, 48); }
+        this._commit(true, { full: true });
+        this._syncMapFields();
+        this.fit();
+        return this._renderPanel();
+      }
       case "biome-apply":
       case "biome-clear": {
         // Toute la carte : sol du biome en fond, végétation semée partout où elle peut pousser
         // (les plantes d'un biome précédent sont remplacées, celles posées à la main restent).
         this._begin();
-        const id = b.dataset.action === "biome-apply" ? this.opts.biome : null;
-        applyBiome(this.map, id, mulberry32((Date.now() ^ (Math.random() * 2 ** 32)) >>> 0), { density: this.opts.biomeDensity });
+        const o = this.opts, id = b.dataset.action === "biome-apply" ? o.biome : null;
+        applyBiome(this.map, id, mulberry32((Date.now() ^ (Math.random() * 2 ** 32)) >>> 0), {
+          density: o.biomeDensity, war: o.warState === "trenches" ? { layout: o.warLayout, level: o.warLevel, width: o.warWidth, walls: o.warWalls === "1" } : null
+        });
         this._commit(true);
         return this._renderPanel();
       }
@@ -1328,6 +1362,8 @@ export class MapEditor {
     else if (field === "selPathWidth") changed = M.updatePath(this.map, id, { width: value });
     else if (field === "selPathEdgeWidth") changed = M.updatePath(this.map, id, { edgeWidth: value });
     else if (field === "selPathClosed") changed = M.updatePath(this.map, id, { closed: value });
+    else if (field === "selPathStyle") changed = M.updatePath(this.map, id, { style: value });
+    else if (field === "selPathWalled") changed = M.updatePath(this.map, id, { walled: value });
     else if (field === "selPathPlanks") changed = M.updatePath(this.map, id, { planks: value });
     else if (field === "selPathFlow") changed = M.updatePath(this.map, id, { flow: Number(value) });
     else if (field === "selPathSpeed") changed = M.updatePath(this.map, id, { speed: value });
@@ -1562,7 +1598,7 @@ export class MapEditor {
       case "prop": {
         const [x, y] = this._snap(p);
         this._begin();
-        this._commit(this._useAsset(o.propType) && !!M.addProp(this.map, o.propType, x, y, o.propAngle, o.propScale), { terrain: false });
+        this._commit(this._useAsset(o.propType) && !!M.addProp(this.map, o.propType, x, y, o.propAngle, o.propScale, M.propDef(this.map, o.propType)?.war ? Math.floor(Math.random() * 2 ** 20) : null), { terrain: false });
         break;
       }
     }
@@ -2236,7 +2272,7 @@ export class MapEditor {
     const edge = o.pathEdge || null;
     this._begin();
     const ok = this._useAsset(o.pathTerrain) && (!edge || this._useAsset(edge));
-    const path = ok && M.addPath(this.map, nodes, { closed, width: o.pathWidth, terrain: o.pathTerrain, edge, edgeWidth: o.pathEdgeWidth, flow: o.pathFlow, speed: o.pathSpeed });
+    const path = ok && M.addPath(this.map, nodes, { closed, width: o.pathWidth, terrain: o.pathTerrain, edge, edgeWidth: o.pathEdgeWidth, flow: o.pathFlow, speed: o.pathSpeed, style: o.pathStyle });
     this._commit(!!path, { terrain: false });
   }
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.31
+
+- **Guerre de tranchées**, un sous-état des biomes, pensé pour Trench Crusade. Dans l'outil Biome, choisis ton biome, puis **État du biome → Guerre de tranchées**, et applique à toute la carte. Le biome garde son sol, son eau et ce qui reste de sa végétation ; le front passe dessus. Tous les biomes sauf les deux canyons.
+- Trois dispositions : **Front** (deux lignes face à face et un no man's land), **Réseau** (lignes parallèles reliées entre elles), **Ruines** (village rasé traversé par une tranchée). Réglages : violence des combats, largeur des tranchées, murs Foundry aux bords (ouverts aux échelles et aux passerelles).
+- **Table de Trench Crusade** : un bouton met la carte à 48 × 48 cases, 1 case = 1 pouce dans la scène.
+- Tranchées à parois de planches, caillebotis, flaques et sacs de sable ; barbelés ; blockhaus de béton et murs en ruine qui deviennent de vrais murs Foundry ; terre retournée (boue, sable ou neige sale selon le biome).
+- Outil Chemin : genre **Tranchée** ou **Barbelés**, pour en tracer à la main. Deux tranchées qui se croisent s'ouvrent l'une sur l'autre.
+- 18 objets : cratère, gravats, sol en ruine, arbre haché, échelle, mitrailleuse, mortier, canon, char détruit, abri, sacs de sable, cheval de frise, tombe, autel, calvaire abattu, obus, ossements, brasero.
+
 ## 0.2.30
 
 - **Atlas : les rivières peintes au pinceau coulent.** Dans la scène d'une case, une rivière peinte devenait une zone d'eau fermée et immobile, large de plusieurs centaines de mètres. Elle devient maintenant une vraie rivière, de la même largeur que les rivières tracées, avec son courant dans la scène complète.

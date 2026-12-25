@@ -15,7 +15,7 @@
  */
 import * as poly from "./poly.js";
 import { waterRings } from "./render.js";
-import { propDef } from "./model.js";
+import { propDef, pathReach } from "./model.js";
 import { flattenNodes } from "./curves.js";
 import { WAVES, REF_PPC } from "./grass.js";
 
@@ -52,8 +52,8 @@ export function normalizeWind(raw) {
 export function propRings(map, p) {
   const def = propDef(map, p.type);
   if (!def) return [];
-  if (def.tree) {
-    const r = (def.w * p.k) * 0.48;
+  if (def.tree || def.round) {
+    const r = (def.w * p.k) * (def.tree ? 0.48 : 0.42);
     const pts = [];
     for (let i = 0; i < 16; i++) pts.push([p.x + Math.cos((i / 16) * Math.PI * 2) * r, p.y + Math.sin((i / 16) * Math.PI * 2) * r]);
     return [poly.pointsRing(pts)];
@@ -88,7 +88,7 @@ export function standingZone(map, rings, tip) {
   for (const q of map.paths ?? []) {
     const pts = flattenNodes(q.nodes, q.closed, 0.03);
     if (pts.length < 2) continue;
-    cut(poly.strokeRings(q.closed ? [...pts, pts[0]] : pts, q.width / 2 + (q.edge ? q.edgeWidth : 0) + 0.1 + tip * 0.5));
+    cut(poly.strokeRings(q.closed ? [...pts, pts[0]] : pts, pathReach(q) + 0.1 + tip * 0.5));
   }
   for (const wall of map.walls ?? []) {
     const pts = flattenNodes(wall.nodes, wall.closed, 0.03);
