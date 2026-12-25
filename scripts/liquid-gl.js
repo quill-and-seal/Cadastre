@@ -229,12 +229,17 @@ void main() {
     thick = (0.22 + 0.62 * tread) * smoothstep(0.88 - k * 1.05, 1.12 - k * 0.85, gone);
   } else {
     // Traînée : stries dans le sens du déplacement.
-    float u = fract(vD.w) * 16.0 + p.x * 0.5, y = p.y;
+    float tip = floor(seed * 0.5 + 0.001), u = fract(vD.w) * 16.0 + p.x * 0.5, y = p.y;
+    seed -= tip * 2.0;
     float streak = noise(vec2(u * 0.55 + seed * 9.0, y * 9.0 + seed * 70.0)) * 0.6 + noise(vec2(u * 1.1, y * 26.0 + seed * 13.0)) * 0.4;
     d = max(abs(y) - 0.62 - 0.36 * noise(vec2(u * 0.9 + seed * 5.0, y > 0.0 ? 3.0 : 8.0)), abs(p.x) - 1.02);
     thick = smoothstep(1.02 - k, 1.45 - k * 0.7, streak) * 0.75 * smoothstep(0.0, -0.3, abs(y) - 1.0);
     // Deux morceaux voisins se recouvrent en fondu.
     thick *= smoothstep(1.13, 0.87, abs(p.x));
+    // Aux deux bouts, les stries s'effilent chacune à sa longueur.
+    float ragged = 1.5 * noise(vec2(y * 7.0 + seed * 40.0, 2.0)) - 0.95;
+    if (mod(tip, 2.0) > 0.5) thick *= smoothstep(ragged, ragged + 0.45, p.x);
+    if (tip > 1.5) thick *= smoothstep(ragged, ragged + 0.45, -p.x);
     aa = max(aa, 0.05);
   }
   float in0 = 1.0 - smoothstep(-aa, aa, d);

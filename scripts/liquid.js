@@ -427,9 +427,9 @@ export function eventMarks(ev, rl) {
     return out;
   }
   if (ev.drag) {
-    // Corps traîné : une bande étalée, qui pâlit.
+    // Corps traîné : une bande étalée, qui pâlit. La graine dit aussi si le morceau commence (+2) ou finit (+4) la traînée.
     const w = ev.r * 0.62, L = 0.5;
-    for (let d = 0; d < s; d += L) { const q = at(Math.min(s, d + L / 2)); mark({ type: MARK.SMEAR, x: q.x, y: q.y, w, l: L * 0.62, a: q.a, at: d / v, k: Math.max(0.2, 0.95 - d / (3 + ev.p * 6)), seed: ((ev.s ?? 1) % 97) / 97, u: d }); }
+    for (let d = 0; d < s; d += L) { const q = at(Math.min(s, d + L / 2)); mark({ type: MARK.SMEAR, x: q.x, y: q.y, w, l: L * 0.62, a: q.a, at: d / v, k: Math.max(0.2, 0.95 - d / (3 + ev.p * 6)), seed: ((ev.s ?? 1) % 97) / 98 + (d ? 0 : 2) + (d + L < s ? 0 : 4), u: d }); }
   }
   // Gouttes tombées en marchant, rondes, un peu étirées vers l'avant.
   for (let d = rand() * 0.3; d < s; d += (0.1 + rand() * 0.55) / (0.35 + ev.p * 1.5)) {
