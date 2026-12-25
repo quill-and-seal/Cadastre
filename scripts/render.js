@@ -2,6 +2,7 @@
  * Rendu SVG d'une carte. Le même rendu sert à l'éditeur et à l'image exportée.
  * Coordonnées SVG en cases : une case = 1 unité.
  */
+import { withoutCast } from "./depth.js";
 import { renderCliffs } from "./cliff.js";
 import { TERRAINS, PROP_BY_ID, mulberry32, BIOME_SOILS } from "./catalog.js";
 import { groundTile } from "./ground-tiles.js";
@@ -530,11 +531,12 @@ export function renderContent(map, { mode = "export", grid = false, prefix = "ca
  * @param {{scale?:number, grid?:boolean, mode?:"editor"|"export", resolve?:(src:string)=>string}} [options]
  *   scale = pixels par case ; resolve = URL de chaque image d'asset (à l'export : images intégrées)
  */
-export function renderSVG(map, { scale = map.gridSize, grid = false, mode = "export", resolve = defaultResolve, part = "all", treeArt = null, groundPpc, view = null } = {}) {
+export function renderSVG(map, { scale = map.gridSize, grid = false, mode = "export", resolve = defaultResolve, part = "all", treeArt = null, groundPpc, view = null, cast = true } = {}) {
+  // cast : garder les ombres portées peintes (non quand la scène pose les siennes).
   // view : portion de la carte (en cases) à rendre seule, pour un fond découpé en tuiles.
   const [vx, vy, vw, vh] = view ?? [0, 0, map.width, map.height];
-  const w = Math.round(vw * scale), h = Math.round(vh * scale);
+  const w = Math.round(vw * scale), h = Math.round(vh * scale), content = renderContent(map, { mode, grid, resolve, part, treeArt, groundPpc });
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}" height="${h}" viewBox="${vx} ${vy} ${vw} ${vh}" shape-rendering="geometricPrecision">`
-    + renderContent(map, { mode, grid, resolve, part, treeArt, groundPpc })
+    + (cast ? content : withoutCast(content))
     + "</svg>";
 }

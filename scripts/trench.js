@@ -11,7 +11,7 @@ import * as poly from "./poly.js";
 import { mulberry32 } from "./catalog.js";
 import { flattenNodes } from "./curves.js";
 import { blot, bagRow } from "./war-props.js";
-import { up } from "./depth.js";
+import { up, CAST } from "./depth.js";
 
 const f = (n) => Math.round(n * 100) / 100;
 const WOOD = ["#5e4a33", "#6a543a", "#54412c", "#725b40", "#4a3926"];
@@ -90,7 +90,7 @@ function draw(map, prefix, list, gaps) {
 
   // Déblai : la terre sortie du trou, en talus de chaque côté.
   const stroke = (w, color, o, extra = "") => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-opacity="${o}" stroke-linejoin="round" ${extra}/>`;
-  out += `<g filter="url(#${id("soft")})">${stroke(2.6, "#0c0805", 0.35, `transform="translate(0.22 0.26)"`)}${stroke(2.3, E.spoil, 0.95)}${stroke(1.0, E.light, 0.4, `transform="translate(-0.3 -0.34)"`)}</g>`;
+  out += `<g filter="url(#${id("soft")})">${stroke(2.6, "#0c0805", 0.35, `${CAST} transform="translate(0.22 0.26)"`)}${stroke(2.3, E.spoil, 0.95)}${stroke(1.0, E.light, 0.4, `transform="translate(-0.3 -0.34)"`)}</g>`;
   const edge = outline(F, 0.1), clods = ["", "", ""];
   for (const ring of edge) for (const p of ring) {
     if (rand() > 0.55 || !inBox(map, p.x, p.y)) continue;
@@ -149,8 +149,8 @@ function draw(map, prefix, list, gaps) {
   inner += `<g filter="url(#${id("fine")})">${stroke(1.05, "#050302", 0.6)}</g>` + stroke(0.6, "#1c130b", 1)
     + tones.map((t, k) => `<path d="${t}" fill="${WOOD[k]}"/>`).join("") + `<path data-z="+-0.12" d="${holes}" fill="${E.clod}"/><path data-z="+-0.04" d="${seams}" stroke="#120b06" stroke-width="0.028" fill="none"/>`
     + `<path data-z="+0.14~0.06" data-m="wood" d="${posts}" stroke="#120b06" stroke-width="0.15" stroke-linecap="round" fill="none"/><path d="${posts}" stroke="#5a452e" stroke-width="0.105" stroke-linecap="round" fill="none"/><path d="${tops}" stroke="#a48c66" stroke-opacity="0.6" stroke-width="0.025" fill="none"/>`
-    // L'ombre du bord nord-ouest tombe au fond, la paroi sud-est prend la lumière.
-    + `<g filter="url(#${id("fine")})">${stroke(0.95, "#050302", 0.62, `transform="translate(0.24 0.28)"`)}</g>` + stroke(0.1, "#e2cfa4", 0.22, `transform="translate(-0.09 -0.1)"`);
+    // Dans l'éditeur, l'ombre du bord nord-ouest tombe au fond, la paroi sud-est prend la lumière.
+    + `<g filter="url(#${id("fine")})">${stroke(0.95, "#050302", 0.62, `${CAST} transform="translate(0.24 0.28)"`)}</g>` + stroke(0.1, "#e2cfa4", 0.22, `transform="translate(-0.09 -0.1)"`);
   out += `<g clip-path="url(#${id("clip")})">${inner}</g>` + stroke(0.05, "#120b06", 0.9);
 
   // Sacs de sable : une rangée au bord, une seconde par endroits, rien devant une échelle ou un pont.
@@ -201,7 +201,7 @@ export function renderWires(map) {
 export function styledWall(pts, style, seed) {
   const r = mulberry32(seed), r2 = mulberry32(seed + 1), d = pts.map(([x, y], k) => `${k ? "L" : "M"}${f(x)} ${f(y)}`).join("");
   const s = (c, w, o = 1, t = "") => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-opacity="${o}" stroke-linejoin="${style === "ruin" ? "round" : "miter"}" stroke-linecap="${style === "ruin" ? "round" : "square"}" ${t}/>`;
-  let out = s("#000", 0.85, 0.35, `transform="translate(0.12 0.15)"`);
+  let out = s("#000", 0.85, 0.35, `${CAST} transform="translate(0.12 0.15)"`);
   if (style === "concrete") {
     out += up(2, s("#1d1b17", 0.86), "stone") + s("#858073", 0.76) + s("#a39d8c", 0.42, 0.55, `transform="translate(-0.05 -0.06)"`);
     let marks = "", stain = "", slits = "";

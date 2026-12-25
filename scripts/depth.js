@@ -10,5 +10,12 @@
  */
 const SHAPE = /<(rect|circle|ellipse|path)(?=[ >])/;
 
+/**
+ * Attribut d'une ombre portée peinte dans un dessin. L'éditeur la montre ; à l'export elle est
+ * retirée de l'image (withoutCast) : la scène pose la vraie, selon l'heure du soleil (shade-layer.js).
+ */
+export const CAST = `data-cast="1"`;
+export const withoutCast = (svg) => svg.replace(/<path [^>]*data-cast="1"[^>]*\/>/g, "");
+
 /** Donne une hauteur à la première forme d'un dessin. */
 export const up = (z, svg, m = "") => svg.replace(SHAPE, (tag) => `${tag} data-z="${z}"${m ? ` data-m="${m}"` : ""}`);

@@ -6,7 +6,7 @@
  * L'avant d'un objet (canon, mitrailleuse, haut de l'échelle) est en haut de son dessin.
  */
 import { mulberry32 } from "./catalog.js";
-import { up } from "./depth.js";
+import { up, CAST } from "./depth.js";
 
 const f = (n) => Math.round(n * 1000) / 1000;
 const pick = (list, r) => list[Math.floor(r() * list.length)];
@@ -52,7 +52,7 @@ export function bagRow(bags, rand, { snow = false, z = 0.24 } = {}) {
     seam += `M${f(b.x + u * c + v * s)} ${f(b.y + u * s - v * c)}L${f(b.x + u * c - v * s)} ${f(b.y + u * s + v * c)}`;
     if (snow && rand() < 0.75) white += bagPath(b.x - 0.03, b.y - 0.035, b.a, L * (0.6 + rand() * 0.3), W * 0.6);
   }
-  return `<path d="${all}" transform="translate(0.05 0.07)" fill="#0c0805" fill-opacity="0.5"/>`
+  return `<path ${CAST} d="${all}" transform="translate(0.05 0.07)" fill="#0c0805" fill-opacity="0.5"/>`
     + [...tones].filter(([, d]) => d).map(([t, d]) => up(`${z}~${f(z * 0.35)}`, `<path d="${d}" fill="${t}"/>`, "cloth")).join("")
     + `<path d="${all}" fill="none" stroke="#2a2115" stroke-width="0.028"/>`
     + `<path d="${light}" fill="#d8c9a2" fill-opacity="0.3"/>`

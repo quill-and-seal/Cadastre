@@ -7,7 +7,6 @@ import { TREE_BY_TYPE } from "../scripts/trees.js";
 import { WAR_LAYOUTS, WARLESS } from "../scripts/war.js";
 import { trenchRings } from "../scripts/trench.js";
 import { renderSVG } from "../scripts/render.js";
-import { heightSVG } from "../scripts/height-export.js";
 import { buildWallData } from "../scripts/walls.js";
 import * as poly from "../scripts/poly.js";
 
@@ -32,7 +31,7 @@ for (const layout of WAR_LAYOUTS) {
       }
       assert.deepEqual(normalizeMap(JSON.parse(JSON.stringify(map))), map);
       const svg = renderSVG(map);
-      assert.ok(!/NaN|undefined/.test(svg) && !/NaN|undefined/.test(heightSVG(map, (s) => s)));
+      assert.ok(!/NaN|undefined/.test(svg));
     }
   });
 }

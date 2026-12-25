@@ -13,7 +13,7 @@ import { TERRAINS, BIOME_SOILS, PROP_BY_ID, mulberry32 } from "./catalog.js";
 import { flattenNodes } from "./curves.js";
 import { waterRings, wallPieces, riverbedPattern, RIVERBED, plankBridge, propArt } from "./render.js";
 import { propRings } from "./wind.js";
-import { propHeight, WALL_HEIGHT } from "./height-export.js";
+import { propHeight, WALL_HEIGHT, MAX_HEIGHT, MAX_DEPTH } from "./height-export.js";
 import { TREE_BY_TYPE, treeRadius } from "./trees.js";
 import { skeleton, stoneOutline } from "./tree-gen.js";
 import { propDef } from "./model.js";
@@ -268,12 +268,13 @@ export function maskOf(px, n) {
 /**
  * Relief d'une carte.
  * @param {object} map
- * @param {{detail?:number, grain?:Map<string, object>, masks?:Map<string, object>}} [o]
+ * @param {{detail?:number, grain?:Map<string, object>, masks?:Map<string, object>, shade?:boolean}} [o]
  *   detail : finesse, en multiple de RELIEF_RES (fineFactor) ; grain : images des sols peints
- *   (grainOf), par sol ; masks : silhouettes des objets de la bibliothèque (maskOf), par type
+ *   (grainOf), par sol ; masks : silhouettes des objets de la bibliothèque (maskOf), par type ;
+ *   shade : pour les ombres au soleil, sans le grain du sol ni les arbres (ils portent la leur)
  * @returns {{W:number, H:number, R:number, width:number, height:number, h:Float32Array, m:Uint8Array}}
  */
-export function buildRelief(map, { detail = 1, grain = null, masks = null } = {}) {
+export function buildRelief(map, { detail = 1, grain = null, masks = null, shade = false } = {}) {
   const base = map.biome && BIOME_SOILS[map.biome.id];
   const rl = emptyRelief(map.width, map.height, SOIL_MAT[base] ?? MAT.STONE, detail), { W, H, R, h, m } = rl, N = W * H;
 
@@ -358,8 +359,7 @@ export function buildRelief(map, { detail = 1, grain = null, masks = null } = {}
       m[i] = SOIL_MAT[q.terrain] ?? MAT.STONE; soil[i] = n;
     });
   }
-  addGrain(rl, soil, ids, grain);
-  roughen(rl);
+  if (!shade) { addGrain(rl, soil, ids, grain); roughen(rl); }
 
   // Ce qui est posé, dans l'ordre où c'est dessiné. Les gravats et les planches épousent le sol ;
   // un objet d'une pièce garde son niveau.
@@ -371,7 +371,7 @@ export function buildRelief(map, { detail = 1, grain = null, masks = null } = {}
   for (const [q, pts] of planks) stamp(plankBridge(q, pts).body, undefined, 0);
   stamp(renderWires(map));
   for (const [p, def] of props) {
-    if (def.flat) continue;
+    if (def.flat || (shade && def.tree)) continue;
     const i = cellAt(rl, p.x, p.y), level = i < 0 ? 0 : ground[i];
     if (def.proc) plant(rl, p, def, ground);
     else if (def.make && !def.war) continue;
@@ -460,6 +460,26 @@ export function reliefPixels(rl) {
     px[i * 4] = v >> 8; px[i * 4 + 1] = v & 255; px[i * 4 + 2] = rl.m[i] * 16; px[i * 4 + 3] = 255;
   }
   return px;
+}
+
+/**
+ * Pixels de la carte des hauteurs lue par les ombres : rouge = au-dessus du sol (MAX_HEIGHT), bleu =
+ * creux (MAX_DEPTH), vert = intérieur d'une pièce, à l'abri du soleil. Deux couleurs plutôt qu'un
+ * nombre sur 16 bits : la carte graphique peut lisser entre deux points. L'eau compte à sa surface.
+ * @returns {{px:Uint8ClampedArray, top:number, span:number}}  top : le plus haut ; span : écart avec le plus bas
+ */
+export function shadePixels(rl, rooms) {
+  const px = new Uint8ClampedArray(rl.W * rl.H * 4);
+  let lo = 0, hi = 0;
+  for (let i = 0; i < rl.h.length; i++) {
+    const v = Math.max(rl.m[i] === MAT.WATER ? -0.12 : -MAX_DEPTH, Math.min(MAX_HEIGHT, rl.h[i]));
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+    if (v > 0) px[i * 4] = Math.round((v / MAX_HEIGHT) * 255); else px[i * 4 + 2] = Math.round((-v / MAX_DEPTH) * 255);
+    px[i * 4 + 3] = 255;
+  }
+  fillRings(rl, rooms, (i) => { px[i * 4 + 1] = 255; });
+  return { px, top: hi, span: hi - lo };
 }
 
 /** v : version du drapeau (1 : hauteurs d'avant la 0.2.33). */

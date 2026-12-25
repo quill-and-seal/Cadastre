@@ -1,6 +1,6 @@
 /**
  * Ombres de la scène, au soleil de l'heure réglée (sun.js) : un calque entre l'herbe et les arbres.
- *  - objets et murs : une carte des hauteurs (exportée avec la scène) ; la carte graphique cherche,
+ *  - relief, objets et murs : une carte des hauteurs (exportée avec la scène) ; la carte graphique cherche,
  *    pour chaque point, ce qui se dresse entre lui et le soleil ;
  *  - arbres : le calque des arbres y pose l'ombre de chacun (tree-layer.js), qui suit le vent.
  * Le tout est aplati puis rendu transparent d'un bloc (deux ombres qui se croisent ne
@@ -51,32 +51,50 @@ void main() {
   gl_Position = vec4((projectionMatrix * translationMatrix * vec3(aVertexPosition, 1.0)).xy, 0.0, 1.0);
 }`;
 
-/** Ombres des objets et des murs : ce qui, entre le point et le soleil, est plus haut que le rayon. */
+/**
+ * Ombres du relief : ce qui, entre le point et le soleil, est plus haut que le rayon (murs, objets,
+ * sacs, bords des tranchées), puis les pentes qui tournent le dos au soleil (cratères, talus).
+ * Hauteur = rouge × uMax − bleu × uDepth. Scènes d'avant la 0.2.34 : pas de creux, uDepth = 0.
+ */
 const HEIGHT_FRAG = `
 precision highp float;
 varying vec2 vPos;
 uniform sampler2D uHeight;
 uniform vec2 uSize;
 uniform vec2 uDir;
-uniform float uLen, uMax, uReach;
+uniform float uLen, uMax, uDepth, uTop, uReach;
+// Hors de la carte, le bord se prolonge : une tranchée coupée par le bord reste ouverte.
 float H(vec2 p) {
-  if (p.x < 0.0 || p.y < 0.0 || p.x > uSize.x || p.y > uSize.y) return 0.0;
-  return texture2D(uHeight, p / uSize).r * uMax;
+  vec4 t = texture2D(uHeight, clamp(p / uSize, 0.0, 1.0));
+  return t.r * uMax - t.b * uDepth;
 }
 void main() {
   // Intérieur d'une pièce (vert) : à l'abri du soleil.
-  vec2 q = vPos / uSize;
-  if (q.x >= 0.0 && q.y >= 0.0 && q.x <= 1.0 && q.y <= 1.0 && texture2D(uHeight, q).g > 0.5) { gl_FragColor = vec4(0.0); return; }
-  float h0 = H(vPos);
-  float sh = 0.0;
-  for (int i = 1; i <= 32; i++) {
-    float s = uReach * float(i) / 32.0;
-    float need = h0 + s / uLen;
-    sh = max(sh, smoothstep(need - 0.04, need + 0.04, H(vPos - uDir * s)));
+  if (texture2D(uHeight, vPos / uSize).g > 0.5) { gl_FragColor = vec4(0.0); return; }
+  float h0 = H(vPos), sh = 0.0;
+  // Pas serrés près du point (un sac, un bord), plus larges au loin ; pénombre qui s'élargit.
+  // Départ décalé d'un point à l'autre (attaché à la carte) : sans lui, les pas dentellent le bord.
+  vec2 c = floor(vPos * 64.0);
+  float off = fract(52.9829189 * fract(dot(c, vec2(0.06711056, 0.00583715))));
+  for (int i = 0; i < 64; i++) {
+    float s = uReach * pow((float(i) + 0.3 + 0.7 * off) / 64.0, 1.5), need = h0 + s / uLen + 0.012;
+    // Plus rien d'assez haut plus loin.
+    if (sh > 0.99 || need > uTop) break;
+    sh = max(sh, smoothstep(need, need + 0.03 + 0.03 * s, H(vPos - uDir * s)));
+  }
+  if (uDepth > 0.0) {
+    const float e = 0.08;
+    vec2 g = vec2(H(vPos + vec2(e, 0.0)) - H(vPos - vec2(e, 0.0)), H(vPos + vec2(0.0, e)) - H(vPos - vec2(0.0, e))) / (2.0 * e);
+    float lit = (1.0 + uLen * dot(g, uDir)) / sqrt(1.0 + dot(g, g));
+    // Une paroi à pic n'est pas une pente : son ombre portée suffit.
+    sh = max(sh, 0.6 * clamp(1.0 - lit, 0.0, 1.0) * (1.0 - smoothstep(1.5, 3.0, length(g))));
   }
   sh *= 0.92;
   gl_FragColor = vec4(vec3(${((SHADE_COLOR >> 16) / 255).toFixed(3)}, ${(((SHADE_COLOR >> 8) & 255) / 255).toFixed(3)}, ${((SHADE_COLOR & 255) / 255).toFixed(3)}) * sh, sh);
 }`;
+
+/** Longueur d'ombre la plus grande à chercher (cases) : du plus haut au plus bas de la carte. */
+const reachOf = (span, sun) => Math.min(8, span * sun.len);
 
 /**
  * Calque des ombres de la scène affichée (créé à la demande).
@@ -132,7 +150,7 @@ function applySun() {
   if (u) {
     u.uDir = new Float32Array(sun.dir);
     u.uLen = sun.len;
-    u.uReach = Math.min(8, u.uMax * sun.len);
+    u.uReach = reachOf(shade.span, sun);
   }
   refreshShadeLevel();
   scheduleMask();
@@ -222,9 +240,10 @@ async function loadHeights(flag) {
   const W = flag.width, H = flag.height;
   const geometry = new PIXI.Geometry().addAttribute("aVertexPosition", new Float32Array([0, 0, W, 0, W, H, 0, 0, W, H, 0, H]), 2);
   const sun = sunState();
+  shade.span = flag.span ?? flag.maxHeight ?? 4;
   const uniforms = {
     uHeight: tex, uSize: new Float32Array([W, H]), uDir: new Float32Array(sun.dir),
-    uLen: sun.len, uMax: flag.maxHeight ?? 4, uReach: Math.min(8, (flag.maxHeight ?? 4) * sun.len)
+    uLen: sun.len, uMax: flag.maxHeight ?? 4, uDepth: flag.maxDepth ?? 0, uTop: flag.top ?? flag.maxHeight ?? 4, uReach: reachOf(shade.span, sun)
   };
   const mesh = new PIXI.Mesh(geometry, PIXI.Shader.from(HEIGHT_VERT, HEIGHT_FRAG, uniforms), undefined, PIXI.DRAW_MODES.TRIANGLES);
   mesh.position.set(shade.ox, shade.oy);
