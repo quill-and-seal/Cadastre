@@ -7,6 +7,7 @@ import { mulberry32 } from "./rand.js";
 import { WAR_PROPS } from "./war-props.js";
 import { HARBOR_PROPS } from "./harbor-props.js";
 import { VILLAGE_PROPS } from "./village-props.js";
+import { BASE_PROPS, HOME_PROPS } from "./home-props.js";
 import { cobbleTile, flagTile, plankTile } from "./finish/tiles.js";
 
 export { mulberry32 };
@@ -239,63 +240,8 @@ export const TERRAIN_IDS = new Set(TERRAINS.map((t) => t.id));
 export const BIOME_SOILS = { broadleaf: "litter", conifer: "needles", marsh: "mud", jungle: "jungle", plains: "grass", heath: "heath", mountain: "scree", desert: "desert", highmountain: "snow", taiga: "snow", savanna: "savanna", canyonsand: "sandstone", canyonrock: "scree", vineyard: "grass", lavender: "gravel", wheatfields: "grass", orchard: "grass", bocage: "grass" };
 
 /**
- * Objets : `svg` est dessiné dans un rectangle de `w`×`h` cases (orientation 0).
+ * Objets : dessinés dans un rectangle de `w`×`h` cases (orientation 0), par `svg` ou par make(graine, abîmé, rotation).
  */
-export const PROPS = [
-  {
-    id: "barrel", w: 1, h: 1,
-    svg: `<circle data-z="0.6" data-m="wood" cx="0.5" cy="0.5" r="0.36" fill="#7a4f2a" stroke="#3b2614" stroke-width="0.04"/>
-<circle data-z="+-0.03" cx="0.5" cy="0.5" r="0.29" fill="#7a4f2a" stroke="#2f2a26" stroke-width="0.03"/>
-<circle cx="0.5" cy="0.5" r="0.16" fill="#6a4423" stroke="#2f2a26" stroke-width="0.025"/>
-<path d="M0.3 0.36a0.25 0.25 0 0 1 0.14 -0.1" stroke="#ffffff" stroke-opacity="0.25" stroke-width="0.03" fill="none"/>`
-  },
-  {
-    id: "crate", w: 1, h: 1,
-    svg: `<rect data-z="0.45" data-m="wood" x="0.13" y="0.13" width="0.74" height="0.74" fill="#9a7040" stroke="#4a3218" stroke-width="0.04"/>
-<rect data-z="+-0.02" x="0.21" y="0.21" width="0.58" height="0.58" fill="#9a7040" stroke="#5c3f1f" stroke-width="0.03"/>
-<path data-z="+0.02" fill="none" d="M0.21 0.21L0.79 0.79M0.79 0.21L0.21 0.79" stroke="#5c3f1f" stroke-width="0.035"/>`
-  },
-  {
-    id: "chest", w: 1, h: 1,
-    svg: `<rect data-z="0.42~0.3" data-m="wood" x="0.12" y="0.24" width="0.76" height="0.52" rx="0.04" fill="#6e4423" stroke="#2d1b0d" stroke-width="0.04"/>
-<path data-z="+0.012" fill="none" d="M0.3 0.24v0.52M0.7 0.24v0.52" stroke="#9a9a9a" stroke-width="0.05"/>
-<rect x="0.45" y="0.66" width="0.1" height="0.1" fill="#c8a040" stroke="#5a4510" stroke-width="0.015"/>`
-  },
-  {
-    id: "table", w: 2, h: 1,
-    svg: `<rect data-z="0.5" data-m="wood" x="0.1" y="0.15" width="1.8" height="0.7" rx="0.05" fill="#8b5e34" stroke="#3e2914" stroke-width="0.04"/>
-<path data-z="+-0.012" fill="none" d="M0.12 0.38h1.76M0.12 0.62h1.76" stroke="#6b4626" stroke-width="0.02"/>`
-  },
-  {
-    id: "chair", w: 1, h: 1,
-    svg: `<rect data-z="0.3" data-m="wood" x="0.28" y="0.34" width="0.44" height="0.42" rx="0.04" fill="#8b5e34" stroke="#3e2914" stroke-width="0.035"/>
-<rect data-z="0.6" data-m="wood" x="0.25" y="0.2" width="0.5" height="0.11" rx="0.03" fill="#6b4626" stroke="#3e2914" stroke-width="0.03"/>`
-  },
-  {
-    id: "bed", w: 1, h: 2,
-    svg: `<rect data-z="0.32" data-m="wood" x="0.1" y="0.08" width="0.8" height="1.84" rx="0.04" fill="#5b3a1f" stroke="#2d1b0d" stroke-width="0.04"/>
-<rect data-z="0.36" data-m="cloth" x="0.16" y="0.14" width="0.68" height="1.7" fill="#c9c1ad"/>
-<rect data-z="0.46~0.38" data-m="cloth" x="0.24" y="0.22" width="0.52" height="0.3" rx="0.07" fill="#ece6d6" stroke="#b0a890" stroke-width="0.015"/>
-<rect data-z="0.4~0.37" data-m="cloth" x="0.16" y="0.75" width="0.68" height="1.09" fill="#7b2e2e"/>
-<path d="M0.16 0.8h0.68" stroke="#a24646" stroke-width="0.04"/>`
-  },
-  {
-    id: "pillar", w: 1, h: 1,
-    svg: `<rect data-z="0.2" data-m="stone" x="0.1" y="0.1" width="0.8" height="0.8" rx="0.06" fill="#5f5a53" stroke="#2f2c28" stroke-width="0.035"/>
-<circle data-z="2.2" data-m="stone" cx="0.5" cy="0.5" r="0.32" fill="#8c877e" stroke="#4a4640" stroke-width="0.035"/>
-<circle cx="0.5" cy="0.5" r="0.2" fill="none" stroke="#a8a299" stroke-width="0.025"/>`
-  },
-  {
-    id: "stairs", w: 1, h: 1,
-    svg: `<rect data-z="0.12" data-m="stone" x="0.05" y="0.05" width="0.9" height="0.9" fill="#55504a" stroke="#2f2c28" stroke-width="0.03"/>
-<rect data-z="0.6" data-m="stone" x="0.05" y="0.05" width="0.9" height="0.18" fill="#8a847a"/>
-<rect data-z="0.48" data-m="stone" x="0.05" y="0.23" width="0.9" height="0.18" fill="#7a746b"/>
-<rect data-z="0.36" data-m="stone" x="0.05" y="0.41" width="0.9" height="0.18" fill="#6b665e"/>
-<rect data-z="0.24" data-m="stone" x="0.05" y="0.59" width="0.9" height="0.18" fill="#5e5952"/>
-<path d="M0.05 0.23h0.9M0.05 0.41h0.9M0.05 0.59h0.9M0.05 0.77h0.9" stroke="#2f2c28" stroke-width="0.02"/>`
-  }
-];
-
-PROPS.push(...WAR_PROPS, ...HARBOR_PROPS, ...VILLAGE_PROPS);
+export const PROPS = [...BASE_PROPS, ...HOME_PROPS, ...WAR_PROPS, ...HARBOR_PROPS, ...VILLAGE_PROPS];
 
 export const PROP_BY_ID = new Map(PROPS.map((p) => [p.id, p]));

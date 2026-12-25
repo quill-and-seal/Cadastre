@@ -28,9 +28,9 @@ await page.goto(`http://localhost:${server.address().port}/`);
 await page.evaluate(async (o) => {
   const T0 = performance.now(), files = new Map(), emitters = {}, hooks = {};
   const flags = {}, scene = {
-    id: "s", name: "Banc", dimensions: { sceneX: 0, sceneY: 0 }, walls: [], flags,
+    id: "s", name: "Banc", dimensions: { sceneX: 0, sceneY: 0 }, walls: [], lights: [], grid: { distance: 1.5 }, flags,
     getFlag: (m, k) => flags[k], setFlag: async (m, k, v) => { flags[k] = JSON.parse(JSON.stringify(v)); }, unsetFlag: async (m, k) => { delete flags[k]; },
-    update: async (d) => Object.assign(scene, d), createEmbeddedDocuments: async (t, d) => { scene.walls.push(...d.map((w) => ({ ...w, getFlag: () => true }))); }, deleteEmbeddedDocuments: async () => { scene.walls.length = 0; }, createThumbnail: async () => null
+    update: async (d) => Object.assign(scene, d), createEmbeddedDocuments: async (t, d) => { (t === "AmbientLight" ? scene.lights : scene.walls).push(...d.map((w) => ({ ...w, getFlag: () => true }))); }, deleteEmbeddedDocuments: async (t) => { (t === "AmbientLight" ? scene.lights : scene.walls).length = 0; }, createThumbnail: async () => null
   };
   let n = 0;
   const api = { getEmitters: () => emitters, createEmitter: async (d) => { emitters[++n] = d; }, deleteEmitter: async (id) => { delete emitters[id]; } };
@@ -60,7 +60,7 @@ await page.evaluate(async (o) => {
   if (o.again) await exportMap(map, { scene });
   console.log(`export ${map.width}×${map.height}, ${res.houses} maisons : ${first} ms`);
   if (o.kind === "biome") return console.log(`${flags.trees?.items.length} plantes, ${flags.trees?.models.length} dessins, ${flags.trees?.pages.length} page(s) à ${flags.trees?.ppc} px/case ; ${Object.keys(flags).join(", ")}`);
-  console.log(`toits ${flags.roofs?.items.length} sur ${flags.roofs?.pages.length} page(s) à ${flags.roofs?.ppc} px/case, drapeau ${Math.round(JSON.stringify(flags.roofs ?? "").length / 1000)} ko ; émetteurs ${count}, puis ${Object.keys(emitters).length} au réexport (${Object.values(emitters).filter((e) => e.preset === "bonfire").length} feux) ; murs bas ${scene.walls.filter((w) => w.sight === 0).length}`);
+  console.log(`toits ${flags.roofs?.items.length} sur ${flags.roofs?.pages.length} page(s) à ${flags.roofs?.ppc} px/case, drapeau ${Math.round(JSON.stringify(flags.roofs ?? "").length / 1000)} ko ; émetteurs ${count}, puis ${Object.keys(emitters).length} au réexport (${Object.values(emitters).filter((e) => e.preset === "bonfire").length} feux) ; lumières ${scene.lights.length} ; murs bas ${scene.walls.filter((w) => w.sight === 0).length}`);
 
   // La scène, telle que Foundry la montre : fond, jeton, toits.
   const tex = async (path) => PIXI.Texture.from(await createImageBitmap(files.get(path)));

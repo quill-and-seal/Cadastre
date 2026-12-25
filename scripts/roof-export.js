@@ -5,6 +5,7 @@
 import { roofed, roofOf, roofFlames, seedOf } from "./finish/index.js";
 import { effectDefs, soot } from "./finish/effects.js";
 import { wallPoints } from "./model.js";
+import { firePlaces } from "./hearth.js";
 
 export const ROOF_PAGE = 4096;
 /** Nombre de pages au plus (mémoire de la carte graphique des joueurs). */
@@ -73,6 +74,8 @@ export function emberSpots(map) {
   const smoke = (o, elevation) => out.push({ preset: "smoke", label: "Cadastre, fumée", x: o.x, y: o.y, radius: 0.15, size: 0.7 + o.r, density: 0.5, elevation, light: "off" });
   for (const wall of roofed(map)) { const q = roofOf(wall); q.fires.forEach((o) => fire(o, ROOF_LIFT)); q.smokes.forEach((o) => smoke(o, ROOF_LIFT)); }
   (map.finish?.fires ?? []).forEach((o) => fire(o, 0));
+  // Un foyer sous un toit garde ses flammes peintes : une flamme d'Ember passerait par-dessus le toit fermé.
+  firePlaces(map).filter((o) => o.flame && !o.indoor).forEach((o) => out.push({ preset: "bonfire", label: "Cadastre, foyer", x: o.x, y: o.y, radius: o.flame * 0.6, size: 0.7, density: 0.8, elevation: 0, light: "auto", lightScale: 1 }));
   // Un feu d'Ember fume déjà : seules les fumées sans feu à côté ont leur émetteur.
   (map.finish?.smoke ?? []).filter((o) => !(map.finish.fires ?? []).some((q) => Math.hypot(q.x - o.x, q.y - o.y) < 2)).forEach((o) => smoke(o, 0));
   return spread(out, EMBER_FIRES);

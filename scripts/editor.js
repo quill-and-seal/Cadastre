@@ -1642,7 +1642,7 @@ export class MapEditor {
       case "prop": {
         const [x, y] = this._snap(p);
         this._begin();
-        this._commit(this._useAsset(o.propType) && !!M.addProp(this.map, o.propType, x, y, o.propAngle, o.propScale, M.propDef(this.map, o.propType)?.war ? Math.floor(Math.random() * 2 ** 20) : null), { terrain: false });
+        this._commit(this._useAsset(o.propType) && !!M.addProp(this.map, o.propType, x, y, o.propAngle, o.propScale, M.propDef(this.map, o.propType)?.make ? Math.floor(Math.random() * 2 ** 20) : null), { terrain: false });
         break;
       }
     }

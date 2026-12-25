@@ -39,7 +39,7 @@ import * as poly from "./poly.js";
 
 export const DOOR_KINDS = ["door", "secret"];
 /** Murs dessinés autrement (trench.js) : béton d'un blockhaus, mur en ruine. */
-export const WALL_STYLES = ["concrete", "ruin", "rampart", "palisade", "tower", "well", "fountain"];
+export const WALL_STYLES = ["timber", "concrete", "ruin", "rampart", "palisade", "tower", "well", "fountain"];
 /** Toits posés sur un mur fermé (wall.roof), et leur état : 0 intact, 1 troué, 2 en feu. */
 export const ROOFS = ["thatch", "tile", "shingle", "slate"];
 export const WALL_TOLERANCE = 0.02;

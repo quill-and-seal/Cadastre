@@ -198,6 +198,8 @@ Outil **Agglomération** (touche V) : hameau, village, bourg ou ville, avec toit
 - **État** : *Intacte*, ou *Attaquée* (toits crevés ou en feu, impacts, sang, étals renversés).
 - **Au bord de l'eau** : un quai, des pontons et des bateaux sur un côté de la carte.
 
+Chaque bâtiment est meublé selon son rôle : maison (cheminée, lit, table, rangements), auberge (salle, comptoir, cuisine), temple, halle, forge. Les meubles sont des objets ordinaires, dans l'outil **Objet** : cheminée, comptoir, étagères, tapis, établi, râtelier, autel, statue… Chacun existe intact ou abîmé, et un village attaqué a des intérieurs saccagés. À l'export, les foyers et les chandelles deviennent de vraies lumières de la scène (40 au plus), remplacées à chaque export ; celles que tu poses à la main restent.
+
 Le bouton **Toits**, en haut, les cache pour travailler l'intérieur des maisons. Un mur sélectionné a son aspect, son toit et ses dégâts, modifiables un par un.
 
 Dans la scène, un toit s'efface pour le joueur dont un jeton entre dans la maison. Le MJ les ouvre en sélectionnant un jeton ou en passant la souris au-dessus. Avec le module **Ember** actif au moment de l'export, flammes et fumées sont ses émetteurs (40 au plus) ; sans lui, elles sont peintes.

@@ -12,6 +12,9 @@ import * as poly from "./poly.js";
 import { isAssetKey } from "./library.js";
 import { TREE_BY_TYPE, plantOrder } from "./trees.js";
 import { cutIntervals, polylineLength } from "./curves.js";
+import { firePlaces, glows } from "./hearth.js";
+import { fire } from "./finish/effects.js";
+import { pick, rng, shade as tint, path as polyD, hand, line as inkLine } from "./finish/ink.js";
 import { finishGround, finishMarks, finishTop, renderSea, renderRoofs, effectDefs } from "./finish/index.js";
 import { WORKS, outerSide } from "./finish/works.js";
 import { paving } from "./finish/floor.js";
@@ -383,7 +386,9 @@ function renderFlats(map) {
   return out;
 }
 
-const propGroup = (p, def, resolve) => `<g data-prop="${p.id}" transform="translate(${p.x} ${p.y}) rotate(${p.a}) scale(${p.k}) translate(${-def.w / 2} ${-def.h / 2})">${propArt(def, resolve, p.s, !!p.hurt, p.a)}</g>`;
+const propGroup = (p, def, resolve) => `<g data-prop="${p.id}" transform="translate(${p.x} ${p.y}) rotate(${p.a}) scale(${p.k}) translate(${-def.w / 2} ${-def.h / 2})">${propArt(def, resolve, propSeed(p), !!p.hurt, p.a)}</g>`;
+/** Graine du dessin d'un objet : la sienne, ou tirée de son identifiant (deux tables ne se ressemblent pas). */
+export const propSeed = (p) => p.s ?? idSeed(p.id) % 9973;
 
 /** Graine stable tirée de l'identifiant d'un élément. */
 export function idSeed(id) {
@@ -470,7 +475,7 @@ export function propArt(def, resolve = defaultResolve, seed = 0, hurt = false, a
  * sa taille) ; "" : arbre laissé de côté (à l'export, il est animé dans la scène) ; null : son
  * dessin simple, le temps qu'il soit calculé.
  */
-export function renderProps(map, prefix = "cad", resolve = defaultResolve, { treeArt = null } = {}) {
+export function renderProps(map, prefix = "cad", resolve = defaultResolve, { treeArt = null, flames = true } = {}) {
   // Les arbres portent leur propre ombre : ils restent hors du filtre (coûteux) des autres objets.
   // L'ordre de pose est conservé : chaque suite d'objets ou d'arbres forme son propre groupe.
   let out = "", run = "", runIsTree = null;
@@ -497,7 +502,9 @@ export function renderProps(map, prefix = "cad", resolve = defaultResolve, { tre
     run += propGroup(p, def, resolve);
   }
   flush();
-  return out;
+  // Foyers et chandelles : la lueur au sol, puis les flammes (Ember s'en charge en plein air).
+  const fires = firePlaces(map);
+  return out + glows(map, fires, prefix) + fires.filter((o) => o.flame && (flames || o.indoor)).map((o) => fire({ x: o.x, y: o.y, r: o.flame, a: -Math.PI / 2, seed: o.seed })).join("");
 }
 
 /**
@@ -521,6 +528,37 @@ export function wallPieces(map, mode = "export", styled = null) {
 /** Mur dessiné selon son style : ouvrage de pierre ou de bois (finish/works.js), béton ou ruine (trench.js). */
 export const drawWall = ({ piece, style, seed, hurt, out }) => (WORKS[style] ? WORKS[style](piece, seed, out, hurt) : styledWall(piece, style, seed));
 
+/** Vantail vu de dessus : épaisseur de planches, deux pentures de fer, un montant de chaque côté. */
+const doorLeaf = (len) => `<rect x="0.04" y="-0.09" width="${f3(Math.max(0.05, len - 0.08))}" height="0.18" fill="${COLORS.doorWood}" stroke="${COLORS.doorEdge}" stroke-width="0.036"/>`
+  + `<path d="M0.08 -0.05H${f3(len - 0.08)}" stroke="#ffe0ac" stroke-opacity="0.45" stroke-width="0.022"/><path d="M0.06 0.03H${f3(len - 0.06)}" stroke="${COLORS.doorEdge}" stroke-width="0.018"/>`
+  + `<path d="M${f3(len * 0.22)} -0.09v0.18M${f3(len * 0.78)} -0.09v0.18" stroke="${COLORS.doorEdge}" stroke-width="0.1"/><path d="M${f3(len * 0.22)} -0.08v0.16M${f3(len * 0.78)} -0.08v0.16" stroke="#8b8992" stroke-width="0.055"/>`
+  + [0, len].map((x) => `<rect x="${f3(x - 0.09)}" y="-0.17" width="0.18" height="0.34" rx="0.02" fill="#94714b" stroke="${COLORS.doorEdge}" stroke-width="0.036"/>`).join("");
+
+const BLOCKS = ["#8b8375", "#7c7467", "#99907f", "#857a6a"];
+/** Pierres du dessus d'un mur, une rangée de blocs inégaux ; un tracé par teinte, pour rester léger. */
+function masonry(pieces) {
+  const tones = new Map();
+  let light = "";
+  pieces.forEach((pts, i) => {
+    const r = rng(Math.round(pts[0][0] * 131 + pts[0][1] * 977) + i);
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const [ax, ay] = pts[k], L = Math.hypot(pts[k + 1][0] - ax, pts[k + 1][1] - ay);
+      if (L < 0.01) continue;
+      const ux = (pts[k + 1][0] - ax) / L, uy = (pts[k + 1][1] - ay) / L, P = (s, d) => [ax + ux * s - uy * d, ay + uy * s + ux * d];
+      for (let s = 0; s < L - 0.001;) {
+        let e = s + 0.3 + r() * 0.36; if (L - e < 0.2) e = L;
+        const g = Math.min(0.012, (e - s) / 4), c = tint(pick(BLOCKS, r), Math.round((r() - 0.5) * 3) / 10);
+        tones.set(c, (tones.get(c) ?? "") + polyD(hand([P(s + g, -0.112), P(e - g, -0.112), P(e - g, 0.112), P(s + g, 0.112)], r, 0.008, 0.2)));
+        // Arête éclairée : le côté tourné vers le nord-ouest.
+        const up = -uy * 0.62 + ux * 0.78 > 0 ? -0.075 : 0.075;
+        light += polyD([P(s + g * 3, up), P(e - g * 3, up)], false);
+        s = e;
+      }
+    }
+  });
+  return [...tones].map(([c, d]) => `<path d="${d}" fill="${c}"/>`).join("") + inkLine(light, "#fff3d6", 0.024, 0.4);
+}
+
 export function renderWalls(map, mode = "export", prefix = "cad") {
   const pieces = wallPieces(map, mode, false);
   const doors = map.doors
@@ -542,16 +580,15 @@ export function renderWalls(map, mode = "export", prefix = "cad") {
     const len = Math.hypot(bx - ax, by - ay);
     const ang = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI;
     out += `<g transform="translate(${f3(ax)} ${f3(ay)}) rotate(${f3(ang)})">`
-      + `<rect x="0.04" y="-0.09" width="${f3(Math.max(0.05, len - 0.08))}" height="0.18" fill="${COLORS.doorWood}" stroke="${COLORS.doorEdge}" stroke-width="0.03"/>`
-      + `<path d="M0.06 0H${f3(len - 0.06)}" stroke="${COLORS.doorEdge}" stroke-width="0.02"/></g>`;
+      + doorLeaf(len) + `</g>`;
   }
 
   if (wallD) {
     const stroke = (color, width, extra = "") =>
       `<path d="${wallD}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" fill="none"${extra}/>`;
     out += stroke(COLORS.wallOutline, 0.3);
-    out += stroke(COLORS.wallBody, 0.22);
-    out += stroke(COLORS.wallTop, 0.06, ` stroke-opacity="0.8"`);
+    out += stroke(COLORS.wallBody, 0.25);
+    out += masonry(pieces);
   }
 
   // Éditeur : la porte secrète est dessinée comme un mur, marquée en pointillé.
@@ -585,7 +622,7 @@ export function renderContent(map, { mode = "export", grid = false, prefix = "ca
       + (map.finish ? finishGround(map, prefix) : "") : "")
     + (top ? renderPaths(map, prefix)
       + (map.finish ? finishMarks(map, prefix) : "")
-      + renderProps(map, prefix, resolve, { treeArt })
+      + renderProps(map, prefix, resolve, { treeArt, flames })
       + renderWalls(map, mode, prefix)
       + (roofs ? renderRoofs(map, prefix, { flames, view }) : "")
       + (map.finish ? finishTop(map, prefix, { flames }) : "")
