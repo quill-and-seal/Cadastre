@@ -200,9 +200,11 @@ export function normalizeMap(raw) {
       id: uid(p.id, "p"), type: p.type, x: round3(p.x), y: round3(p.y),
       a: round3(((Number(p.a) || 0) % 360 + 360) % 360), k: round3(clamp(p.k, 0.25, 4, 1)),
       ...(Number.isInteger(p.s) ? { s: p.s >>> 0 } : {}),
+      ...(p.hurt ? { hurt: 1 } : {}),
       ...(p.b ? { b: 1 } : {})
     });
   }
+  if (src.finish && typeof src.finish === "object") map.finish = JSON.parse(JSON.stringify(src.finish));
   // Carte d'avant les tailles réelles : ses arbres gardent la taille qu'ils avaient.
   if (src.real !== 1) {
     for (const p of map.props) {

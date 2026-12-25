@@ -12,6 +12,7 @@ import * as poly from "./poly.js";
 import { isAssetKey } from "./library.js";
 import { TREE_BY_TYPE } from "./trees.js";
 import { cutIntervals } from "./curves.js";
+import { finishGround, finishTop, renderSea } from "./finish/index.js";
 import { renderTrenches, renderWires, styledWall } from "./trench.js";
 
 const COLORS = {
@@ -324,7 +325,7 @@ function renderFlats(map) {
   return out;
 }
 
-const propGroup = (p, def, resolve) => `<g data-prop="${p.id}" transform="translate(${p.x} ${p.y}) rotate(${p.a}) scale(${p.k}) translate(${-def.w / 2} ${-def.h / 2})">${propArt(def, resolve, p.s)}</g>`;
+const propGroup = (p, def, resolve) => `<g data-prop="${p.id}" transform="translate(${p.x} ${p.y}) rotate(${p.a}) scale(${p.k}) translate(${-def.w / 2} ${-def.h / 2})">${propArt(def, resolve, p.s, !!p.hurt, p.a)}</g>`;
 
 /** Graine stable tirée de l'identifiant d'un élément. */
 export function idSeed(id) {
@@ -398,8 +399,8 @@ export function plankBridge(q, pts) {
 }
 
 /** Dessin d'un type d'objet dans son rectangle w×h (catalogue : SVG, bibliothèque : image). */
-export function propArt(def, resolve = defaultResolve, seed = 0) {
-  if (def.make) return def.make(seed ?? 0);
+export function propArt(def, resolve = defaultResolve, seed = 0, hurt = false, a = 0) {
+  if (def.make) return def.make(seed ?? 0, hurt, a);
   return def.src
     ? `<image href="${attr(resolve(def.src))}" width="${def.w}" height="${def.h}" preserveAspectRatio="xMidYMid meet"/>`
     : def.svg;
@@ -519,10 +520,12 @@ export function renderContent(map, { mode = "export", grid = false, prefix = "ca
   return renderDefs(map, prefix, resolve, groundPpc)
     + (ground ? `<rect x="0" y="0" width="${map.width}" height="${map.height}" fill="${map.background}"/>`
       + renderTerrains(map, prefix)
-      + renderWater(map, prefix) : "")
+      + (map.finish?.sea ? renderSea(map, prefix) : renderWater(map, prefix))
+      + (map.finish ? finishGround(map, prefix) : "") : "")
     + (top ? renderPaths(map, prefix)
       + renderProps(map, prefix, resolve, { treeArt })
       + renderWalls(map, mode, prefix)
+      + (map.finish ? finishTop(map, prefix) : "")
       + (grid ? renderGrid(map) : "") : "");
 }
 
