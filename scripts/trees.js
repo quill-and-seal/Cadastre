@@ -190,6 +190,12 @@ export const TREES = [
   { id: "heliconia", w: 2.2, h: 2.2, tree: true, proc: "heliconia", spin: true, make: (seed) => fernIcon(seed, 2.2) },
   { id: "monstera", w: 1.4, h: 1.4, tree: true, proc: "monstera", spin: true, make: (seed) => fernIcon(seed, 1.4) },
   { id: "hibiscus", w: 2, h: 2, tree: true, proc: "hibiscus", spin: true, make: (seed) => lobedCanopy(seed, 2, { lobes: [6, 8], palette: { dark: "#123e1c", mid: "#2a6e2a", light: "#6aa84a" }, flowers: 0.5 }) },
+  // Sous-bois.
+  { id: "roots", w: 5, h: 5, tree: true, low: true, proc: "roots", spin: true, make: (seed) => stumpIcon(seed, 5, { roots: 9 }) },
+  { id: "liana", w: 6, h: 6, tree: true, proc: "liana", spin: true, make: (seed) => fernIcon(seed, 6) },
+  { id: "undergrowth", w: 3, h: 3, tree: true, low: true, proc: "undergrowth", spin: true, make: (seed) => fernIcon(seed, 3) },
+  { id: "leaffall", w: 2.6, h: 2.6, tree: true, low: true, proc: "leaffall", spin: true, make: (seed) => clumpIcon(seed, 2.6, { n: 24, color: "#a86428", tip: "#e0a24a" }) },
+  { id: "mossrock", w: 2, h: 2, tree: true, low: true, proc: "mossrock", spin: true, make: (seed) => capsIcon(seed, 2, "#8d9088") },
   // Plaine, lande, montagne.
   { id: "grasstuft", w: 0.9, h: 0.9, tree: true, proc: "grasstuft", spin: true, make: (seed) => clumpIcon(seed, 0.9, { n: 24, color: "#6a8a34", tip: "#c8b47a" }) },
   { id: "wildflowers", w: 0.6, h: 0.6, tree: true, proc: "wildflowers", spin: true, make: (seed) => clumpIcon(seed, 0.6, { n: 10, color: "#4a8a2e", tip: "#d8261c" }) },
@@ -284,6 +290,9 @@ export const TREE_MIX = [["oak", 0.35], ["birch", 0.2], ["bush", 0.2], ["pine", 
 
 /** Rayon de la couronne d'un arbre posé (cases), pour son essence et son échelle. */
 export const treeRadius = (def, k = 1) => (def.w * k) / 2 * 0.92;
+
+/** Ordre de dessin des plantes : ce qui pousse au ras du sol (low), puis le reste, du plus petit au plus grand. */
+export const plantOrder = (def, k = 1) => (def?.w ?? 0) * k - (def?.low ? 100 : 0);
 
 export function pickTreeKind(kind, rand) {
   if (kind !== "mix") return kind;

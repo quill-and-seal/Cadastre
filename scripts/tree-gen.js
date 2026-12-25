@@ -21,17 +21,17 @@ export const SPECIES = {
   oak: {
     form: "broad", depth: 5, fork: 2.6, spread: 0.62, lai: 4.5, leaf: "oak", leafM: 0.11, perTwig: 12,
     trunkH: 1.0, gnarl: 0.13, rise: 0.12, taper: 0.72, laterals: 2.5, rootL: 0.4, trunkW: 0.13, split: 2,
-    bark: ["#3a281a", "#6b4a2e"], leaves: { dark: "#1b4320", mid: "#337434", light: "#86c25a" }
+    bark: ["#3a281a", "#6b4a2e"], leaves: { dark: "#1a3212", mid: "#44702a", light: "#a4bf54" }
   },
   birch: {
     form: "broad", depth: 6, fork: 2.2, spread: 0.45, lai: 3.5, leaf: "birch", leafM: 0.06, perTwig: 16,
     trunkH: 1.5, gnarl: 0.05, rise: 0.25, taper: 0.8, laterals: 3, rootL: 0.2, trunkW: 0.13, spreadK: 0.85, split: 3,
-    bark: ["#8d877c", "#e6e1d6"], leaves: { dark: "#2a5a22", mid: "#4a8a34", light: "#a4cf62" }, birchBark: true
+    bark: ["#8d877c", "#e6e1d6"], leaves: { dark: "#2c4c18", mid: "#648a30", light: "#c2d265" }, birchBark: true
   },
   bush: {
     form: "broad", single: true, depth: 4, fork: 2.8, spread: 0.95, lai: 4, leaf: "birch", leafM: 0.05, perTwig: 12,
     trunkH: 0.15, gnarl: 0.1, rise: 0.2, taper: 0.75, laterals: 2.5, rootL: 0, trunkW: 0.08,
-    bark: ["#3b2a1d", "#634733"], leaves: { dark: "#1a4420", mid: "#3e8538", light: "#8cc860" },
+    bark: ["#3b2a1d", "#634733"], leaves: { dark: "#1c3a18", mid: "#4a7a2e", light: "#a0c256" },
     fruit: { colors: ["#b8241c", "#d23a24", "#8e1a14"], m: 0.011, prob: 0.07, cluster: [2, 5] }
   },
   pine: {
@@ -43,7 +43,7 @@ export const SPECIES = {
   beech: {
     form: "broad", depth: 5, fork: 2.5, spread: 0.55, lai: 5.5, leaf: "beech", leafM: 0.08, perTwig: 14,
     trunkH: 1.2, gnarl: 0.06, rise: 0.16, taper: 0.76, laterals: 2.5, rootL: 0.35, trunkW: 0.12, split: 2,
-    bark: ["#5e6264", "#a8aaa6"], leaves: { dark: "#1c4a1f", mid: "#2f7a2e", light: "#7cc04c" }, smoothBark: true
+    bark: ["#5e6264", "#a8aaa6"], leaves: { dark: "#17331a", mid: "#386a2c", light: "#8fb850" }, smoothBark: true
   },
   // Épicéa : plus sombre, étages serrés, branches qui retombent, aiguilles courtes.
   spruce: {
@@ -115,7 +115,7 @@ export const SPECIES = {
   ficus: {
     form: "broad", depth: 5, fork: 2.5, spread: 0.68, lai: 5.5, leaf: "glossy", leafM: 0.2, perTwig: 10,
     trunkH: 1.4, gnarl: 0.08, rise: 0.12, taper: 0.76, laterals: 2.5, rootL: 0.4, buttress: 5, trunkW: 0.1, split: 2,
-    bark: ["#4a4434", "#8c846a"], leaves: { dark: "#0f3a1c", mid: "#1f6a2c", light: "#62a852" },
+    bark: ["#4a4434", "#8c846a"], leaves: { dark: "#0d2a18", mid: "#28602e", light: "#7fae4c" },
     lianas: { prob: 0.35, leafM: 0.2, pal: ["#4a7a1e", "#7aaa2e", "#c8e070"] }
   },
   // Palmier (sous-étage) : stipe haut, couronne de palmes pennées qui retombent.
@@ -201,6 +201,34 @@ export const SPECIES = {
   redboulder: { form: "stones", count: [1, 4], stoneR: [0.3, 0.9], rigid: true, trunkW: 0.1, colors: ["#b8643a", "#c87848", "#a85a34", "#d08a58"], bark: ["#5a3020", "#a86040"], leaves: { dark: "#4a2a1a", mid: "#8a4a2a", light: "#d08a58" } },
   // Rocher enneigé (haute montagne, taïga) : la neige tient sur le dessus.
   snowboulder: { form: "stones", count: [1, 4], stoneR: [0.35, 0.9], snow: true, rigid: true, trunkW: 0.1, colors: ["#6e6a64", "#7a756e", "#5e5a54"], bark: ["#5a5650", "#8a857c"], leaves: { dark: "#3a3a34", mid: "#6a665e", light: "#a8a296" } },
+
+  /* Sous-bois dessiné pièce par pièce. */
+  // Racines nues : une souche noueuse d'où partent de longues racines qui serpentent et se divisent.
+  roots: {
+    form: "roots", mains: [6, 9], rigid: true, trunkW: 0.17,
+    bark: ["#3a2817", "#8a6a44"], leaves: { dark: "#2f4a1a", mid: "#5f7f2a", light: "#a3b548" }
+  },
+  // Lianes : des tiges souples qui s'enroulent l'une sur l'autre et passent par-dessus tout.
+  liana: {
+    form: "liana", strands: [3, 5], rigid: true, trunkW: 0.058, leafM: 0.36,
+    bark: ["#2c3a16", "#7c8c3e"], leaves: { dark: "#1f3f1a", mid: "#4a7a2c", light: "#9cba4e" }
+  },
+  // Tapis du sous-bois : une vingtaine de petites plantes à larges feuilles serrées, des fleurs dedans.
+  undergrowth: {
+    form: "cover", plants: [15, 21], rigid: true, trunkW: 0.012,
+    bark: ["#2f4a1c", "#5f7f34"], leaves: { dark: "#132a16", mid: "#33602a", light: "#7da044" },
+    pals: [["#132a16", "#33602a", "#7da044"], ["#1a3420", "#35603a", "#74a062"], ["#26380f", "#5c7a26", "#a8b848"], ["#142c18", "#2a5230", "#5c8a4e"], ["#3a2c14", "#7a5426", "#b88440"]],
+    flowers: ["#d8486a", "#e8893a", "#5a8ad0", "#e6c84a", "#b05ac0"]
+  },
+  // Feuilles tombées, brindilles et petites fleurs, posées une à une.
+  leaffall: {
+    form: "fall", count: [26, 40], rigid: true, trunkW: 0.03,
+    bark: ["#3c2a18", "#7a5a38"], leaves: { dark: "#5a3216", mid: "#a86428", light: "#e0a24a" },
+    pals: [["#5a2416", "#a8432a", "#dd7a44"], ["#5a3a12", "#b0752a", "#e6b454"], ["#4a3216", "#8a6432", "#c09a58"], ["#3c4418", "#7a842e", "#b8b850"]],
+    flowers: ["#e05a78", "#5a94d8", "#f0d25a", "#f2ece0"]
+  },
+  // Rocher moussu, à demi enterré dans la mousse.
+  mossrock: { form: "stones", count: [2, 5], stoneR: [0.25, 0.78], mossy: true, rigid: true, trunkW: 0.1, colors: ["#8d9088", "#7c8078", "#9a9a90", "#6d726a"], bark: ["#5a5650", "#8a857c"], leaves: { dark: "#2f4a1a", mid: "#5f7f2a", light: "#a3b548" } },
 
   /* Désert, savane, taïga. */
   // Acacia de savane : tronc fourchu, couronne large et plate en parasol, minuscules folioles.
@@ -667,11 +695,11 @@ function growLog(rand) {
   // Mousse en coussins sur le dessus, champignons en console sur les flancs.
   for (let k = 0; k < 14; k++) {
     const t = 0.1 + rand() * 0.8, q = at(t), w = 1 - 0.3 * t, o = (rand() - 0.5) * 0.12 * w;
-    leaves.push({ moss: true, p: [q[0], q[1] + o, z * 2.2], L: 0.05 + rand() * 0.08, rel: true, ang: rand() * Math.PI * 2, shade: rand(), seed: rand(), tp: 0 });
+    leaves.push({ moss: true, p: [q[0], q[1] + o, z * 2.2], L: 0.09 + rand() * 0.13, rel: true, ang: rand() * Math.PI * 2, shade: rand(), seed: rand(), tp: 0 });
   }
-  for (let k = 0; k < 2 + Math.floor(rand() * 4); k++) {
+  for (let k = 0; k < 5 + Math.floor(rand() * 5); k++) {
     const t = 0.2 + rand() * 0.7, q = at(t), w = 1 - 0.3 * t, side = rand() < 0.5 ? -1 : 1;
-    leaves.push({ bracket: true, p: [q[0], q[1] + side * 0.14 * w, z * 1.5], L: (0.08 + rand() * 0.08) / CASE_M, ang: side > 0 ? Math.PI / 2 : -Math.PI / 2, color: ["#c8a46a", "#a88250", "#d8c090"][Math.floor(rand() * 3)], shade: rand(), seed: rand(), tp: 0 });
+    leaves.push({ bracket: true, p: [q[0], q[1] + side * 0.14 * w, z * 1.5], L: (0.16 + rand() * 0.16) / CASE_M, ang: side > 0 ? Math.PI / 2 : -Math.PI / 2, color: ["#c8a46a", "#a88250", "#d8c090"][Math.floor(rand() * 3)], shade: rand(), seed: rand(), tp: 0 });
   }
   // Racines au pied : en éventail, du côté de la souche.
   const nr = 5 + Math.floor(rand() * 4);
@@ -695,6 +723,105 @@ function growLog(rand) {
     segs.push({ a: base, b: q, w: 0.35, w2: 0.18, d: 1 });
     tips.push({ p: q, dir: [Math.cos(a), Math.sin(a), 0], d: 1, len: L });
   }
+  return { segs, tips, leaves };
+}
+
+/** Ligne qui serpente : points de a vers l'angle donné, avec un cap qui dérive. */
+function wander(rand, [x, y], ang, L, n, turn) {
+  const pts = [[x, y]];
+  let bend = (rand() - 0.5) * turn;
+  for (let k = 0; k < n; k++) {
+    bend = bend * 0.72 + (rand() - 0.5) * turn;
+    ang += bend;
+    x += Math.cos(ang) * (L / n); y += Math.sin(ang) * (L / n);
+    pts.push([x, y]);
+  }
+  return { pts, ang };
+}
+
+/** Racines nues : souche au centre, racines principales, puis deux générations de radicelles ; de la mousse sur le bois. */
+function growRoots(rand, sp) {
+  const segs = [], tips = [], leaves = [];
+  const root = (from, ang, L, w0, z, gen) => {
+    const n = gen ? 7 : 11, { pts, ang: end } = wander(rand, from, ang, L, n, gen ? 0.55 : 0.4);
+    for (let k = 0; k < n; k++) {
+      const w = w0 * Math.pow(1 - k / n, 0.75) + 0.05, w2 = w0 * Math.pow(1 - (k + 1) / n, 0.75) + 0.05, za = z * (1 - k / n) + 0.02;
+      segs.push({ a: [...pts[k], za], b: [...pts[k + 1], za - 0.01], w, w2, d: 1 + gen });
+      if (gen < 2 && k > 1 && rand() < (gen ? 0.3 : 0.42)) root(pts[k], ang + (rand() < 0.5 ? -1 : 1) * (0.5 + rand() * 0.7), L * (0.35 + rand() * 0.3), w * 0.55, za - 0.02, gen + 1);
+      if (!gen && w > 0.3 && rand() < 0.22) leaves.push({ moss: true, p: [...pts[k], za + 0.06], L: 0.07 + rand() * 0.07, rel: true, ang: end, shade: rand(), seed: rand(), tp: 0 });
+    }
+    tips.push({ p: [...pts[n], 0], dir: [Math.cos(end), Math.sin(end), 0], d: 1, len: L });
+  };
+  const [m0, m1] = sp.mains, m = m0 + Math.floor(rand() * (m1 - m0 + 1)), a0 = rand() * Math.PI * 2;
+  for (let i = 0; i < m; i++) {
+    const a = a0 + (i / m) * Math.PI * 2 + (rand() - 0.5) * 0.5;
+    root([Math.cos(a) * 0.05, Math.sin(a) * 0.05], a, 0.65 + rand() * 0.4, 0.62 + rand() * 0.3, 0.16, 0);
+  }
+  // Souche noueuse : quelques bosses de bois au centre.
+  for (let k = 0; k < 5; k++) { const a = rand() * 6.28, d = rand() * 0.06; segs.push({ a: [0, 0, 0.18 + k * 0.01], b: [Math.cos(a) * d, Math.sin(a) * d, 0.19 + k * 0.01], w: 1.25 - k * 0.2, w2: 1.1 - k * 0.2, d: 0 }); }
+  for (let k = 0; k < 4; k++) { const a = rand() * 6.28; leaves.push({ moss: true, p: [Math.cos(a) * 0.08, Math.sin(a) * 0.08, 0.3], L: 0.1 + rand() * 0.08, rel: true, ang: a, shade: rand(), seed: rand(), tp: 0 }); }
+  return { segs, tips, leaves };
+}
+
+/** Lianes : des brins qui suivent la même courbe en se croisant, des vrilles, et des feuilles en cœur le long. */
+function growLiana(rand, sp) {
+  const segs = [], tips = [], leaves = [], N = 30, bend = (rand() - 0.5) * 1.1, wave = 0.12 + rand() * 0.12, ph = rand() * 6.28;
+  const spine = (t) => [-1 + 2 * t, bend * (4 * t * (1 - t) - 0.5) + wave * Math.sin(t * 7 + ph)];
+  const [s0, s1] = sp.strands, n = s0 + Math.floor(rand() * (s1 - s0 + 1));
+  const strand = (at, w0, z) => {
+    let prev = at(0);
+    for (let k = 1; k <= N; k++) {
+      const t = k / N, q = at(t), w = w0 * (1 - 0.45 * t), p = [prev, q];
+      segs.push({ a: [...p[0], z(t - 1 / N)], b: [...p[1], z(t)], w: w0 * (1 - 0.45 * (t - 1 / N)), w2: w, d: 1 });
+      if (rand() < 0.8) {
+        const ang = Math.atan2(q[1] - prev[1], q[0] - prev[0]) + (k % 2 ? 1 : -1) * (0.7 + rand() * 0.6);
+        leaves.push({ p: [...q, z(t) + 0.004], ang, L: (sp.leafM / CASE_M) * (0.6 + rand() * 0.8), W: 0.42, f: 0.8 + rand() * 0.3, shape: "glossy", off: 0.3, shade: rand(), seed: rand(), tp: 0 });
+      }
+      prev = q;
+    }
+    tips.push({ p: [...prev, 0], dir: [1, 0, 0], d: 1, len: 0 }, { p: [...at(0), 0], dir: [1, 0, 0], d: 1, len: 0 });
+  };
+  for (let i = 0; i < n; i++) {
+    const f = 5 + rand() * 6, p0 = rand() * 6.28, amp = 0.05 + rand() * 0.09, drift = (rand() - 0.5) * 0.3, zp = rand() * 6.28;
+    // Un brin passe tour à tour dessus et dessous les autres.
+    strand((t) => { const [x, y] = spine(t); return [x, y + amp * Math.sin(t * f + p0) + drift * (2 * t - 1) ** 2]; }, i ? 0.5 + rand() * 0.45 : 1.15, (t) => 0.3 + 0.1 * Math.sin(t * f * 1.3 + zp));
+  }
+  // Vrilles qui s'échappent sur les côtés.
+  for (let i = 0; i < 5; i++) {
+    const from = spine(0.12 + rand() * 0.76), { pts } = wander(rand, from, rand() * 6.28, 0.25 + rand() * 0.3, 8, 0.7);
+    for (let k = 0; k < 8; k++) segs.push({ a: [...pts[k], 0.25], b: [...pts[k + 1], 0.24], w: 0.36 * (1 - k / 9), w2: 0.36 * (1 - (k + 1) / 9), d: 2 });
+    leaves.push({ p: [...pts[8], 0.26], ang: rand() * 6.28, L: (sp.leafM / CASE_M) * 0.8, W: 0.42, f: 0.9, shape: "glossy", off: 0.1, shade: rand(), seed: rand(), tp: 0 });
+  }
+  return { segs, tips, leaves };
+}
+
+/** Tapis du sous-bois : de petites rosettes serrées, chacune d'une espèce (forme et teinte), les plus hautes au milieu. */
+function growCover(rand, sp) {
+  const segs = [], tips = [], leaves = [], placed = [], [p0, p1] = sp.plants, n = p0 + Math.floor(rand() * (p1 - p0 + 1));
+  for (let i = 0; i < n * 8 && placed.length < n; i++) {
+    const a = rand() * 6.28, d = Math.sqrt(rand()) * 0.84, x = Math.cos(a) * d, y = Math.sin(a) * d * 0.9;
+    if (placed.some((q) => Math.hypot(q[0] - x, q[1] - y) < 0.24)) continue;
+    placed.push([x, y]);
+    const kind = Math.floor(rand() * 5), pal = sp.pals[kind === 4 && rand() < 0.6 ? 0 : kind], shape = ["lance", "glossy", "beech", "fern", "heart"][Math.floor(rand() * 5)];
+    const [m, W, L] = { lance: [9, 0.17, 0.3], glossy: [7, 0.32, 0.25], beech: [9, 0.36, 0.2], fern: [10, 0.2, 0.33], heart: [6, 0.42, 0.22] }[shape], z = 0.05 + (1 - d) * 0.25 + rand() * 0.05, a1 = rand() * 6.28;
+    // Deux étages : les feuilles du bas, plus longues, puis celles du cœur.
+    for (const [ring, cnt, k] of [[0, m, 1], [1, Math.ceil(m * 0.6), 0.62]]) for (let j = 0; j < cnt; j++) {
+      const ang = a1 + ring * 0.4 + (j / cnt) * 6.283 + (rand() - 0.5) * 0.35;
+      leaves.push({ p: [x + Math.cos(ang) * 0.015, y + Math.sin(ang) * 0.015, z + ring * 0.02 + rand() * 0.008], ang, L: L * k * (0.8 + rand() * 0.4), rel: true, W, f: 0.75 + rand() * 0.3, shape, off: 0.05, pal, shade: ring ? 0.55 + rand() * 0.45 : rand() * 0.6, seed: rand(), tp: 0 });
+    }
+    if (rand() < 0.16) { const c = sp.flowers[Math.floor(rand() * sp.flowers.length)]; for (let j = 0; j < 3; j++) leaves.push({ daisy: true, p: [x + (rand() - 0.5) * 0.16, y + (rand() - 0.5) * 0.16, z + 0.05], L: 0.075 + rand() * 0.03, rel: true, ang: rand() * 6.28, color: c, color2: "#f2d25a", petals: 5, shade: rand(), seed: rand(), tp: 0 }); }
+  }
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.28; tips.push({ p: [Math.cos(a), Math.sin(a), 0], dir: [1, 0, 0], d: 1, len: 0 }); }
+  return { segs, tips, leaves };
+}
+
+/** Feuilles tombées, brindilles, petites fleurs isolées : à plat, sans se toucher. */
+function growFall(rand, sp) {
+  const segs = [], tips = [], leaves = [], [c0, c1] = sp.count, n = c0 + Math.floor(rand() * (c1 - c0 + 1)), spot = () => { const a = rand() * 6.28, d = Math.sqrt(rand()) * 0.95; return [Math.cos(a) * d, Math.sin(a) * d]; };
+  for (let i = 0; i < n; i++) leaves.push({ p: [...spot(), 0.004 + rand() * 0.004], ang: rand() * 6.28, L: 0.085 + rand() * 0.07, rel: true, W: 0.36, f: 0.6 + rand() * 0.4, shape: ["beech", "oak", "birch"][Math.floor(rand() * 3)], lobes: 4, off: 0.12, pal: sp.pals[Math.floor(rand() * sp.pals.length)], shade: rand(), seed: rand(), tp: 0 });
+  for (let i = 0; i < 3; i++) { const { pts } = wander(rand, spot(), rand() * 6.28, 0.3 + rand() * 0.35, 5, 0.5); for (let k = 0; k < 5; k++) segs.push({ a: [...pts[k], 0.012], b: [...pts[k + 1], 0.012], w: 0.9 - k * 0.13, w2: 0.77 - k * 0.13, d: 1 }); }
+  if (rand() < 0.6) { const [x, y] = spot(), c = sp.flowers[Math.floor(rand() * sp.flowers.length)]; for (let j = 0; j < 2 + rand() * 3; j++) leaves.push({ daisy: true, p: [x + (rand() - 0.5) * 0.16, y + (rand() - 0.5) * 0.16, 0.02], L: 0.07 + rand() * 0.04, rel: true, ang: rand() * 6.28, color: c, color2: "#f2d25a", petals: 5, shade: rand(), seed: rand(), tp: 0 }); }
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.28; tips.push({ p: [Math.cos(a), Math.sin(a), 0], dir: [1, 0, 0], d: 1, len: 0 }); }
   return { segs, tips, leaves };
 }
 
@@ -738,6 +865,8 @@ function growStones(rand, sp) {
     if (placed.some((q) => Math.hypot(q.x - x, q.y - y) < (q.r + r) * 0.75)) continue;
     placed.push({ x, y, r });
     leaves.push({ stone: true, snow: !!sp.snow, rel: true, p: [x, y, r * 0.5], L: r * 2, ang: rand() * Math.PI * 2, color: sp.colors[Math.floor(rand() * sp.colors.length)], shade: rand(), seed: rand(), tp: 0 });
+    // Mousse sur le dessus, et en bourrelet au pied.
+    if (sp.mossy) for (let k = 0; k < 3 + r * 6; k++) { const b = rand() * 6.28, e = r * (k % 2 ? 0.95 : rand() * 0.55); leaves.push({ moss: true, p: [x + Math.cos(b) * e, y + Math.sin(b) * e * 0.8, k % 2 ? 0.001 : r * 0.5 + 0.01], L: r * (0.4 + rand() * 0.4), rel: true, ang: b, shade: rand(), seed: rand(), tp: 0 }); }
     for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) tips.push({ p: [x + dx, y + dy, 0], dir: [1, 0, 0], d: 1, len: 0 });
   }
   return { segs: [], tips, leaves };
@@ -942,7 +1071,7 @@ export function leafShape(l, kind, N = 36) {
 export function skeleton(kind, seed, radius) {
   const sp = SPECIES[kind] ?? SPECIES.oak;
   const rand = mulberry32(seed >>> 0);
-  const grow = { conifer: growConifer, fern: growFern, stump: growStump, caps: growCaps, clump: growClump, lily: growLily, log: growLog, rosette: growRosette, stones: growStones }[sp.form] ?? growBroadleaf;
+  const grow = { conifer: growConifer, fern: growFern, stump: growStump, caps: growCaps, clump: growClump, lily: growLily, log: growLog, rosette: growRosette, stones: growStones, roots: growRoots, liana: growLiana, cover: growCover, fall: growFall }[sp.form] ?? growBroadleaf;
   const tree = fit(grow(rand, sp), radius);
   for (const g of tree.segs) if (g.w2 === undefined) g.w2 = g.w * 0.75;
   if (!tree.segs.length) tree.zmax = Math.max(0.05, ...(tree.leaves ?? []).map((l) => l.p[2]));
@@ -971,8 +1100,34 @@ export function buildTree(kind, seed, radius, { detail = 1, rotation = 0, cull =
     for (const q of tree.pieces ?? []) rot(q.at);
     for (const l of leaves) { rot(l.p); l.ang += r; }
   }
+  if (sp.form === "broad" && !sp.plates) domes(tree, leaves);
   const all = leaves.length;
   return { kind, sp, seed, tree, leaves: cull ? cullHidden(leaves) : leaves, all };
+}
+
+/** Direction de la lumière au sol : elle vient du haut à gauche. */
+const SUN = [-0.62, -0.78];
+/**
+ * Houppiers : le feuillage se lit en grosses touffes bombées, chacune claire côté soleil et sombre de
+ * l'autre côté. Chaque feuille reçoit sa place sur sa touffe (vol, de -1 à 1), et les touffes se
+ * recouvrent l'une l'autre d'un seul tenant.
+ */
+function domes(tree, leaves) {
+  const R = tree.R, gap = Math.max(0.24, 0.3 - R * 0.012) * R, tops = [];
+  for (const t of [...tree.tips].sort((a, b) => b.p[2] - a.p[2])) if (!tops.some((c) => Math.hypot(c[0] - t.p[0], c[1] - t.p[1]) < gap)) tops.push(t.p.slice());
+  if (!tops.length) return;
+  // Chaque touffe a sa hauteur propre, pour que les voisines se recouvrent franchement.
+  tops.forEach((c, i) => { c.z = c[2] + ((i * 0.618) % 1) * 0.12 * R; });
+  const r = gap * 0.8, zs = tree.zmax || 1;
+  for (const l of leaves) {
+    let best = null, bd = Infinity;
+    // La touffe la plus haute l'emporte un peu plus loin que ses voisines.
+    for (const c of tops) { const d = Math.hypot(l.p[0] - c[0], l.p[1] - c[1]) - (c[2] / zs) * gap * 0.25; if (d < bd) { bd = d; best = c; } }
+    const u = (l.p[0] - best[0]) / r, v = (l.p[1] - best[1]) / r, d = Math.hypot(u, v), whole = (l.p[0] * SUN[0] + l.p[1] * SUN[1]) / R;
+    // Bombé : clair autour du point tourné vers le soleil, sombre tout autour du bord.
+    l.vol = Math.max(-1, Math.min(1, 1 - Math.hypot(u - SUN[0] * 0.42, v - SUN[1] * 0.42) * 1.25 + whole * 0.4));
+    l.z = best.z + (l.p[2] - best[2]) * 0.25 + Math.sqrt(Math.max(0, 1 - d * d)) * 0.03 * R;
+  }
 }
 
 /**
@@ -1026,7 +1181,7 @@ function addLianas(tree, leaves, sp, rand) {
     }
     return best;
   };
-  const twigW = (0.035 / CASE_M) / (R * sp.trunkW), Lv = li.leafM / CASE_M;
+  const twigW = (0.07 / CASE_M) / (R * sp.trunkW), Lv = li.leafM / CASE_M;
   const vines = 1 + Math.floor(rand() * 3);
   for (let v = 0; v < vines; v++) {
     const a0 = rand() * Math.PI * 2;
@@ -1064,7 +1219,7 @@ export function cullHidden(leaves, layers = 2) {
   const cell = L * 0.3;
   const cover = new Map();
   const key = (x, y) => Math.floor(x / cell) * 73856093 ^ Math.floor(y / cell) * 19349663;
-  const order = leaves.map((l, i) => i).sort((a, b) => leaves[b].p[2] - leaves[a].p[2]);
+  const order = leaves.map((l, i) => i).sort((a, b) => (leaves[b].z ?? leaves[b].p[2]) - (leaves[a].z ?? leaves[a].p[2]));
   const keep = new Uint8Array(leaves.length);
   for (const i of order) {
     const l = leaves[i], ca = Math.cos(l.ang), sa = Math.sin(l.ang);

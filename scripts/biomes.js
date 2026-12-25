@@ -27,13 +27,17 @@ export const BIOMES = [
   {
     // Chênaie-hêtraie : 50 à 60 grands arbres par hectare qui ferment la voûte, des hêtres
     // jeunes à l'ombre, noisetiers et ronciers dans les trouées, fougères en nappes.
-    id: "broadleaf", soil: BIOME_SOILS.broadleaf, swatch: ["#7a5428", "#2f6a2c"],
+    id: "broadleaf", trail: true, soil: BIOME_SOILS.broadleaf, swatch: ["#7a5428", "#2f6a2c"],
     gaps: { perHa: 3, r: [3, 5], log: "log" },
     layers: [
       { kinds: [["oak", 0.45], ["beech", 0.4], ["birch", 0.15]], canopy: true, density: 0.02, size: [0.8, 1.25], spacing: 0.55 },
       { kinds: [["beech", 0.7], ["birch", 0.3]], canopy: true, density: 0.006, size: [0.35, 0.55], spacing: 0.55 },
       { kinds: [["bush", 1]], density: 0.04, size: [0.7, 1.3], spacing: 0.8, light: "sun", gap: true, clump: 0.6 },
-      { kinds: [["fern", 1]], density: 0.16, size: [0.7, 1.3], spacing: 0.75, light: "shade", clump: 0.85, clumpScale: 6 },
+      { kinds: [["roots", 1]], density: 0.006, size: [0.7, 1.2], spacing: 0.9 },
+      { kinds: [["mossrock", 1]], density: 0.014, size: [0.6, 1.4], spacing: 1.2, clump: 0.5 },
+      { kinds: [["undergrowth", 1]], density: 0.13, size: [0.7, 1.15], spacing: 0.6, clump: 0.8, clumpScale: 6 },
+      { kinds: [["leaffall", 1]], density: 0.05, size: [0.8, 1.2], spacing: 0.9 },
+      { kinds: [["fern", 1]], density: 0.2, size: [0.9, 1.7], spacing: 0.75, clump: 0.8, clumpScale: 5 },
       { kinds: [["mushrooms", 1]], density: 0.04, size: [0.8, 1.3], spacing: 1.5, light: "shade", clump: 0.7 },
       { kinds: [["stump", 1]], density: 0.004, size: [0.8, 1.2], spacing: 2 }
     ]
@@ -41,12 +45,15 @@ export const BIOMES = [
   {
     // Pessière-pinède : 200 à 300 résineux par hectare, myrtilles en nappes là où la lumière
     // passe, sol nu d'aiguilles sous les épicéas serrés.
-    id: "conifer", soil: BIOME_SOILS.conifer, swatch: ["#6e4a28", "#17442d"],
+    id: "conifer", trail: true, soil: BIOME_SOILS.conifer, swatch: ["#6e4a28", "#17442d"],
     gaps: { perHa: 2, r: [2.5, 4], log: "log" },
     layers: [
       { kinds: [["spruce", 0.6], ["pine", 0.4]], canopy: true, density: 0.08, size: [0.75, 1.3], spacing: 0.6 },
       { kinds: [["bilberry", 1]], density: 0.35, size: [0.7, 1.4], spacing: 0.6, light: "sun", gap: true, clump: 0.8, clumpScale: 4 },
-      { kinds: [["fern", 1]], density: 0.06, size: [0.7, 1.2], spacing: 0.8, light: "shade", clump: 0.8 },
+      { kinds: [["roots", 1]], density: 0.008, size: [0.6, 1.0], spacing: 0.9 },
+      { kinds: [["mossrock", 1]], density: 0.016, size: [0.6, 1.5], spacing: 1.2, clump: 0.5 },
+      { kinds: [["undergrowth", 1]], density: 0.05, size: [0.6, 1.0], spacing: 0.6, clump: 0.85, clumpScale: 5 },
+      { kinds: [["fern", 1]], density: 0.1, size: [0.8, 1.4], spacing: 0.8, light: "shade", clump: 0.8 },
       { kinds: [["mushrooms", 1]], density: 0.05, size: [0.8, 1.3], spacing: 1.5, light: "shade", clump: 0.7 },
       { kinds: [["stump", 1]], density: 0.008, size: [0.8, 1.2], spacing: 2 }
     ]
@@ -74,7 +81,7 @@ export const BIOMES = [
     // canopée (un sur trois porte des lianes) qui couvrent les trois quarts du sol, palmiers et
     // fougères arborescentes dessous ; bananiers, héliconias et hibiscus dans les trouées et en
     // lisière, aracées à l'ombre ; des chablis fréquents.
-    id: "jungle", soil: BIOME_SOILS.jungle, swatch: ["#4a2e18", "#1f6a2c"],
+    id: "jungle", trail: true, soil: BIOME_SOILS.jungle, swatch: ["#4a2e18", "#1f6a2c"],
     gaps: { perHa: 6, r: [3, 6], log: "log" },
     layers: [
       { kinds: [["kapok", 1]], canopy: true, density: 0.0005, size: [0.85, 1.15], spacing: 0.5 },
@@ -83,6 +90,11 @@ export const BIOMES = [
       { kinds: [["banana", 1]], density: 0.05, size: [0.7, 1.2], spacing: 0.6, light: "sun", gap: true, clump: 0.7 },
       { kinds: [["heliconia", 1]], density: 0.08, size: [0.7, 1.2], spacing: 0.6, light: "sun", gap: true, clump: 0.8 },
       { kinds: [["hibiscus", 1]], density: 0.015, size: [0.7, 1.2], spacing: 0.8, light: "sun", clump: 0.6 },
+      { kinds: [["roots", 1]], density: 0.012, size: [0.8, 1.5], spacing: 0.8 },
+      { kinds: [["mossrock", 1]], density: 0.012, size: [0.6, 1.4], spacing: 1.2, clump: 0.5 },
+      { kinds: [["undergrowth", 1]], density: 0.22, size: [0.8, 1.3], spacing: 0.55, clump: 0.6, clumpScale: 6 },
+      { kinds: [["liana", 1]], density: 0.03, size: [0.7, 1.4], spacing: 0.5, clump: 0.8, clumpScale: 6 },
+      { kinds: [["leaffall", 1]], density: 0.03, size: [0.8, 1.2], spacing: 0.9 },
       { kinds: [["monstera", 1]], density: 0.12, size: [0.7, 1.3], spacing: 0.7, light: "shade", clump: 0.8 },
       { kinds: [["fern", 1]], density: 0.1, size: [0.8, 1.4], spacing: 0.7, light: "shade", clump: 0.7 },
       { kinds: [["mushrooms", 1]], density: 0.01, size: [0.8, 1.3], spacing: 1.5, light: "shade" }
@@ -300,11 +312,41 @@ export function sowBiome(map, rings, biomeId, rand, { density = 1 } = {}) {
 /** Sols où rien ne pousse : eau, sols construits, plages et roche. */
 const BARE = ["water", "stone", "wood", "cobble", "sand", "rock", "cliff", "redcliff", "clifftop", "redclifftop"];
 
+/** Sentier de terre battue : les feuilles y tombent, les racines le traversent. */
+const isTrail = (q) => q.terrain === "dirt" && !q.edge && !q.planks && !q.b;
+/** Ce qui se pose sur un sentier sans le barrer. */
+const ON_TRAIL = ["leaffall", "roots"].map((k) => `${TREE_PREFIX}${k}`);
+
+/** Feuilles mortes et racines le long des sentiers d'une forêt, plus serrées vers les bords. */
+function dressTrails(map, rand, density) {
+  const area = biomeArea(map, { trails: true });
+  let n = 0;
+  for (const q of map.paths.filter(isTrail)) {
+    const pts = flattenNodes(q.nodes, q.closed, 0.05), reach = M.pathReach(q);
+    let next = rand() * 2;
+    for (let i = 1, run = 0; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i], L = Math.hypot(bx - ax, by - ay);
+      while (L && next < run + L) {
+        const t = (next - run) / L, side = rand() < 0.5 ? -1 : 1, root = rand() < 0.1, off = side * reach * (root ? 1 : 0.35 + rand() * 0.65);
+        const x = ax + (bx - ax) * t - ((by - ay) / L) * off, y = ay + (by - ay) * t + ((bx - ax) / L) * off;
+        next += (0.8 + rand() * 1.4) / Math.max(0.2, density);
+        if (!poly.pointInRings(area, x, y)) continue;
+        // Mêmes graines que les autres petites plantes : les dessins servent plusieurs fois.
+        const p = M.addProp(map, `${TREE_PREFIX}${root ? "roots" : "leaffall"}`, x, y, Math.round(rand() * 360), root ? 0.6 : 0.8 + Math.floor(rand() * 4) * (0.4 / 3), SMALL_SEEDS + Math.floor(rand() * SMALL_VARIANTS));
+        if (p) { p.b = 1; n++; }
+      }
+      run += L;
+    }
+  }
+  return n;
+}
+
 /** Là où le biome de la carte peut semer : toute la carte, moins l'eau, les pièces, les chemins, les murs et les sols nus. */
-export function biomeArea(map) {
+export function biomeArea(map, { trails = false } = {}) {
   let blocked = [...waterRings(map), ...map.rooms, ...M.wallBarrier(map, 0.3)];
   for (const t of BARE) blocked.push(...(map.terrains[t] ?? []));
   for (const q of map.paths ?? []) {
+    if (trails && isTrail(q)) continue;
     const pts = flattenNodes(q.nodes, q.closed, 0.05);
     blocked.push(...poly.strokeRings(q.closed ? [...pts, pts[0]] : pts, M.pathReach(q) + (q.planks ? 0.7 : 0.1)));
   }
@@ -332,12 +374,13 @@ export function pruneBiome(map, before = null) {
   }
   const n = map.props.length;
   // Plantes d'eau semées (nénuphars) : gardées sur l'eau, retirées ailleurs.
-  let water = null;
+  let water = null, trails = null;
   map.props = map.props.filter((p) => {
     if (!p.b) return !drowned?.has(p);
     // Objets de guerre posés par le biome (échelles, cratères…) : ils ne poussent pas, ils restent.
     if (!TREE_BY_TYPE.has(p.type)) return true;
     if (TREE_BY_TYPE.get(p.type)?.water) return poly.pointInRings(water ??= waterRings(map), p.x, p.y);
+    if (ON_TRAIL.includes(p.type)) return poly.pointInRings(trails ??= biomeArea(map, { trails: true }), p.x, p.y);
     return poly.pointInRings(area, p.x, p.y);
   });
   return n - map.props.length;
@@ -371,6 +414,7 @@ export function applyBiome(map, biomeId, rand, { density = 1, war = null } = {})
   addPuddles(map, area, biome, rand, density);
   if (biome.puddles) area = biomeArea(map);
   let count = sowLayers(map, area, biome, rand, density, true, null);
+  if (biome.trail) count += dressTrails(map, rand, density);
   count -= clearCliffFaces(map, map.cliffs);
   if (!fight) return count;
   // Les tranchées coupent les chemins du biome (parcelles) ; ceux tracés à la main les arrêtent.
@@ -693,7 +737,13 @@ function sowLayers(map, rings, biome, rand, density, mark, scope) {
   const isCanopy = (l) => l.canopy || (!biome.layers.some((m) => m.canopy) && l === biome.layers.at(-1));
   const trees = biome.layers.filter(isCanopy).sort((p, q) => maxW(q) - maxW(p));
   const rest = biome.layers.filter((l) => !isCanopy(l));
-  for (const layer of trees) placed += sowLayer(map, zoned(layer), biome, layer, rand, density, mark, gaps.length ? (x, y) => !inGap(x, y) : null, null, true);
+  // En forêt, les grands troncs s'écartent des sentiers : le passage reste visible entre les couronnes.
+  let wood = rings;
+  if (biome.trail) {
+    const lanes = (map.paths ?? []).filter(isTrail).flatMap((q) => poly.strokeRings(flattenNodes(q.nodes, q.closed, 0.05), M.pathReach(q) + 1.6));
+    if (lanes.length) wood = poly.difference(rings, poly.union([], lanes));
+  }
+  for (const layer of trees) placed += sowLayer(map, layer.zone ? zoned(layer) : wood, biome, layer, rand, density, mark, gaps.length ? (x, y) => !inGap(x, y) : null, null, true);
   // 3. Lumière au sol.
   const light = lightMap(map, b);
   // 4. Le reste.

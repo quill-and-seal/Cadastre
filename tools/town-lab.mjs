@@ -3,6 +3,7 @@
  * herbe et ses arbres, comme à l'export.
  *   node tools/town-lab.mjs <dossier> '<json>'
  * json : { kind, seed, state, enclosure, biome, ppc, view: [x, y, w, h] | "tout", w, h, at: [x, y], port (cadrer le quai), name, roofs }
+ * kind « biome » avec biome, mw, mh (taille de la carte) et path : une étendue sauvage et son sentier.
  * Une liste de json rend plusieurs images. PLAYWRIGHT_FROM : où trouver playwright.
  */
 import { createServer } from "node:http";
@@ -34,7 +35,16 @@ for (const job of [JSON.parse(arg)].flat()) {
     const { grassZone, normalizeWind } = await I("wind.js"), { bladeField } = await I("grass.js"), { paintStillGrass } = await I("grass-gl.js");
     const { waterFlag, buildField, normalizeWater } = await I("water.js"), { paintStillWater } = await I("water-gl.js");
     const map = M.createMap({ name: "Banc", width: 40, height: 40 });
-    const res = generateSettlement(map, mulberry32(o.seed ?? 1), { kind: "village", ...o, size: o.size ?? 1 });
+    // kind « biome » : une étendue sauvage, traversée par un sentier.
+    const wild = () => {
+      const rand = mulberry32(o.seed ?? 1), W = o.mw ?? 40, H = o.mh ?? 40;
+      M.resizeMap(map, W, H);
+      if (o.path !== false) M.addPath(map, [0, 0.25, 0.5, 0.75, 1].map((t, k) => ({ x: W * (0.5 + 0.06 * Math.sin(k * 2.1)), y: H * t })), { width: 2.4, terrain: "dirt" });
+      applyBiome(map, o.biome, rand, { density: o.density ?? 1 });
+      return { houses: 0 };
+    };
+    const { applyBiome } = await I("biomes.js");
+    const res = o.kind === "biome" ? wild() : generateSettlement(map, mulberry32(o.seed ?? 1), { kind: "village", ...o, size: o.size ?? 1 });
     const t1 = ms(), ppc = o.ppc ?? 60, full = M.normalizeMap(JSON.parse(JSON.stringify(map)));
     if (o.port && map.finish?.coping) { const g = map.finish.coping[0].guide[1]; res.centre = g; }
     const vw = Math.min(map.width, o.w ?? 30), vh = Math.min(map.height, o.h ?? 20), at = o.at ?? (res.centre ? res.centre : [map.width / 2, map.height / 2]);

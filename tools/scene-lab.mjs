@@ -43,13 +43,23 @@ await page.evaluate(async (o) => {
   });
   const I = (p) => import(`/scripts/${p}`), { mulberry32 } = await I("catalog.js"), M = await I("model.js"), { generateSettlement } = await I("town.js"), { exportMap } = await I("export.js");
   const { registerRoofs } = await I("roof-layer.js");
-  const map = M.createMap({ name: "Banc", width: 40, height: 40 }), res = generateSettlement(map, mulberry32(o.seed ?? 1), { kind: "village", size: 1, ...o });
+  const map = M.createMap({ name: "Banc", width: 40, height: 40 });
+  // kind « biome » : une étendue sauvage et son sentier ; seul l'export est mesuré.
+  const wild = async () => {
+    const rand = mulberry32(o.seed ?? 1), W = o.mw ?? 40, H = o.mh ?? 40;
+    M.resizeMap(map, W, H);
+    M.addPath(map, [0, 0.5, 1].map((t, k) => ({ x: W * (0.5 + 0.06 * Math.sin(k * 2.1)), y: H * t })), { width: 2.4, terrain: "dirt" });
+    (await I("biomes.js")).applyBiome(map, o.biome, rand);
+    return { houses: 0 };
+  };
+  const res = o.kind === "biome" ? await wild() : generateSettlement(map, mulberry32(o.seed ?? 1), { kind: "village", size: 1, ...o });
   if (o.grid) map.gridSize = o.grid;
   let t = performance.now();
   await exportMap(map);
   const first = Math.round(performance.now() - t), count = Object.keys(emitters).length;
   if (o.again) await exportMap(map, { scene });
   console.log(`export ${map.width}×${map.height}, ${res.houses} maisons : ${first} ms`);
+  if (o.kind === "biome") return console.log(`${flags.trees?.items.length} plantes, ${flags.trees?.models.length} dessins, ${flags.trees?.pages.length} page(s) à ${flags.trees?.ppc} px/case ; ${Object.keys(flags).join(", ")}`);
   console.log(`toits ${flags.roofs?.items.length} sur ${flags.roofs?.pages.length} page(s) à ${flags.roofs?.ppc} px/case, drapeau ${Math.round(JSON.stringify(flags.roofs ?? "").length / 1000)} ko ; émetteurs ${count}, puis ${Object.keys(emitters).length} au réexport (${Object.values(emitters).filter((e) => e.preset === "bonfire").length} feux) ; murs bas ${scene.walls.filter((w) => w.sight === 0).length}`);
 
   // La scène, telle que Foundry la montre : fond, jeton, toits.
@@ -76,7 +86,7 @@ await page.evaluate(async (o) => {
   Hooks.callAll("canvasReady");
   globalThis.report = () => console.log(`toits visibles ${primary.children.at(-1).children.filter((s) => s.alpha > 0).length}, contours ajoutés à la vue ${sight.children[0]?.geometry.graphicsData.length}`);
 }, o);
-for (const [inside, name] of [[false, "dehors"], [true, "dedans"]]) {
+for (const [inside, name] of o.kind === "biome" ? [] : [[false, "dehors"], [true, "dedans"]]) {
   await page.evaluate((v) => globalThis.move(v), inside);
   await page.waitForTimeout(2500);
   await page.evaluate(() => globalThis.report());
