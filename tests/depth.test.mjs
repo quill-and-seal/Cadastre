@@ -4,7 +4,9 @@ import { createMap, addProp, addPath, addWall } from "../scripts/model.js";
 import { applyBiome } from "../scripts/biomes.js";
 import { mulberry32, PROPS } from "../scripts/catalog.js";
 import { depthShapes, stampSVG, pathPoints, matrixOf } from "../scripts/depth-svg.js";
-import { MAT, buildRelief, coarsen, fineFactor, emptyRelief, raiseWall, heightAt, matAt, grainOf, maskOf, detailPixels, reliefPixels, reliefFromPixels } from "../scripts/relief.js";
+import { MAT, buildRelief, coarsen, fineFactor, emptyRelief, raiseWall, heightAt, matAt, grainOf, maskOf, detailPixels, reliefPixels, reliefFromPixels, shadePixels } from "../scripts/relief.js";
+import { MAX_HEIGHT, MAX_DEPTH } from "../scripts/height-export.js";
+import { renderSVG } from "../scripts/render.js";
 import { Liquid, STEP, eventMarks, MARK } from "../scripts/liquid.js";
 import { Ground } from "../scripts/mud.js";
 
@@ -132,4 +134,30 @@ test("carte de guerre et canyon : relief fin sans valeur folle", () => {
     const rl = buildRelief(map, { detail: 2 });
     assert.ok(rl.h.every((v) => v > -3 && v < 4));
   }
+});
+
+test("ombres : hauteurs et creux lus par la carte graphique, sans arbres ni fond de l'eau", () => {
+  const map = createMap({ width: 24, height: 24 });
+  map.terrains.water = [[0, 0, 24, 0, 24, 6, 0, 6]];
+  map.rooms = [[16, 8, 22, 8, 22, 12, 16, 12]];
+  addPath(map, [{ x: 0, y: 18 }, { x: 24, y: 18 }], { width: 2.6, style: "trench" });
+  addProp(map, "tree-oak", 6, 10, 0, 1, 1);
+  addProp(map, "crate", 12, 10, 0, 1, 1);
+  const rl = buildRelief(map, { detail: 2, shade: true }), { px, top, span } = shadePixels(rl, map.rooms);
+  const at = (x, y) => { const i = (Math.floor(y * rl.R) * rl.W + Math.floor(x * rl.R)) * 4; return { h: (px[i] / 255) * MAX_HEIGHT - (px[i + 2] / 255) * MAX_DEPTH, room: px[i + 1] === 255 }; };
+  near(at(12.1, 9.85).h, 0.45, 0.06);
+  assert.ok(at(5, 18).h < -1, "fond de la tranchée");
+  assert.ok(at(12, 2).h > -0.15, "l'eau compte à sa surface");
+  near(at(6, 10).h, 0, 0.02);
+  assert.ok(at(18, 10).room && !at(12, 10).room);
+  assert.ok(top < 1 && span > top + 1);
+});
+
+test("ombres peintes : dans l'éditeur, retirées de l'image quand la scène pose les siennes", () => {
+  const map = createMap({ width: 24, height: 24 });
+  applyBiome(map, "plains", mulberry32(5), { war: { layout: "front" } });
+  const full = renderSVG(map), bare = renderSVG(map, { cast: false });
+  assert.ok(full.includes("data-cast") && !bare.includes("data-cast"));
+  const count = (s) => s.split("<path ").length;
+  assert.equal(count(full) - count(bare), full.split("data-cast").length - 1);
 });

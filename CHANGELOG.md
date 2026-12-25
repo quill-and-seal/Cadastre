@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.34
+
+- **Les ombres du soleil suivent le relief.** Bords des tranchées, sacs de sable, talus, cratères, falaises et murs de ruine projettent une ombre qui tourne et s'allonge avec l'heure du soleil, jusqu'au fond des creux. Les pentes qui tournent le dos au soleil s'assombrissent.
+- L'ombre peinte d'avance dans l'image (toujours au nord-ouest) disparaît des scènes ; l'éditeur la garde.
+- Réexporte tes cartes pour l'avoir. Une scène déjà exportée garde ses ombres d'avant.
+
 ## 0.2.33
 
 - **Carte de profondeur ultra détaillée**, jusqu'à 48 points par case au lieu de 12. Chaque élément dessiné y a sa vraie hauteur, au trait près : sacs de sable, planches et caillebotis, parois et poteaux, rondins, meubles, char, autel, gravats, mottes, murs de ruine pierre par pierre. Aussi : joints des pavés et des dalles, grain des sols peints, strates et fissures des falaises, galets des rivières, troncs, racines, rochers. Les objets de la bibliothèque prennent la forme de leur image. Réexporte tes cartes pour l'avoir.

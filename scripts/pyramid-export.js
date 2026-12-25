@@ -167,7 +167,7 @@ export async function exportPyramid({ map, ppc, preview, previewScale, render, k
 /** Finesse de l'empreinte (pixels par case) : assez pour voir un caillou bouger. */
 export const PRINT_PPC = 16;
 /** Change quand le rendu des tuiles change : toutes les tuiles sont alors refaites. */
-export const TILES_VERSION = 1;
+export const TILES_VERSION = 2;
 
 /**
  * Empreinte d'un rendu de la carte entière à PRINT_PPC : un nombre par case, calculé sur ses

@@ -50,6 +50,7 @@ Un seul modèle de carte vectoriel pour toutes les échelles : monde, région, v
 - 0.1.38 : ombre portée par chaque branche, qui bouge avec elle.
 - 0.2.32 : relief de la carte, liquides qui le suivent, eau troublée, sang des jetons.
 - 0.2.33 : relief fin de chaque élément dessiné, boue, ornières, sillon d'un corps traîné.
+- 0.2.34 : les ombres du soleil suivent le relief (tranchées, sacs, talus, cratères, falaises).
 - 0.2.0 : biome Marais (chenaux, plantes d'eau, bois mort, ponts de planches, lucioles), plantes écartées par les jetons.
 - 0.2.1 : courants calculés comme un fluide, courants du marais.
 - 0.2.4 : synchronisation entre mondes par un dépôt GitHub ou son propre serveur (atlas fusionné case par case, cartes).

@@ -19,8 +19,8 @@ import { isEmpty } from "./model.js";
 import { fireflySpots } from "./biomes.js";
 import { TREE_BY_TYPE } from "./trees.js";
 import { packTrees, TREE_PAGE, treePpc } from "./tree-pack.js";
-import { buildRelief, reliefPixels, fineFactor, grainOf, maskOf, GRAIN } from "./relief.js";
-import { heightSVG, HEIGHT_PPC, MAX_HEIGHT } from "./height-export.js";
+import { buildRelief, reliefPixels, shadePixels, fineFactor, grainOf, maskOf, GRAIN } from "./relief.js";
+import { MAX_HEIGHT, MAX_DEPTH } from "./height-export.js";
 import { makeCanvas } from "./tree-paint.js";
 import { TERRAINS, BIOME_SOILS } from "./catalog.js";
 import { churnSoil } from "./trench.js";
@@ -327,15 +327,28 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
   await Promise.all(grounds.map((g) => loadGroundTile(g)));
   // Arbres générés et leurs ombres : dans la scène, hors de l'image de fond.
   const trees = region ? { items: [] } : await exportTrees(map);
+  // Ombres : la carte des hauteurs d'où la scène les tire selon l'heure du soleil (shade-layer.js).
+  // Avant l'image : si elle manque, l'image garde ses ombres peintes.
+  let shadeFlag = null, sources = {};
+  if (!region) try {
+    sources = await reliefSources(map, resolve);
+    const rl = buildRelief(map, { detail: Math.min(2, fineFactor(map.width, map.height)), masks: sources.masks, shade: true });
+    const { px, top, span } = shadePixels(rl, map.rooms);
+    // La grille déborde un peu de la carte : c'est son étendue à elle qui compte (W / R).
+    shadeFlag = { v: 2, src: await uploadPixels(px, rl, map.name, "-hauteurs"), width: rl.W / rl.R, height: rl.H / rl.R, maxHeight: MAX_HEIGHT, maxDepth: MAX_DEPTH, top, span };
+  } catch (error) {
+    log("Ombres du relief non exportées", error);
+  }
+  const cast = !shadeFlag;
   // Sol, puis eau et herbe figées, puis chemins, objets et murs par-dessus. « view » : portion de
   // la carte (en cases) pour le fond découpé en tuiles, rendue à « s » pixels par case.
   const layersAt = (s, view = null, groundPpc = undefined) => {
     const ox = view ? view[0] * s : 0, oy = view ? view[1] * s : 0;
     return [
-      renderSVG(map, { scale: s, resolve, part: "ground", view, groundPpc }),
+      renderSVG(map, { scale: s, resolve, part: "ground", view, groundPpc, cast }),
       (ctx) => { if (waterField) paintStillWater(ctx, waterField, normalizeWater(water.water), s, { ox, oy }); },
       (ctx) => { if (field) (legacy ? paintStillGrassLegacy : paintStillGrass)(ctx, field, grassWind, s, { ox, oy }); },
-      renderSVG(map, { scale: s, resolve, part: "top", treeArt: () => "", view, groundPpc }),
+      renderSVG(map, { scale: s, resolve, part: "top", treeArt: () => "", view, groundPpc, cast }),
       (ctx) => { if (region) paintRegionTrees(ctx, map, s, { ox, oy }); }
     ];
   };
@@ -413,30 +426,11 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
   }
   preview.width = preview.height = 0;
   const treeFlag = trees.items.length ? await uploadTrees(map, trees) : null;
-  // Objets et murs : carte des hauteurs, d'où la scène tire leurs ombres selon l'heure du soleil.
-  let shadeFlag = null;
-  if (!region) try {
-    const ppc = Math.min(HEIGHT_PPC, 4096 / Math.max(map.width, map.height));
-    const svg = heightSVG(map, resolve, ppc);
-    if (svg) {
-      const c = await rasterizeCanvas([svg]);
-      const blob = await new Promise((done) => c.toBlob(done, "image/png"));
-      c.width = c.height = 0;
-      shadeFlag = { v: 1, src: await uploadImage(blob, "png", map.name, "-hauteurs"), width: map.width, height: map.height, maxHeight: MAX_HEIGHT };
-    }
-  } catch (error) {
-    log("Ombres des objets et des murs non exportées", error);
-  }
-
   // Relief : la carte de profondeur sur laquelle coulent les liquides (liquid-layer.js).
   let reliefFlag = null;
   if (!region) try {
-    const F = fineFactor(map.width, map.height), rl = buildRelief(map, { detail: F, ...(await reliefSources(map, resolve)) }), c = document.createElement("canvas");
-    c.width = rl.W; c.height = rl.H;
-    c.getContext("2d").putImageData(new ImageData(reliefPixels(rl), rl.W, rl.H), 0, 0);
-    const blob = await new Promise((done) => c.toBlob(done, "image/png"));
-    c.width = c.height = 0;
-    reliefFlag = { v: 2, F, src: await uploadImage(blob, "png", map.name, "-relief"), W: rl.W, H: rl.H, width: map.width, height: map.height };
+    const F = fineFactor(map.width, map.height), rl = buildRelief(map, { detail: F, ...sources });
+    reliefFlag = { v: 2, F, src: await uploadPixels(reliefPixels(rl), rl, map.name, "-relief"), W: rl.W, H: rl.H, width: map.width, height: map.height };
   } catch (error) {
     log("Relief non exporté", error);
   }
@@ -501,6 +495,16 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
   else if (scene.getFlag(MODULE_ID, "fireflies")) await scene.unsetFlag(MODULE_ID, "fireflies");
   await refreshThumbnail(scene);
   return { scene, created, reduced, missing };
+}
+
+/** Envoie une carte du relief (pixels calculés) en PNG, sans perte. */
+async function uploadPixels(px, { W, H }, name, suffix) {
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  c.getContext("2d").putImageData(new ImageData(px, W, H), 0, 0);
+  const blob = await new Promise((done) => c.toBlob(done, "image/png"));
+  c.width = c.height = 0;
+  return uploadImage(blob, "png", name, suffix);
 }
 
 /** Pixels d'une image, réduite à n × n. null : illisible. */

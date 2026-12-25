@@ -13,6 +13,7 @@
  * l'écran, y vers le bas ; -1 : à gauche), rock ("grey" | "red"), wall (un mur Foundry au pied), seed, b ? }]
  */
 
+import { CAST } from "./depth.js";
 import { mulberry32 } from "./catalog.js";
 
 /** Teintes des strates (du haut vers le bas, en boucle). */
@@ -144,7 +145,7 @@ export function cliffSVG(cliff, bounds) {
   for (const [grow, op] of [[1, 0.22], [1.25, 0.06], [1.5, 0.05]]) {
     const outer = foot.map(([x, y], i) => [x - n[i][0] * shadow[i] * grow, y - n[i][1] * shadow[i] * grow]);
     const d = runs.map(([a, b]) => pathOf([...foot.slice(a, b + 1), ...outer.slice(a, b + 1).reverse()])).join("");
-    out += `<path d="${d}" fill="rgb(30,12,40)" fill-opacity="${op}"/>`;
+    out += `<path ${CAST} d="${d}" fill="rgb(30,12,40)" fill-opacity="${op}"/>`;
   }
   // Strates, par tronçons : chacun a la lumière de son orientation.
   for (let i0 = 0; i0 < N - 1; i0 += CHUNK) {
