@@ -6,8 +6,9 @@
  */
 import * as M from "./model.js";
 import { PROP_BY_ID } from "./catalog.js";
+import { ruinTown } from "./town-ruin.js";
 
-export const TOWN_STATES = ["intact", "attacked"];
+export const TOWN_STATES = ["intact", "attacked", "ruin"];
 const DEG = 180 / Math.PI;
 const pick = (list, rand) => list[Math.floor(rand() * list.length)];
 
@@ -47,10 +48,10 @@ function discsOf(def, x, y, a, k = 1) {
  * @param {object} map
  * @param {() => number} rand
  * @param {{houses:{pts:number[][], face:number, door:number[]|null, role:string, wall:object}[], lines:{pts:number[][], width:number, lane?:boolean}[],
- *   place?:{x:number, y:number, r:number}|null, stalls?:number, gates?:number[][], gardens?:number[][][], urban?:boolean, attacked?:boolean, inside?:(x:number, y:number)=>boolean}} o
+ *   place?:{x:number, y:number, r:number}|null, stalls?:number, gates?:number[][], gardens?:number[][][], urban?:boolean, attacked?:boolean, ruin?:boolean, biome?:string|null, inside?:(x:number, y:number)=>boolean}} o
  *   face : côté de la façade (indice du premier point) ; urban : rues pavées, lanternes, bacs de pierre
  */
-export function dressTown(map, rand, { houses, lines, place = null, stalls = 0, gates = [], gardens = [], urban = false, attacked = false, inside = () => true }) {
+export function dressTown(map, rand, { houses, lines, place = null, stalls = 0, gates = [], gardens = [], urban = false, attacked = false, ruin = false, biome = "plains", inside = () => true }) {
   const G = ground(map, houses, lines), added = [];
   const put = (type, x, y, a, { k = 1, force = false, road = -0.15, s = Math.floor(rand() * 997) } = {}) => {
     const discs = discsOf(PROP_BY_ID.get(type), x, y, a, k);
@@ -122,6 +123,7 @@ export function dressTown(map, rand, { houses, lines, place = null, stalls = 0, 
     for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t; if (G.road(x, y) > 0.2) put("vfence", x, y, Math.atan2(y1 - y0, x1 - x0) * DEG, { k: l / n / 2, force: true }); }
   });
 
+  if (ruin) ruinTown(map, rand, { houses, lines, place, added, inside, polyDist, road: G.road, biome });
   if (attacked) assault(map, rand, { houses, lines, place, gates, added, inside, put, G });
 }
 

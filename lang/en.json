@@ -101,7 +101,8 @@
       "DoorWidth": "Width (cells)",
       "DoorKinds": {
         "door": "Door",
-        "secret": "Secret"
+        "secret": "Secret",
+        "breach": "Breach"
       },
       "Props": "Object",
       "Angle": "Angle (°)",
@@ -135,7 +136,8 @@
       "Damages": {
         "0": "Intact",
         "1": "Damaged",
-        "2": "Burning"
+        "2": "Burning",
+        "3": "Collapsed, overgrown"
       },
       "Chimney": "Smoking chimney",
       "WallClosed": "Closed wall (loop)",
@@ -848,7 +850,8 @@
       "State": "State",
       "States": {
         "intact": "Intact",
-        "attacked": "Attacked"
+        "attacked": "Attacked",
+        "ruin": "Ruin"
       },
       "Harbor": "By the water (quay, piers)",
       "Roofs": "Roofs on the houses",

@@ -101,7 +101,8 @@
       "DoorWidth": "Largeur (cases)",
       "DoorKinds": {
         "door": "Porte",
-        "secret": "Secrète"
+        "secret": "Secrète",
+        "breach": "Brèche"
       },
       "Props": "Objet",
       "Angle": "Angle (°)",
@@ -135,7 +136,8 @@
       "Damages": {
         "0": "Intact",
         "1": "Abîmé",
-        "2": "En feu"
+        "2": "En feu",
+        "3": "Effondré, envahi"
       },
       "Chimney": "Cheminée qui fume",
       "WallClosed": "Mur fermé (boucle)",
@@ -848,7 +850,8 @@
       "State": "État",
       "States": {
         "intact": "Intacte",
-        "attacked": "Attaquée"
+        "attacked": "Attaquée",
+        "ruin": "Ruine"
       },
       "Harbor": "Au bord de l'eau (quai, pontons)",
       "Roofs": "Toits sur les maisons",

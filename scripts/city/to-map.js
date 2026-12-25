@@ -23,7 +23,7 @@ const STONE_WARDS = new Set(["cathedral", "castle", "administration", "patriciat
  * Remplace le contenu de la carte (déjà vidée) par une ville.
  * @param {object} map
  * @param {number} seed
- * @param {{patches?:number, walls?:boolean, palisade?:boolean, citadel?:boolean, plaza?:boolean, biome?:string|null, material?:string, grow?:boolean, roofs?:boolean, attacked?:boolean}} o
+ * @param {{patches?:number, walls?:boolean, palisade?:boolean, citadel?:boolean, plaza?:boolean, biome?:string|null, material?:string, grow?:boolean, roofs?:boolean, attacked?:boolean, ruin?:boolean}} o
  * @returns {{houses:number, specials:string[], gates:number, width:number, height:number}}
  */
 export function cityToMap(map, seed, o = {}) {
@@ -46,7 +46,7 @@ export function cityToMap(map, seed, o = {}) {
   for (const p of model.patches) {
     const k = p.ward?.kind;
     if (k === "park") ground.grass.push(ring(p.shape));
-    else if (k === "farm") ground[rng.bool(0.6) ? "wheat" : "grass"].push(ring(G.shrinkEq(p.shape, 1.5)));
+    else if (k === "farm") ground[rng.bool(0.6) && !o.ruin ? "wheat" : "grass"].push(ring(G.shrinkEq(p.shape, 1.5)));
     else if (p.withinCity) ground[model.wall && p.withinWalls ? "cobble" : "dirt"].push(ring(p.shape));
   }
   for (const [soil, rings] of Object.entries(ground)) if (rings.length) M.paintArea(map, poly.union([], rings), soil);
@@ -112,7 +112,7 @@ export function cityToMap(map, seed, o = {}) {
 
   // Marché, objets de rue, lanternes, et l'attaque s'il y en a une.
   dressTown(map, () => rng.float(), {
-    houses: homes, lines, gates: doors, urban: !!model.wall, attacked: !!o.attacked, place, stalls: place ? Math.round(5 + rng.float() * 5) : 0,
+    houses: homes, lines, gates: doors, urban: !!model.wall, attacked: !!o.attacked, ruin: !!o.ruin, biome: o.biome, place, stalls: place ? Math.round(5 + rng.float() * 5) : 0,
     inside: (x, y) => poly.pointInRings(cityZone, x, y)
   });
 

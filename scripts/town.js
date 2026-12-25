@@ -217,7 +217,7 @@ const ovalDist = (ov, x, y) => {
  * Remplace le contenu de la carte par une agglomération.
  * @param {object} map
  * @param {() => number} rand
- * @param {{kind?:string, size?:number, roads?:number, enclosure?:string, material?:string, furnish?:boolean, biome?:string|null, fields?:boolean, grow?:boolean, roofs?:boolean, state?:"intact"|"attacked", harbor?:boolean}} [o]
+ * @param {{kind?:string, size?:number, roads?:number, enclosure?:string, material?:string, furnish?:boolean, biome?:string|null, fields?:boolean, grow?:boolean, roofs?:boolean, state?:"intact"|"attacked"|"ruin", harbor?:boolean}} [o]
  *   harbor : un côté de la carte au bord de l'eau, avec quai et pontons
  *   roofs : toits posés sur les maisons ; state : intacte ou attaquée (toits en feu, impacts, sang)
  *   size : multiplicateur du nombre de maisons (0,5 à 1,5) ; grow : agrandit la carte à la taille voulue
@@ -226,7 +226,7 @@ const ovalDist = (ov, x, y) => {
 export function generateSettlement(map, rand, o = {}) {
   const out = settle(map, rand, o);
   // Bord de l'eau en dernier : il recouvre champs et biome, et coupe les routes qui y descendent.
-  const harbor = !!o.harbor && addHarbor(map, rand, { centre: out.centre, attacked: o.state === "attacked" });
+  const harbor = !!o.harbor && addHarbor(map, rand, { centre: out.centre, attacked: o.state === "attacked", ruin: o.state === "ruin" });
   return { ...out, harbor, width: map.width, height: map.height };
 }
 
@@ -237,7 +237,7 @@ function settle(map, rand, o) {
     const size = Math.min(1.5, Math.max(0.5, Number(o.size) || 1));
     return cityToMap(map, 1 + Math.floor(rand() * 2147483000), {
       patches: Math.round(15 * size), walls: o.enclosure ? o.enclosure !== "none" : undefined, palisade: o.enclosure === "palisade",
-      biome: o.biome === null || o.biome === "" ? null : TOWN_BIOMES.includes(o.biome) ? o.biome : "plains", material: o.material, grow: o.grow, density: o.density, roofs: o.roofs, attacked: o.state === "attacked"
+      biome: o.biome === null || o.biome === "" ? null : TOWN_BIOMES.includes(o.biome) ? o.biome : "plains", material: o.material, grow: o.grow, density: o.density, roofs: o.roofs, attacked: o.state === "attacked", ruin: o.state === "ruin"
     });
   }
   const kind = KINDS[o.kind] ? o.kind : "village", K = KINDS[kind];
@@ -246,7 +246,7 @@ function settle(map, rand, o) {
   const enclosure = ENCLOSURES.includes(o.enclosure) ? o.enclosure : (K.enclosure ?? "none");
   const nRoads = Math.min(4, Math.max(1, Math.round(o.roads ?? K.roads)));
   const target = Math.round(range(rand, K.houses) * size);
-  const attacked = TOWN_STATES.includes(o.state) && o.state === "attacked", homes = [];
+  const attacked = TOWN_STATES.includes(o.state) && o.state === "attacked", ruin = o.state === "ruin", homes = [];
   const raise = (f, role, floor, doorW) => { const h = building(map, f, role, floor, doorW, rand, o.furnish !== false); if (o.roofs !== false) Object.assign(h.wall, roofFor(role, floor, kind, rand)); homes.push(h); };
   clearMap(map);
 
@@ -424,7 +424,7 @@ function settle(map, rand, o) {
 
   // Étals, objets de rue, clôtures, et l'attaque s'il y en a une.
   dressTown(map, rand, {
-    houses: homes, lines, gates: doors, gardens: gardens.map((g) => g.corners), urban: kind === "bourg", attacked,
+    houses: homes, lines, gates: doors, gardens: gardens.map((g) => g.corners), urban: kind === "bourg", attacked, ruin, biome: o.biome,
     place: placeR ? { x: C[0], y: C[1], r: placeR, hub: 1.4 } : null, stalls: placeR && K.stalls ? Math.round(range(rand, K.stalls)) : 0,
     inside: (x, y) => ovalDist(ov, x, y) < (enclosure === "none" ? 1.1 : 1 - 1.6 / Math.min(rx, ry))
   });
@@ -434,7 +434,7 @@ function settle(map, rand, o) {
   const biome = o.biome === null || o.biome === "" ? null : TOWN_BIOMES.includes(o.biome) ? o.biome : "plains";
   if (biome && BIOME_BY_ID.has(biome)) {
     applyBiome(map, biome, rand, { density: o.density ?? 1 });
-    const clear = poly.union(village, footprints.map((f) => poly.pointsRing(grow(f, 3).corners)));
+    const clear = poly.union(ruin ? [] : village, footprints.map((f) => poly.pointsRing(grow(f, 3).corners)));
     map.props = map.props.filter((p) => {
       if (!p.b) return true;
       // Les touffes semées autour d'un arbre peuvent déborder dans une maison.
@@ -448,10 +448,10 @@ function settle(map, rand, o) {
   if (placePts) M.paintArea(map, trodden, K.placeSoil);
   const yards = [];
   for (const h of homes) yards.push(poly.pointsRing(apron(h, rand)));
-  if (yards.length) M.paintArea(map, poly.difference(poly.difference(poly.union([], yards), map.rooms), trodden), "dirt");
+  if (yards.length && !ruin) M.paintArea(map, poly.difference(poly.difference(poly.union([], yards), map.rooms), trodden), "dirt");
   for (const g of gardens) M.paintArea(map, [poly.pointsRing(g.corners)], "dirt");
   const busy = map.props.filter((p) => !p.b && !p.type.startsWith(TREE_PREFIX));
-  map.props = map.props.filter((p) => !p.b || !(poly.pointInRings(trodden, p.x, p.y) || poly.pointInRings(yards, p.x, p.y) || gardens.some((g) => poly.pointInRings([poly.pointsRing(g.corners)], p.x, p.y)) || busy.some((q) => Math.abs(q.x - p.x) < 1.7 && Math.abs(q.y - p.y) < 1.7)));
+  map.props = map.props.filter((p) => !p.b || !(poly.pointInRings(trodden, p.x, p.y) || (!ruin && poly.pointInRings(yards, p.x, p.y)) || gardens.some((g) => poly.pointInRings([poly.pointsRing(g.corners)], p.x, p.y)) || busy.some((q) => Math.abs(q.x - p.x) < 1.7 && Math.abs(q.y - p.y) < 1.7)));
   // Champs : une ceinture de parcelles autour du village, hors des routes.
   let fieldZone = [];
   if (o.fields !== false && K.fields) {
@@ -462,7 +462,7 @@ function settle(map, rand, o) {
       if (!poly.pointInRings(ring, c[0], c[1]) || rand() < 0.15) continue;
       const shape = poly.difference(poly.difference(poly.intersection(poly.offsetRings([poly.pointsRing(pts)], -0.9), ring), village), roadsOut);
       if (poly.totalArea(shape) < 30) continue;
-      const soil = ["wheat", "wheat", "dirt", "grass"][Math.floor(rand() * 4)];
+      const soil = ruin ? "grass" : ["wheat", "wheat", "dirt", "grass"][Math.floor(rand() * 4)];
       M.paintArea(map, shape, soil);
       fieldZone = poly.union(fieldZone, shape);
       // Rien du biome ne pousse dans un champ.

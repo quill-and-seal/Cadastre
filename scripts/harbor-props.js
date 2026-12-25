@@ -48,7 +48,7 @@ const CLOTH = [["#8e2f33", "#c9b48f"], ["#b98a34", "#cdb98f"], ["#3f7373", "#c6b
 function stall(seed, hurt) {
   const r = rng(seed), [c0, c1] = CLOTH[seed % CLOTH.length], kind = seed % 6, W = 3, plain = seed % 2;
   let out = cast(path(box(0.15, 0.35, 2.7, 0.75)), 0.45) + shape(path(box(0.15, 0.35, 2.7, 0.75)), "#5f4430", 0.045, z(0.6)) + planks(0.17, 0.37, 2.66, 0.7, 3, r, { z: 0.6 });
-  for (let k = 0; k < 4; k++) if (!hurt || r() < 0.75) out += tray(0.24 + k * 0.65, 0.42 + (r() - 0.5) * 0.05, 0.58, 0.6, kind === 5 ? 5 : (kind + k) % 5, r, hurt);
+  if (hurt !== 2) for (let k = 0; k < 4; k++) if (!hurt || r() < 0.75) out += tray(0.24 + k * 0.65, 0.42 + (r() - 0.5) * 0.05, 0.58, 0.6, kind === 5 ? 5 : (kind + k) % 5, r, hurt);
   out += shape(path(box(0.1, 1.2, 2.8, 1.5)), "#1d1412", 0) + crateTop(0.8, 1.9, 0.62, 8, r, 0.5) + barrelTop(2.2, 1.95, 0.33, r);
   // Toile : lés qui pendent entre les poteaux, bord avant festonné.
   const n = 9, top = 2.75, front = 0.98, wave = (t) => Math.sin(t * Math.PI * 3) * 0.045, X = (k) => 0.02 + (k * (W - 0.04)) / n, burnt = Array.from({ length: hurt ? 3 : 0 }, () => ({ x: 0.5 + r() * 2, y: 1.35 + r() * 1.0, r: 0.24 + r() * 0.36 }));
@@ -61,10 +61,10 @@ function stall(seed, hurt) {
   const id = `st${seed}${hurt ? "h" : ""}`, holes = burnt.map((b) => blob(b.x, b.y, b.r, r, 0.42, 13));
   const mask = hurt ? `<mask id="${id}" maskUnits="userSpaceOnUse" x="-1" y="-1" width="6" height="6"><rect x="-1" y="-1" width="6" height="6" fill="#fff"/>${holes.map((h) => `<path d="${path(h)}" fill="#000"/>`).join("")}</mask>` : "";
   out += mask + `<g${hurt ? ` mask="url(#${id})"` : ""}><g transform="translate(0 0)">${cast(all, 0.5, 0, 0.34)}</g>${shape(all, c0, 0.05, z("1.5~1.3", "cloth"))}${cloth}${line(folds, INK, 0.028, 0.35)}<g transform="translate(-0.03 0)">${line(folds, "#fff2d6", 0.026, 0.3)}</g>`
-    + `<path d="M0.02 ${top - 0.4}H${W - 0.02}V${top}H0.02Z" fill="#0d0a18" fill-opacity="0.22"/>${burnt.map((b) => `<circle cx="${f(b.x)}" cy="${f(b.y)}" r="${f(b.r * 1.9)}" fill="url(#cad-g-dark)"/>`).join("")}</g>`;
+    + `<path d="M0.02 ${top - 0.4}H${W - 0.02}V${top}H0.02Z" fill="#0d0a18" fill-opacity="0.22"/>${(hurt === 2 ? [] : burnt).map((b) => `<circle cx="${f(b.x)}" cy="${f(b.y)}" r="${f(b.r * 1.9)}" fill="url(#cad-g-dark)"/>`).join("")}</g>`;
   for (const h of holes) out += line(path(h), "#100a09", 0.06) + line(path(h), "#7b4a22", 0.014, 0.7);
   for (const [x, y] of [[0.05, 1.02], [2.95, 1.02], [0.05, 2.72], [2.95, 2.72]]) out += disc(x, y, 0.075, "#8d6a47", 0.035, z(1.6)) + disc(x - 0.015, y - 0.015, 0.03, "#caa878");
-  if (hurt) { for (let k = 0; k < 24; k++) { const x = 0.1 + r() * 2.8, y = -0.55 + r() * 0.85, q = PRODUCE[kind % 5]; out += kind === 5 && r() < 0.6 ? fish(x, y, r() * 360, 0.36, r) : disc(x + 0.03, y + 0.04, 0.065, "#0d0a18", 0, ` fill-opacity="0.4"`) + disc(x, y, 0.066, pick(q, r), 0.018) + disc(x - 0.02, y - 0.02, 0.016, "#fff3d2"); } out += at(1.2, -0.05, 24, plank(-0.9, 0.7, -0.05, 0.05, r, { ends: [0, 1] })); }
+  if (hurt === 1 || hurt === true) { for (let k = 0; k < 24; k++) { const x = 0.1 + r() * 2.8, y = -0.55 + r() * 0.85, q = PRODUCE[kind % 5]; out += kind === 5 && r() < 0.6 ? fish(x, y, r() * 360, 0.36, r) : disc(x + 0.03, y + 0.04, 0.065, "#0d0a18", 0, ` fill-opacity="0.4"`) + disc(x, y, 0.066, pick(q, r), 0.018) + disc(x - 0.02, y - 0.02, 0.016, "#fff3d2"); } out += at(1.2, -0.05, 24, plank(-0.9, 0.7, -0.05, 0.05, r, { ends: [0, 1] })); }
   return out;
 }
 
