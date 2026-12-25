@@ -33,6 +33,7 @@ import { registerTrees } from "./tree-layer.js";
 import { registerSun, setSunTime, sunState } from "./sun.js";
 import { registerShade } from "./shade-layer.js";
 import { registerFireflies } from "./firefly-layer.js";
+import { registerRoofs } from "./roof-layer.js";
 import { registerLiquids } from "./liquid-layer.js";
 import { registerBlood, wound, stopBleeding, pourAt } from "./blood.js";
 import { isMapEntry } from "./storage.js";
@@ -48,7 +49,7 @@ import * as model from "./model.js";
 
 Hooks.once("init", () => {
   // Chaque partie s'enregistre à part : si l'une échoue, les autres (eau, vent) restent actives.
-  for (const [name, register] of [["bibliothèque", registerLibrarySettings], ["eau", registerWater], ["vent", registerWind], ["sols", registerSoil], ["soleil", registerSun], ["ombres", registerShade], ["arbres", registerTrees], ["lucioles", registerFireflies], ["liquides", registerLiquids], ["sang", registerBlood], ["fond", registerBackground], ["scène de case", registerRegionQuality], ["chargement progressif", registerProgressive], ["diagnostic", registerDiagnostic], ["atlas", registerAtlas], ["synchro", registerSync]]) {
+  for (const [name, register] of [["bibliothèque", registerLibrarySettings], ["eau", registerWater], ["vent", registerWind], ["sols", registerSoil], ["soleil", registerSun], ["ombres", registerShade], ["arbres", registerTrees], ["lucioles", registerFireflies], ["toits", registerRoofs], ["liquides", registerLiquids], ["sang", registerBlood], ["fond", registerBackground], ["scène de case", registerRegionQuality], ["chargement progressif", registerProgressive], ["diagnostic", registerDiagnostic], ["atlas", registerAtlas], ["synchro", registerSync]]) {
     try {
       register();
     } catch (error) {

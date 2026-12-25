@@ -58,9 +58,9 @@ export function fire({ x, y, r: R, a = -0.9, seed = 1 }) {
 const reg = (map) => `x="-3" y="-3" width="${map.width + 6}" height="${map.height + 6}"`;
 
 /** Filtres et dégradés communs, une fois par carte. */
-export const effectDefs = (map, p) => `<defs>`
-  + `<filter id="${p}-soot" ${PAINT} primitiveUnits="userSpaceOnUse" ${reg(map)}><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="4" seed="3" result="n"/><feGaussianBlur in="SourceGraphic" stdDeviation="0.24"/><feDisplacementMap in2="n" scale="1.5" xChannelSelector="R" yChannelSelector="G"/></filter>`
-  + `<filter id="${p}-smoke" ${PAINT} primitiveUnits="userSpaceOnUse" ${reg(map)}><feTurbulence type="fractalNoise" baseFrequency="0.32" numOctaves="5" seed="8" result="n"/><feGaussianBlur in="SourceGraphic" stdDeviation="0.2"/><feDisplacementMap in2="n" scale="2.7" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="0.05"/></filter>`
+export const effectDefs = (p) => `<defs>`
+  + `<filter id="${p}-soot" filterUnits="objectBoundingBox" color-interpolation-filters="sRGB" primitiveUnits="userSpaceOnUse" x="-0.6" y="-0.6" width="2.2" height="2.2"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="4" seed="3" result="n"/><feGaussianBlur in="SourceGraphic" stdDeviation="0.24"/><feDisplacementMap in2="n" scale="1.5" xChannelSelector="R" yChannelSelector="G"/></filter>`
+  + `<filter id="${p}-smoke" filterUnits="objectBoundingBox" color-interpolation-filters="sRGB" primitiveUnits="userSpaceOnUse" x="-0.4" y="-0.4" width="1.8" height="1.8"><feTurbulence type="fractalNoise" baseFrequency="0.32" numOctaves="5" seed="8" result="n"/><feGaussianBlur in="SourceGraphic" stdDeviation="0.2"/><feDisplacementMap in2="n" scale="2.7" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="0.05"/></filter>`
   + [["warm", "#ffb050", "#ff7a20"], ["lamp", "#ffd890", "#ffa040"], ["dark", "#070608", "#070608"], ["puff", "#8f8a8c", "#5b565c"], ["pufd", "#3b3439", "#262128"]].map(([k, a, b]) => `<radialGradient id="${p}-g-${k}"><stop offset="0" stop-color="${a}"/><stop offset="0.45" stop-color="${b}" stop-opacity="${k[0] === "p" ? 0.8 : k === "dark" ? 0.72 : 0.5}"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient>`).join("") + `</defs>`;
 
 /** Usure des sols : grandes nappes de crasse et de poussière claire, qui cassent la régularité des pavés. */
@@ -70,16 +70,18 @@ export function grime(map, p) {
   return `<defs>${w(1, 0.22, 31, [0.16, 0.1, 0.08], 4.5, -2.35)}${w(2, 0.3, 47, [0.95, 0.84, 0.64], 4.5, -2.6)}</defs><path d="${d}" fill-rule="evenodd" filter="url(#${p}-gr1)" opacity="0.4"/><path d="${d}" fill-rule="evenodd" filter="url(#${p}-gr2)" opacity="0.22"/>`;
 }
 
-export const soot = (list, p) => (list.length ? `<g filter="url(#${p}-soot)" opacity="0.92">${list.map((s) => `<circle cx="${f(s.x)}" cy="${f(s.y)}" r="${f(s.r)}" fill="url(#${p}-g-dark)"/>`).join("")}</g>` : "");
+export const soot = (list, p) => list.map((s) => `<circle cx="${f(s.x)}" cy="${f(s.y)}" r="${f(s.r)}" fill="url(#${p}-g-dark)" filter="url(#${p}-soot)" opacity="0.92"/>`).join("");
 
 /** Panaches : la fumée naît au foyer, monte et s'étale sous le vent. */
 export function smoke(list, p) {
-  let dark = "", pale = "";
+  let out = "";
   for (const s of list) {
+    let dark = "", pale = "";
     const r = rng(s.seed ?? 1), n = Math.round(s.len * 3.2), a = s.a ?? -0.9;
     for (let k = 0; k < n; k++) { const t = k / n, d = t * s.len, q = s.r * (0.55 + t * 1.9), b = a + Math.sin(t * 4 + r() * 0.6) * 0.22; const c = (key, ox, oy, z, o) => `<circle cx="${f(s.x + Math.cos(b) * d + ox + (r() - 0.5) * q * 0.7)}" cy="${f(s.y + Math.sin(b) * d + oy + (r() - 0.5) * q * 0.7)}" r="${f(q * z)}" fill="url(#${p}-g-${key})" fill-opacity="${f(o * Math.min(1, t * 6 + 0.3) * (1 - t) ** 0.8)}"/>`; dark += c("pufd", q * 0.2, q * 0.25, 1.15, 0.75); pale += c("puff", -q * 0.25, -q * 0.3, 0.75, 0.55); }
+    out += `<g filter="url(#${p}-smoke)">${dark}${pale}</g>`;
   }
-  return dark ? `<g filter="url(#${p}-smoke)">${dark}${pale}</g>` : "";
+  return out;
 }
 
 /** Éclairage : voile froid sur toute la carte, puis chaque source rend sa couleur et sa lumière au sol. */

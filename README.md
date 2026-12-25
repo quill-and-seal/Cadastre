@@ -191,6 +191,17 @@ docker run -d --name cadastre-sync -p 8787:8787 -v /srv/cadastre:/data -v "$PWD/
 
 Les scènes ne voyagent pas : chaque monde les refait à l'identique, à condition d'avoir la même version de Cadastre (et les mêmes images de bibliothèque, si les cartes en utilisent).
 
+## Villes et villages
+
+Outil **Agglomération** (touche V) : hameau, village, bourg ou ville, avec toits (chaume, tuiles, bardeaux, ardoise), rues pavées ou en terre, marché, puits, jardins, muraille ou palissade. Deux réglages à connaître :
+
+- **État** : *Intacte*, ou *Attaquée* (toits crevés ou en feu, impacts, sang, étals renversés).
+- **Au bord de l'eau** : un quai, des pontons et des bateaux sur un côté de la carte.
+
+Le bouton **Toits**, en haut, les cache pour travailler l'intérieur des maisons. Un mur sélectionné a son aspect, son toit et ses dégâts, modifiables un par un.
+
+Dans la scène, un toit s'efface pour le joueur dont un jeton entre dans la maison. Le MJ les ouvre en sélectionnant un jeton ou en passant la souris au-dessus. Avec le module **Ember** actif au moment de l'export, flammes et fumées sont ses émetteurs (40 au plus) ; sans lui, elles sont peintes.
+
 ## Biomes
 
 L'**outil Biome** (touche B) fait de toute la carte un biome : choisis-le puis **Appliquer à toute la carte**. Son sol devient le fond de la carte (sous les sols peints) et sa végétation est semée partout où elle peut pousser, espacée naturellement — pas dans l'eau, les pièces, les chemins, contre les murs ni sur les sols construits, les plages et la roche. Les arbres sont à **taille réelle** (1 case = 1,5 m : un chêne adulte fait 10 cases de couronne) et chaque biome suit les **densités d'une vraie forêt** : quelques trouées de chablis par hectare, chacune autour d'un géant tombé ; les arbres d'abord, des plus grands aux plus petits ; puis le sous-bois selon la lumière qui passe sous les couronnes (les plantes de lumière dans les trouées, en lisière et au bord de l'eau, les plantes d'ombre sous les arbres), en taches plutôt qu'en semis régulier. Le curseur **Densité** en met plus ou moins. Réappliquer ressème la végétation (après avoir tracé de l'eau ou des chemins, par exemple), **Retirer** enlève le biome ; les plantes posées à la main restent, et celles du biome restent des objets retouchables. Glisser sur la carte peint le biome sur une seule zone.

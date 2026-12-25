@@ -30,6 +30,7 @@
       "Saved": "Map saved.",
       "Coords": "{x}, {y}",
       "Snap": "Snap to grid (Ctrl inverts)",
+      "Roofs": "Show the roofs (hide them to work on the inside of the houses)",
       "AnimateWater": "Animate the water (paused: still water, as in the exported image)",
       "WindPreview": "Animate the wind in the grass (the mouse parts the grass like a token)",
       "GridShort": "Grid",
@@ -110,6 +111,32 @@
       "NoSelection": "Nothing selected. Click a wall, a door or an object.",
       "Delete": "Delete",
       "Duplicate": "Duplicate",
+      "WallLook": "Look",
+      "WallLooks": {
+        "none": "Plain wall",
+        "concrete": "Concrete",
+        "ruin": "Ruin",
+        "rampart": "Rampart",
+        "palisade": "Palisade",
+        "tower": "Round tower",
+        "well": "Well",
+        "fountain": "Fountain"
+      },
+      "Roof": "Roof",
+      "RoofKinds": {
+        "none": "None",
+        "thatch": "Thatch",
+        "tile": "Tiles",
+        "shingle": "Shingles",
+        "slate": "Slate"
+      },
+      "Damage": "Damage",
+      "Damages": {
+        "0": "Intact",
+        "1": "Damaged",
+        "2": "Burning"
+      },
+      "Chimney": "Smoking chimney",
       "WallClosed": "Closed wall (loop)",
       "Nodes": "{n} nodes",
       "SelWall": "Wall",
@@ -408,7 +435,17 @@
       "hplanter": "Planter",
       "hstep": "Doorstep",
       "hdebris": "Wood debris",
-      "hrope": "Coiled rope"
+      "hrope": "Coiled rope",
+      "vwoodpile": "Woodpile",
+      "vhay": "Haystack",
+      "vbench": "Bench",
+      "vtrough": "Trough",
+      "vlaundry": "Laundry line",
+      "vfence": "Fence",
+      "vanvil": "Anvil",
+      "vsign": "Shop sign",
+      "vhens": "Hens",
+      "vgrave": "Grave"
     },
     "EraseModes": {
       "all": "All",
@@ -784,6 +821,14 @@
         "stone": "Stone",
         "mix": "Mixed"
       },
+      "Roof": "Roofs",
+      "State": "State",
+      "States": {
+        "intact": "Intact",
+        "attacked": "Attacked"
+      },
+      "Harbor": "By the water (quay, piers)",
+      "Roofs": "Roofs on the houses",
       "Furnish": "Furniture in houses",
       "YesNo": {
         "1": "Yes",

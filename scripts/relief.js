@@ -11,13 +11,13 @@
 import * as poly from "./poly.js";
 import { TERRAINS, BIOME_SOILS, PROP_BY_ID, mulberry32 } from "./catalog.js";
 import { flattenNodes } from "./curves.js";
-import { waterRings, wallPieces, riverbedPattern, RIVERBED, plankBridge, propArt } from "./render.js";
+import { waterRings, wallPieces, riverbedPattern, RIVERBED, plankBridge, propArt, drawWall } from "./render.js";
 import { propRings } from "./wind.js";
 import { propHeight, WALL_HEIGHT, MAX_HEIGHT, MAX_DEPTH } from "./height-export.js";
 import { TREE_BY_TYPE, treeRadius } from "./trees.js";
 import { skeleton, stoneOutline } from "./tree-gen.js";
 import { propDef } from "./model.js";
-import { trenchRings, renderTrenches, renderWires, styledWall, churnSoil } from "./trench.js";
+import { trenchRings, renderTrenches, renderWires, churnSoil } from "./trench.js";
 import { cliffGeometry, cliffCuts, cliffSVG } from "./cliff.js";
 import { stampSVG, matrixOf } from "./depth-svg.js";
 
@@ -40,6 +40,7 @@ const NAMED = { wood: MAT.WOOD, stone: MAT.STONE, metal: MAT.STONE, cloth: MAT.S
 
 /** Profondeur du grain des sols peints (cases), entre leurs points les plus sombres et les plus clairs. */
 export const GRAIN = {
+  dirt: 0.014,
   litter: 0.014, needles: 0.01, jungle: 0.022, heath: 0.03, scree: 0.07, desert: 0.014, snow: 0.02, savanna: 0.016, sandstone: 0.024,
   cliff: 0.09, redcliff: 0.09, clifftop: 0.05, redclifftop: 0.05, gravel: 0.035, wheat: 0.04, mud: 0.03, churn: 0.04, churnsand: 0.04, churnsnow: 0.04
 };
@@ -379,7 +380,7 @@ export function buildRelief(map, { detail = 1, grain = null, masks = null, shade
     else if (masks?.has(p.type)) pasted(rl, p, def, level, masks.get(p.type));
     else { const up = propHeight(def, p); if (up) fillRings(rl, propRings(map, p), (k) => { h[k] = Math.max(h[k], level + up); m[k] = MAT.WOOD; }); }
   }
-  for (const w of wallPieces(map, "export", true)) stamp(styledWall(w.piece, w.style, w.seed));
+  for (const w of wallPieces(map, "export", true)) stamp(drawWall(w));
   for (const piece of wallPieces(map, "export", false)) raiseWall(rl, piece);
   return rl;
 }

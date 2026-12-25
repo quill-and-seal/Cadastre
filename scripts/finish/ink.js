@@ -2,7 +2,7 @@
  * Charte du dessin : une encre, une lumière (nord-ouest), des formes tracées à la main.
  * Tout ce qui est dans finish/ et harbor-props.js passe par ces briques.
  */
-import { mulberry32 } from "../catalog.js";
+import { mulberry32 } from "../rand.js";
 import { CAST } from "../depth.js";
 
 export const INK = "#1f130d";

@@ -2,6 +2,7 @@
  * Export d'une carte en scène Foundry : image de fond rendue depuis le SVG,
  * envoyée dans les données du monde, puis scène et murs natifs.
  */
+import { packRoofs, emberSpots } from "./roof-export.js";
 import { MODULE_ID, MAX_TEXTURE, log } from "./constants.js";
 import { renderSVG, defaultResolve } from "./render.js";
 import { usedAssetSources, isAssetKey } from "./library.js";
@@ -340,15 +341,19 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
     log("Ombres du relief non exportées", error);
   }
   const cast = !shadeFlag;
+  // Toits : posés par leur calque, qui les efface quand un jeton entre. Une scène de case les garde peints.
+  // Flammes et fumées : par Ember s'il est actif, sinon peintes.
+  const live = !region && !!emberApi(), roofs = region ? null : packRoofs(map, Math.min(150, map.gridSize * 1.5), { flames: !live });
+  const paint = { roofs: region, flames: !live };
   // Sol, puis eau et herbe figées, puis chemins, objets et murs par-dessus. « view » : portion de
   // la carte (en cases) pour le fond découpé en tuiles, rendue à « s » pixels par case.
   const layersAt = (s, view = null, groundPpc = undefined) => {
     const ox = view ? view[0] * s : 0, oy = view ? view[1] * s : 0;
     return [
-      renderSVG(map, { scale: s, resolve, part: "ground", view, groundPpc, cast }),
+      renderSVG(map, { scale: s, resolve, part: "ground", view, groundPpc, cast, ...paint }),
       (ctx) => { if (waterField) paintStillWater(ctx, waterField, normalizeWater(water.water), s, { ox, oy }); },
       (ctx) => { if (field) (legacy ? paintStillGrassLegacy : paintStillGrass)(ctx, field, grassWind, s, { ox, oy }); },
-      renderSVG(map, { scale: s, resolve, part: "top", treeArt: () => "", view, groundPpc, cast }),
+      renderSVG(map, { scale: s, resolve, part: "top", treeArt: () => "", view, groundPpc, cast, ...paint }),
       (ctx) => { if (region) paintRegionTrees(ctx, map, s, { ox, oy }); }
     ];
   };
@@ -426,6 +431,7 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
   }
   preview.width = preview.height = 0;
   const treeFlag = trees.items.length ? await uploadTrees(map, trees) : null;
+  const roofFlag = roofs ? await uploadRoofs(map, roofs) : null;
   // Relief : la carte de profondeur sur laquelle coulent les liquides (liquid-layer.js).
   let reliefFlag = null;
   if (!region) try {
@@ -487,14 +493,26 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
   else if (scene.getFlag(MODULE_ID, "relief")) await scene.unsetFlag(MODULE_ID, "relief");
   if (treeFlag) await scene.setFlag(MODULE_ID, "trees", treeFlag);
   else if (scene.getFlag(MODULE_ID, "trees")) await scene.unsetFlag(MODULE_ID, "trees");
+  if (roofFlag) await scene.setFlag(MODULE_ID, "roofs", roofFlag);
+  else if (scene.getFlag(MODULE_ID, "roofs")) await scene.unsetFlag(MODULE_ID, "roofs");
   // Lucioles du marais : animées par leur calque (firefly-layer.js).
   // Avec Ember actif, ce sont ses lucioles (preset « fireflies ») qui sont posées.
   const flies = region ? null : fireflySpots(map);
-  const ember = await emberFireflies(scene, flies, map.gridSize);
+  const ember = await emberEmitters(scene, flies, live ? emberSpots(map) : [], map.gridSize);
   if (flies && !ember) await scene.setFlag(MODULE_ID, "fireflies", { v: 1, pts: flies });
   else if (scene.getFlag(MODULE_ID, "fireflies")) await scene.unsetFlag(MODULE_ID, "fireflies");
   await refreshThumbnail(scene);
   return { scene, created, reduced, missing };
+}
+
+/** Envoie les pages de toits ; renvoie le drapeau de scène de leur calque. */
+async function uploadRoofs(map, { ppc, pages, items }) {
+  const src = await Promise.all(pages.map(async (page, i) => {
+    const c = await rasterizeCanvas(page.svg), blob = await canvasBlob(c, "image/webp", 0.92);
+    c.width = c.height = 0;
+    return uploadImage(blob, "webp", map.name, `-toits${i}`);
+  }));
+  return { v: 1, ppc, pages: src, items };
 }
 
 /** Envoie une carte du relief (pixels calculés) en PNG, sans perte. */
@@ -542,40 +560,44 @@ export async function reliefSources(map, resolve) {
   return { grain, masks };
 }
 
+/** L'API du module Ember, s'il est actif. */
+function emberApi() {
+  const m = game.modules.get("ember-particles");
+  return m?.active && m.api?.createEmitter ? m.api : null;
+}
+
 /**
- * Lucioles par Ember (module ember-particles), s'il est actif : des émetteurs « fireflies » là où
- * les lucioles du marais se regroupent. Ceux d'un export précédent (marqués cadastre) sont
- * remplacés. Sans lumière Foundry, pour rester léger.
+ * Émetteurs d'Ember (module ember-particles), s'il est actif : des lucioles là où celles du marais se
+ * regroupent, et les feux et fumées de la carte (emberSpots). Ceux d'un export précédent (marqués
+ * cadastre) sont remplacés. Une lumière Foundry pour les feux, pas pour les lucioles.
  * @returns {Promise<boolean>}  true : Ember s'en charge
  */
-async function emberFireflies(scene, spots, size) {
-  const api = game.modules.get("ember-particles");
-  if (!api?.active || !api.api?.createEmitter) return false;
+async function emberEmitters(scene, flies, fires, size) {
+  const api = emberApi();
+  if (!api) return false;
   try {
-    const old = Object.entries(api.api.getEmitters(scene) ?? {}).filter(([, e]) => e?.cadastre).map(([id, e]) => e.id ?? id);
-    for (const id of old) await api.api.deleteEmitter(id, scene);
-    if (!spots?.length) return true;
-    // Regroupement par carrés de 7 cases : un émetteur au centre de chaque groupe d'au moins 3.
+    const old = Object.entries(api.getEmitters(scene) ?? {}).filter(([, e]) => e?.cadastre).map(([id, e]) => e.id ?? id);
+    for (const id of old) await api.deleteEmitter(id, scene);
+    const ox = scene.dimensions?.sceneX ?? 0, oy = scene.dimensions?.sceneY ?? 0, px = (o) => ({ x: Math.round(ox + o.x * size), y: Math.round(oy + o.y * size) });
+    // walls : non, sinon les murs de la maison enfermeraient les flammes de son toit.
+    for (const o of fires) await api.createEmitter({ ...o, ...px(o), cadastre: true, walls: false, tokens: false, blowout: false }, scene);
+    // Lucioles, par carrés de 7 cases : un émetteur au centre de chaque groupe d'au moins 3.
     const cells = new Map();
-    for (const [x, y] of spots) {
-      const k = `${Math.floor(x / 7)},${Math.floor(y / 7)}`;
-      const c = cells.get(k) ?? { x: 0, y: 0, n: 0 };
+    for (const [x, y] of flies ?? []) {
+      const k = `${Math.floor(x / 7)},${Math.floor(y / 7)}`, c = cells.get(k) ?? { x: 0, y: 0, n: 0 };
       c.x += x; c.y += y; c.n++;
       cells.set(k, c);
     }
-    const ox = scene.dimensions?.sceneX ?? 0, oy = scene.dimensions?.sceneY ?? 0;
     for (const c of cells.values()) {
       if (c.n < 3) continue;
-      await api.api.createEmitter({
-        preset: "fireflies", label: "Cadastre — lucioles", cadastre: true,
-        x: Math.round(ox + (c.x / c.n) * size), y: Math.round(oy + (c.y / c.n) * size),
+      await api.createEmitter({
+        preset: "fireflies", label: "Cadastre — lucioles", cadastre: true, ...px({ x: c.x / c.n, y: c.y / c.n }),
         radius: 2.6, density: Math.min(1.6, 0.6 + c.n / 12), light: "off"
       }, scene);
     }
     return true;
   } catch (error) {
-    log("Lucioles d'Ember non posées, celles de Cadastre les remplacent", error);
+    log("Effets d'Ember non posés", error);
     return false;
   }
 }
-

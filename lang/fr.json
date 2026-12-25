@@ -30,6 +30,7 @@
       "Saved": "Carte enregistrée.",
       "Coords": "{x} ; {y}",
       "Snap": "Aimanter à la grille (Ctrl inverse)",
+      "Roofs": "Afficher les toits (les cacher pour travailler l'intérieur des maisons)",
       "AnimateWater": "Animer l'eau (pause : eau figée, comme dans l'image exportée)",
       "WindPreview": "Animer le vent dans l'herbe (la souris écarte l'herbe comme un jeton)",
       "GridShort": "Grille",
@@ -110,6 +111,32 @@
       "NoSelection": "Rien de sélectionné. Clique sur un mur, une porte ou un objet.",
       "Delete": "Supprimer",
       "Duplicate": "Dupliquer",
+      "WallLook": "Aspect",
+      "WallLooks": {
+        "none": "Mur simple",
+        "concrete": "Béton",
+        "ruin": "Ruine",
+        "rampart": "Muraille",
+        "palisade": "Palissade",
+        "tower": "Tour ronde",
+        "well": "Puits",
+        "fountain": "Fontaine"
+      },
+      "Roof": "Toit",
+      "RoofKinds": {
+        "none": "Aucun",
+        "thatch": "Chaume",
+        "tile": "Tuiles",
+        "shingle": "Bardeaux",
+        "slate": "Ardoise"
+      },
+      "Damage": "Dégâts",
+      "Damages": {
+        "0": "Intact",
+        "1": "Abîmé",
+        "2": "En feu"
+      },
+      "Chimney": "Cheminée qui fume",
       "WallClosed": "Mur fermé (boucle)",
       "Nodes": "{n} nœuds",
       "SelWall": "Mur",
@@ -408,7 +435,17 @@
       "hplanter": "Jardinière",
       "hstep": "Perron",
       "hdebris": "Débris de bois",
-      "hrope": "Cordage"
+      "hrope": "Cordage",
+      "vwoodpile": "Tas de bois",
+      "vhay": "Meule de foin",
+      "vbench": "Banc",
+      "vtrough": "Abreuvoir",
+      "vlaundry": "Linge qui sèche",
+      "vfence": "Clôture",
+      "vanvil": "Enclume",
+      "vsign": "Enseigne",
+      "vhens": "Poules",
+      "vgrave": "Tombe"
     },
     "EraseModes": {
       "all": "Tout",
@@ -784,6 +821,14 @@
         "stone": "Pierre",
         "mix": "Mélange"
       },
+      "Roof": "Toits",
+      "State": "État",
+      "States": {
+        "intact": "Intacte",
+        "attacked": "Attaquée"
+      },
+      "Harbor": "Au bord de l'eau (quai, pontons)",
+      "Roofs": "Toits sur les maisons",
       "Furnish": "Mobilier dans les maisons",
       "YesNo": {
         "1": "Oui",

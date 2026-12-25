@@ -5,7 +5,7 @@
  *   round : emprise ronde (l'herbe s'arrête autour d'un cercle, pas d'un rectangle)
  * L'avant d'un objet (canon, mitrailleuse, haut de l'échelle) est en haut de son dessin.
  */
-import { mulberry32 } from "./catalog.js";
+import { mulberry32 } from "./rand.js";
 import { up, CAST } from "./depth.js";
 
 const f = (n) => Math.round(n * 1000) / 1000;

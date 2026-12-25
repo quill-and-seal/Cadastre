@@ -6,7 +6,7 @@
  * Un type d'arbre : { id, w, h, tree: true, make(seed) → contenu SVG dans un carré w × h }.
  * Dans une carte, un arbre est un objet (props) de type `tree-<id>` avec sa graine `s`.
  */
-import { mulberry32 } from "./catalog.js";
+import { mulberry32 } from "./rand.js";
 
 const r3 = (n) => Math.round(n * 1000) / 1000;
 const INK = "#13221a";

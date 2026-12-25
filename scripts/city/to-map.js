@@ -1,7 +1,7 @@
 /**
  * Une ville générée par le modèle porté de TownGeneratorOS (watabou, GPL-3.0) devient une carte
  * Cadastre : rues et routes en chemins, maisons en pièces (sol, mur fermé, porte côté rue),
- * muraille et citadelle avec leurs portes et leurs tours, parcs, champs des fermes, biome autour.
+ * muraille et citadelle avec leurs portes et leurs tours, toits, objets de rue, parcs, champs des fermes, biome autour.
  * Copyright (C) quill-and-seal, GPL-3.0.
  */
 import * as M from "../model.js";
@@ -11,6 +11,7 @@ import { TREE_PREFIX } from "../trees.js";
 import { MAX_CELLS } from "../constants.js";
 import { Model, MAIN_STREET } from "./model.js";
 import * as G from "./geom.js";
+import { dressTown } from "../town-dress.js";
 
 /** Cases par unité du modèle : une maison du modèle fait 3 à 9 unités de côté. */
 export const CITY_SCALE = 1.5;
@@ -22,7 +23,7 @@ const STONE_WARDS = new Set(["cathedral", "castle", "administration", "patriciat
  * Remplace le contenu de la carte (déjà vidée) par une ville.
  * @param {object} map
  * @param {number} seed
- * @param {{patches?:number, walls?:boolean, palisade?:boolean, citadel?:boolean, plaza?:boolean, biome?:string|null, material?:string, grow?:boolean}} o
+ * @param {{patches?:number, walls?:boolean, palisade?:boolean, citadel?:boolean, plaza?:boolean, biome?:string|null, material?:string, grow?:boolean, roofs?:boolean, attacked?:boolean}} o
  * @returns {{houses:number, specials:string[], gates:number, width:number, height:number}}
  */
 export function cityToMap(map, seed, o = {}) {
@@ -53,10 +54,13 @@ export function cityToMap(map, seed, o = {}) {
   // Rues (dans la ville) et routes (dehors).
   const cityZone = poly.union([], model.patches.filter((p) => p.withinCity).map((p) => ring(p.shape)));
   const cityGrow = poly.offsetRings(cityZone, 1);
+  const lines = [], homes = [], doors = [];
+  let place = null;
   for (const a of model.arteries) {
     const pts = a.map(to), mid = pts[Math.floor(pts.length / 2)];
     const inCity = poly.pointInRings(cityGrow, mid[0], mid[1]);
     M.addPath(map, pts.map(([x, y]) => ({ x, y })), { width: MAIN_STREET * S, terrain: inCity && model.wall ? "cobble" : "dirt" });
+    lines.push({ pts, width: MAIN_STREET * S });
   }
 
   // Bâtiments : une pièce chacun, un peu en retrait de ses voisins (pas de murs en double).
@@ -65,7 +69,7 @@ export function cityToMap(map, seed, o = {}) {
   for (const p of model.patches) {
     const ward = p.ward;
     if (!ward || ward.kind === "park") continue;
-    if (ward.kind === "market") { market(map, ward, to, rng); specials.add("market"); continue; }
+    if (ward.kind === "market") { place = market(map, ward, to, rng) ?? place; specials.add("market"); continue; }
     for (const b of ward.geometry) {
       if (b.length < 3 || Math.abs(G.square(b)) < 1.5 || !inMap(b)) continue;
       const shape = G.shrinkEq(b, 0.12);
@@ -75,7 +79,9 @@ export function cityToMap(map, seed, o = {}) {
       floors[material].push(poly.pointsRing(pts));
       const wall = M.addWall(map, pts.map(([x, y]) => ({ x, y })), true);
       if (!wall) continue;
-      door(map, wall, pts, p.shape.map(to), ward.kind === "cathedral" || ward.kind === "castle" ? 2 : 1);
+      const front = door(map, wall, pts, p.shape.map(to), ward.kind === "cathedral" || ward.kind === "castle" ? 2 : 1);
+      if (o.roofs !== false) Object.assign(wall, cityRoof(ward.kind, material, rng));
+      homes.push({ pts, face: front?.face ?? 0, door: front?.at ?? null, role: ward.kind === "cathedral" ? "temple" : ward.kind === "castle" ? "keep" : "house", wall });
       if (STONE_WARDS.has(ward.kind)) specials.add(ward.kind);
       else houses++;
     }
@@ -101,8 +107,14 @@ export function cityToMap(map, seed, o = {}) {
 
   // Muraille, citadelle : murs fermés, portes, tours, bande de pierre.
   let gates = 0;
-  if (model.wall) gates += curtain(map, model.wall, to, o.palisade ? "palisade" : "wall");
-  if (model.citadel) { gates += curtain(map, model.citadel.ward.wall, to, "wall", 2.2); specials.add("castle"); }
+  if (model.wall) gates += curtain(map, model.wall, to, o.palisade ? "palisade" : "wall", 1.6, doors);
+  if (model.citadel) { gates += curtain(map, model.citadel.ward.wall, to, "wall", 2.2, doors); specials.add("castle"); }
+
+  // Marché, objets de rue, lanternes, et l'attaque s'il y en a une.
+  dressTown(map, () => rng.float(), {
+    houses: homes, lines, gates: doors, urban: !!model.wall, attacked: !!o.attacked, place, stalls: place ? Math.round(5 + rng.float() * 5) : 0,
+    inside: (x, y) => poly.pointInRings(cityZone, x, y)
+  });
 
   // Biome : semé d'abord sur toute la carte, puis retiré de la ville, des champs, des rues et des maisons.
   if (biomePlants) {
@@ -110,10 +122,19 @@ export function cityToMap(map, seed, o = {}) {
     map.props = map.props.filter((q) => !q.b || !poly.pointInRings(clear, q.x, q.y));
     pruneBiome(map);
   }
-  return { houses, specials: [...specials], gates, width: W, height: H };
+  return { houses, specials: [...specials], gates, width: W, height: H, centre: place ? [place.x, place.y] : [cx, cy] };
 }
 
-/** Porte : sur le côté le plus proche du bord du quartier (donc d'une rue), assez long. */
+/** Couverture selon le quartier : ardoise pour les grands édifices, tuiles et bardeaux pour les maisons. */
+function cityRoof(kind, material, rng) {
+  const q = rng.float(), roof = STONE_WARDS.has(kind) ? (q < 0.75 ? "slate" : "tile") : kind === "slum" || kind === "farm" ? (q < 0.55 ? "thatch" : "shingle") : material === "wood" ? (q < 0.62 ? "tile" : "shingle") : q < 0.7 ? "tile" : "slate";
+  return { roof, ...(rng.bool(0.08) ? { smoke: 1 } : {}) };
+}
+
+/**
+ * Porte : sur le côté le plus proche du bord du quartier (donc d'une rue), assez long.
+ * @returns {{face:number, at:number[]}|null}  façade (indice du côté) et milieu de la porte
+ */
 function door(map, wall, pts, patch, w) {
   let best = -1, bestD = Infinity, s = 0, bestS = 0;
   for (let k = 0; k < pts.length; k++) {
@@ -130,54 +151,41 @@ function door(map, wall, pts, patch, w) {
     }
     s += L;
   }
-  if (best >= 0) M.addDoor(map, wall.id, bestS, w);
+  if (best < 0) return null;
+  M.addDoor(map, wall.id, bestS, w);
+  const a = pts[best], b = pts[(best + 1) % pts.length];
+  return { face: best, at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
 }
 
 /** Muraille : mur fermé, une porte à chaque porte du modèle, tours rondes, bande de pierre dessous. */
-function curtain(map, cw, to, kind, towerR = 1.6) {
+function curtain(map, cw, to, kind, towerR = 1.6, doors = []) {
   const W = map.width, H = map.height;
   const pts = cw.shape.map((p) => { const [x, y] = to(p); return [Math.min(W - 0.6, Math.max(0.6, x)), Math.min(H - 0.6, Math.max(0.6, y))]; });
   const wall = M.addWall(map, pts.map(([x, y]) => ({ x, y })), true);
   if (!wall) return 0;
+  wall.style = kind === "wall" ? "rampart" : "palisade";
   const cum = [0];
   for (let k = 0; k < pts.length; k++) { const a = pts[k], b = pts[(k + 1) % pts.length]; cum.push(cum[k] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
-  const gw = MAIN_STREET * 1.5 + 0.8, cuts = [];
+  const gw = MAIN_STREET * 1.5 + 0.8;
   for (const g of cw.gates) {
     const i = cw.shape.indexOf(g);
     if (i < 0) continue;
     M.addDoor(map, wall.id, cum[i], gw);
-    cuts.push(cum[i]);
+    doors.push(pts[i]);
   }
   if (kind === "wall") {
-    // Bande de pierre de porte en porte.
-    const total = cum[pts.length], at = (s) => {
-      s = ((s % total) + total) % total;
-      let k = 0;
-      while (k < pts.length - 1 && cum[k + 1] < s) k++;
-      const a = pts[k], b = pts[(k + 1) % pts.length], L = cum[k + 1] - cum[k], t = L ? (s - cum[k]) / L : 0;
-      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-    };
-    const sorted = cuts.sort((a, b) => a - b);
-    const spans = sorted.length ? sorted.map((c, k) => [c + gw / 2, (k + 1 < sorted.length ? sorted[k + 1] : sorted[0] + total) - gw / 2]) : [[0, total]];
-    for (const [s0, s1] of spans) {
-      if (s1 - s0 < 1) continue;
-      const line = [at(s0)];
-      for (let k = 0; k <= pts.length * 2; k++) { const c = cum[k % pts.length] + (k >= pts.length ? total : 0); if (c > s0 && c < s1) line.push(at(c)); }
-      line.push(at(s1));
-      M.addPath(map, line.map(([x, y]) => ({ x, y })), { width: 1.3, terrain: "stone" });
-    }
     for (const t of cw.towers ?? []) {
       const [x, y] = to(t), ring = [];
       for (let k = 0; k < 14; k++) ring.push([x + Math.cos((k / 14) * Math.PI * 2) * towerR, y + Math.sin((k / 14) * Math.PI * 2) * towerR]);
       if (ring.some(([a, b]) => a < 0.3 || b < 0.3 || a > W - 0.3 || b > H - 0.3)) continue;
       M.paintArea(map, [poly.pointsRing(ring)], "stone");
-      M.addWall(map, ring.map(([a, b]) => ({ x: a, y: b })), true);
+      M.addWall(map, ring.map(([a, b]) => ({ x: a, y: b })), true).style = "tower";
     }
   }
   return cw.gates.length;
 }
 
-/** Place du marché : une statue (pilier) ou une fontaine (margelle ronde), des étals autour. */
+/** Place du marché : une statue (pilier) ou une fontaine ; rend sa place pour les étals (town-dress.js). */
 function market(map, ward, to, rng) {
   const obj = ward.geometry[0];
   if (!obj) return;
@@ -187,13 +195,8 @@ function market(map, ward, to, rng) {
     const ring = [];
     for (let k = 0; k < 14; k++) ring.push([x + Math.cos((k / 14) * Math.PI * 2) * 1.6, y + Math.sin((k / 14) * Math.PI * 2) * 1.6]);
     M.paintArea(map, [poly.pointsRing(ring)], "stone");
-    M.addWall(map, ring.map(([a, b]) => ({ x: a, y: b })), true);
+    M.addWall(map, ring.map(([a, b]) => ({ x: a, y: b })), true).style = "fountain";
   }
-  const shape = ward.patch.shape.map(to), cen = shape.reduce((s, q) => [s[0] + q[0] / shape.length, s[1] + q[1] / shape.length], [0, 0]);
-  const R = Math.min(...shape.map((q) => Math.hypot(q[0] - cen[0], q[1] - cen[1]))) * 0.6;
-  for (let k = 0, n = 5 + Math.floor(rng.float() * 4); k < n; k++) {
-    const a = (k / n) * Math.PI * 2 + rng.float() * 0.3, sx = cen[0] + Math.cos(a) * R, sy = cen[1] + Math.sin(a) * R;
-    M.addProp(map, "table", sx, sy, (a * 180) / Math.PI + 90, 0.8);
-    M.addProp(map, rng.bool() ? "crate" : "barrel", sx + Math.cos(a) * 1, sy + Math.sin(a) * 1, Math.round(rng.float() * 360), 0.55);
-  }
+  const shape = ward.patch.shape.map(to), R = Math.min(...shape.map((q) => Math.hypot(q[0] - x, q[1] - y)));
+  return { x, y, r: Math.max(4, R * 0.95), hub: ward.statue ? 1 : 2.2 };
 }

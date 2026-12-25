@@ -9,11 +9,13 @@ import { BIOMES, sowBiome, applyBiome, pruneBiome, clearCliffFaces } from "./bio
 import { onGroundTile } from "./ground-tiles.js";
 import { WAR_LAYOUTS, WARLESS } from "./war.js";
 import { generateSettlement, settlementDefaults, SETTLEMENT_KINDS, ENCLOSURES, MATERIALS, TOWN_BIOMES } from "./town.js";
+import { TOWN_STATES } from "./town-dress.js";
 import * as M from "./model.js";
 import * as P from "./poly.js";
 import { flattenNodes, rectNodes, ellipseNodes, smoothNodes, rdp, cleanNode, polylineLength } from "./curves.js";
 import { ringsPath as ringsPathD } from "./render.js";
 import { renderPaths, renderWater } from "./render.js";
+import { finishGround, finishMarks, finishTop, renderRoofs, roofed } from "./finish/index.js";
 import { cliffSVG, renderCliffs } from "./cliff.js";
 import { WindPreview } from "./wind-preview.js";
 import { WindPreviewLegacy } from "./wind-preview-legacy.js";
@@ -172,6 +174,9 @@ export class MapEditor {
       townEnclosure: "none",
       townMaterial: "mix",
       townFurnish: "1",
+      townRoofs: "1",
+      townState: "intact",
+      townHarbor: "0",
       townBiome: "plains",
       doorWidth: 1,
       doorKind: "door",
@@ -182,6 +187,7 @@ export class MapEditor {
     this.tool = "shape";
     this.showGrid = true;
     this.animateWater = true;
+    this.showRoofs = true;
     this.snap = true;
 
     this.undoStack = [];
@@ -246,9 +252,12 @@ export class MapEditor {
           </svg>
           <svg class="cad-svg cad-svg-mid" xmlns="${SVG_NS}">
             <g class="cad-world-mid">
+              <g class="cad-finish"></g>
               <g class="cad-paths"></g>
+              <g class="cad-marks"></g>
               <g class="cad-props"></g>
               <g class="cad-walls"></g>
+              <g class="cad-roofs"></g>
             </g>
           </svg>
           <svg class="cad-svg cad-svg-top" xmlns="${SVG_NS}">
@@ -270,6 +279,7 @@ export class MapEditor {
             <span class="cad-sep"></span>
             ${pill("grid", "fa-border-all", t("CADASTRE.Editor.Grid"), t("CADASTRE.Editor.GridShort"))}
             ${pill("snap", "fa-magnet", t("CADASTRE.Editor.Snap"), t("CADASTRE.Editor.SnapShort"))}
+            ${pill("roofs", "fa-house-chimney", t("CADASTRE.Editor.Roofs"), t("CADASTRE.Town.Roof"))}
             ${pill("water", "fa-water", t("CADASTRE.Editor.AnimateWater"), t("CADASTRE.Editor.WaterShort"))}
             ${pill("wind", "fa-wind", t("CADASTRE.Editor.WindPreview"), t("CADASTRE.Editor.WindShort"))}
           </div>
@@ -325,6 +335,7 @@ export class MapEditor {
     this.el = {
       viewport: $(".cad-viewport"), svg: $(".cad-svg"), defs: $(".cad-defs"), world: $(".cad-world"), worldMid: $(".cad-world-mid"), svgMid: $(".cad-svg-mid"), water: $(".cad-water"), worldTop: $(".cad-world-top"), svgTop: $(".cad-svg-top"),
       bg: $(".cad-bg"), terrain: $(".cad-terrain"), cliffs: $(".cad-cliffs"), paths: $(".cad-paths"), props: $(".cad-props"), walls: $(".cad-walls"),
+      finish: $(".cad-finish"), marks: $(".cad-marks"), roofs: $(".cad-roofs"),
       grid: $(".cad-grid"), border: $(".cad-border"), overlay: $(".cad-overlay"), extraDefs: $(".cad-extra-defs"),
       toolOptions: $(".cad-tool-options"), mapOptions: $(".cad-map-options"),
       coords: $(".cad-coords"), hint: $(".cad-hint"), dirty: $(".cad-dirty"),
@@ -452,8 +463,25 @@ export class MapEditor {
     this.soilPreview?.invalidate();
     this._renderProps();
     this.el.walls.innerHTML = renderWalls(map, "editor", prefix);
+    this._renderFinish();
     this.el.grid.style.display = this.showGrid ? "" : "none";
     this._renderOverlay();
+  }
+
+  /** Finitions et toits : lourds à dessiner, refaits seulement quand eux-mêmes (ou les murs couverts) changent. */
+  _renderFinish() {
+    const { map, prefix } = this, el = this.el, clip = (svg) => (svg ? `<g clip-path="url(#${prefix}-clip)">${svg}</g>` : "");
+    const F = map.finish, sig = F ? `${prefix}|${map.width}|${map.height}|${JSON.stringify(F)}` : "";
+    if (sig !== this._finishSig) {
+      this._finishSig = sig;
+      el.finish.innerHTML = F ? clip(finishGround(map, prefix)) : "";
+      el.marks.innerHTML = F ? clip(finishMarks(map, prefix)) : "";
+    }
+    const roofSig = this.showRoofs ? `${sig}|${JSON.stringify(roofed(map))}` : "";
+    if (roofSig !== this._roofSig) {
+      this._roofSig = roofSig;
+      el.roofs.innerHTML = this.showRoofs ? clip(renderRoofs(map, prefix) + (F ? finishTop(map, prefix) : "")) : "";
+    }
   }
 
   _applyView() {
@@ -802,6 +830,9 @@ export class MapEditor {
           + (o.townKind === "city" ? "" : title("CADASTRE.Town.Roads") + segmented("townRoads", ["1", "2", "3", "4"], "CADASTRE.Town.RoadCount"))
           + title("CADASTRE.Town.Enclosure") + segmented("townEnclosure", ENCLOSURES, "CADASTRE.Town.Enclosures")
           + title("CADASTRE.Town.Material") + segmented("townMaterial", MATERIALS, "CADASTRE.Town.Materials")
+          + title("CADASTRE.Town.State") + segmented("townState", TOWN_STATES, "CADASTRE.Town.States")
+          + title("CADASTRE.Town.Harbor") + segmented("townHarbor", ["1", "0"], "CADASTRE.Town.YesNo")
+          + title("CADASTRE.Town.Roofs") + segmented("townRoofs", ["1", "0"], "CADASTRE.Town.YesNo")
           + title("CADASTRE.Town.Furnish") + segmented("townFurnish", ["1", "0"], "CADASTRE.Town.YesNo")
           + title("CADASTRE.Town.Biome") + `<div class="cad-swatches">${biomes}</div>`
           + `<p class="cad-note">${esc(t("CADASTRE.Town.Note"))}</p>`
@@ -890,8 +921,14 @@ export class MapEditor {
     if (sel.type === "wall") {
       const wall = this.map.walls.find((w) => w.id === sel.id);
       if (!wall) return "";
+      const pick = (field, label, values, current, names) => `<label>${esc(t(`CADASTRE.Panel.${label}`))}<select data-field="${field}">${values.map((v) =>
+        `<option value="${v}" ${(current ?? "") === v ? "selected" : ""}>${esc(t(`CADASTRE.Panel.${names}.${v === "" ? "none" : v}`))}</option>`).join("")}</select></label>`;
       return `<p class="cad-note"><strong>${esc(t("CADASTRE.Panel.SelWall"))}</strong> · ${esc(t("CADASTRE.Panel.Nodes", { n: wall.nodes.length }))}</p>
         <label class="cad-check"><input type="checkbox" data-field="selWallClosed" ${wall.closed ? "checked" : ""} ${wall.nodes.length < 3 ? "disabled" : ""}> ${esc(t("CADASTRE.Panel.WallClosed"))}</label>
+        ${pick("selWallStyle", "WallLook", ["", ...M.WALL_STYLES], wall.style, "WallLooks")}
+        ${wall.closed ? pick("selWallRoof", "Roof", ["", ...M.ROOFS], wall.roof, "RoofKinds") : ""}
+        ${wall.roof || wall.style ? pick("selWallHurt", "Damage", wall.roof ? [0, 1, 2] : [0, 1], wall.hurt ?? 0, "Damages") : ""}
+        ${wall.closed && wall.roof ? `<label class="cad-check"><input type="checkbox" data-field="selWallSmoke" ${wall.smoke ? "checked" : ""}> ${esc(t("CADASTRE.Panel.Chimney"))}</label>` : ""}
         ${actions()}`;
     }
     if (sel.type === "path") {
@@ -970,6 +1007,7 @@ export class MapEditor {
     if (redo) redo.disabled = !this.redoStack.length;
     this.root.querySelector('[data-action="grid"]')?.classList.toggle("active", this.showGrid);
     this.root.querySelector('[data-action="snap"]')?.classList.toggle("active", this.snap);
+    this.root.querySelector('[data-action="roofs"]')?.classList.toggle("active", this.showRoofs);
     this.root.querySelector('[data-action="water"]')?.classList.toggle("active", this.animateWater);
     this.root.querySelector('[data-action="wind"]')?.classList.toggle("active", !!this.windPreview?.enabled);
     this.el.dirty.hidden = !this.dirty;
@@ -1264,6 +1302,7 @@ export class MapEditor {
       case "wind":
         this.windPreview.setEnabled(!this.windPreview.enabled);
         return this._updateTopbar();
+      case "roofs": this.showRoofs = !this.showRoofs; this._updateTopbar(); return this._renderFinish();
       case "water":
         this.animateWater = !this.animateWater;
         if (this.animateWater) this.el.svg.unpauseAnimations?.(); else this.el.svg.pauseAnimations?.();
@@ -1307,7 +1346,8 @@ export class MapEditor {
         this._begin();
         const res = generateSettlement(this.map, mulberry32((Date.now() ^ (Math.random() * 2 ** 32)) >>> 0), {
           kind: o.townKind, size: o.townSize, roads: Number(o.townRoads), enclosure: o.townEnclosure,
-          material: o.townMaterial, furnish: o.townFurnish === "1", biome: o.townBiome || null
+          material: o.townMaterial, furnish: o.townFurnish === "1", biome: o.townBiome || null,
+          roofs: o.townRoofs === "1", state: o.townState, harbor: o.townHarbor === "1"
         });
         this.selection = null;
         this._commit(true, { full: true });
@@ -1356,6 +1396,10 @@ export class MapEditor {
     this._begin();
     let changed = false;
     if (field === "selWallClosed") changed = M.setWallClosed(this.map, id, value);
+    else if (field === "selWallStyle") changed = M.updateWall(this.map, id, { style: value });
+    else if (field === "selWallRoof") changed = M.updateWall(this.map, id, { roof: value });
+    else if (field === "selWallHurt") changed = M.updateWall(this.map, id, { hurt: Number(value) });
+    else if (field === "selWallSmoke") changed = M.updateWall(this.map, id, { smoke: value ? 1 : 0 });
     else if (field === "selDoorWidth") changed = M.updateDoor(this.map, id, { w: value });
     else if (field === "selPropAngle") changed = M.updateProp(this.map, id, { a: value });
     else if (field === "selPropScale") changed = M.updateProp(this.map, id, { k: value });
