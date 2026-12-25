@@ -156,9 +156,12 @@ export function waterRings(map) {
   return rings;
 }
 
+/** Taille du motif du fond de rivière (cases). */
+export const RIVERBED = 4;
+
 /** Fond de rivière : galets aux contours arrondis, motif qui se raccorde (4 × 4 cases). */
-function riverbedPattern(id) {
-  const n = 5, size = 4, cell = size / n;
+export function riverbedPattern(id) {
+  const n = 5, size = RIVERBED, cell = size / n;
   const rand = mulberry32(1234);
   const jit = [];
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) jit.push([(rand() - 0.5) * cell * 0.55, (rand() - 0.5) * cell * 0.55]);
@@ -184,7 +187,7 @@ function riverbedPattern(id) {
   let sparkles = "";
   for (let i = 0; i < 10; i++) sparkles += `<circle cx="${f3(rand() * size)}" cy="${f3(rand() * size)}" r="${f3(0.015 + rand() * 0.02)}" fill="#e8fffb"/>`;
   return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${size}" height="${size}">`
-    + `<path d="${d}" fill="#000" fill-opacity="0.06" stroke="#9be8df" stroke-opacity="0.1" stroke-width="0.03"/>`
+    + `<path data-z="+0.07~0" d="${d}" fill="#000" fill-opacity="0.06" stroke="#9be8df" stroke-opacity="0.1" stroke-width="0.03"/>`
     + `<g opacity="0.55">${sparkles}</g></pattern>`;
 }
 
@@ -323,7 +326,7 @@ function renderFlats(map) {
 const propGroup = (p, def, resolve) => `<g data-prop="${p.id}" transform="translate(${p.x} ${p.y}) rotate(${p.a}) scale(${p.k}) translate(${-def.w / 2} ${-def.h / 2})">${propArt(def, resolve, p.s)}</g>`;
 
 /** Graine stable tirée de l'identifiant d'un élément. */
-function idSeed(id) {
+export function idSeed(id) {
   let h = 2166136261;
   for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   return h >>> 0;
@@ -335,7 +338,7 @@ const PLANK_TONES = ["#6e5f4b", "#5e5242", "#7a6b55", "#4f4536", "#665a47", "#5a
  * Passerelle de planches : deux longerons, des planches posées en travers, inégales, un peu de
  * biais, quelques-unes manquantes ou cassées, des pieux aux bouts et le long des longerons.
  */
-function plankBridge(q, pts) {
+export function plankBridge(q, pts) {
   const rand = mulberry32(idSeed(q.id)), w = q.width, half = w / 2;
   // Longueurs cumulées le long de la ligne.
   const acc = [0];
@@ -357,7 +360,7 @@ function plankBridge(q, pts) {
   let body = "";
   // Longerons, sous les planches.
   for (const k of [-half * 0.72, half * 0.72]) {
-    body += `<path d="${side(k)}" stroke="#2c1f12" stroke-width="0.11" stroke-linecap="round" fill="none"/>`;
+    body += `<path data-z="0.02" data-m="wood" d="${side(k)}" stroke="#2c1f12" stroke-width="0.11" stroke-linecap="round" fill="none"/>`;
   }
   // Pieux : aux deux bouts et environ toutes les 1,6 case, juste hors du tablier.
   const posts = Math.max(1, Math.round(L / 1.6));
@@ -368,7 +371,7 @@ function plankBridge(q, pts) {
       const r = 0.07 + rand() * 0.035, o = half + 0.02;
       const cx = p.x - p.dy * o * sgn, cy = p.y + p.dx * o * sgn;
       shadow += `<circle cx="${f3(cx)}" cy="${f3(cy)}" r="${f3(r + 0.05)}" fill="#000" fill-opacity="0.5"/>`;
-      body += `<circle cx="${f3(cx)}" cy="${f3(cy)}" r="${f3(r)}" fill="#3a2816" stroke="#1e140a" stroke-width="0.025"/>`
+      body += `<circle data-z="0.4" data-m="wood" cx="${f3(cx)}" cy="${f3(cy)}" r="${f3(r)}" fill="#3a2816" stroke="#1e140a" stroke-width="0.025"/>`
         + `<circle cx="${f3(cx - r * 0.25)}" cy="${f3(cy - r * 0.25)}" r="${f3(r * 0.45)}" fill="#5a4229"/>`;
     }
   }
@@ -384,7 +387,7 @@ function plankBridge(q, pts) {
     const tone = PLANK_TONES[Math.floor(rand() * PLANK_TONES.length)];
     // Repère de la planche : u le long de la planche (en travers du pont), v le long du pont.
     body += `<g transform="translate(${f3(p.x)} ${f3(p.y)}) rotate(${f3(ang + 90)})">`
-      + `<rect x="${f3(x0)}" y="${f3(-th / 2)}" width="${f3(x1 - x0)}" height="${f3(th)}" rx="0.025" fill="${tone}" stroke="#24180c" stroke-width="0.02"/>`
+      + `<rect data-z="0.07" data-m="wood" x="${f3(x0)}" y="${f3(-th / 2)}" width="${f3(x1 - x0)}" height="${f3(th)}" rx="0.025" fill="${tone}" stroke="#24180c" stroke-width="0.02"/>`
       + `<path d="M${f3(x0 + 0.05)} ${f3(-th * 0.12)}H${f3(x1 - 0.08)}M${f3(x0 + 0.12)} ${f3(th * 0.22)}H${f3(x1 - 0.2)}" stroke="#000" stroke-opacity="0.18" stroke-width="0.012"/>`
       + `<path d="M${f3(x0 + 0.03)} ${f3(-th / 2 + 0.02)}H${f3(x1 - 0.03)}" stroke="#fff" stroke-opacity="0.1" stroke-width="0.018"/>`
       + (rand() < 0.5 ? `<circle cx="${f3(x0 + 0.08)}" cy="0" r="0.018" fill="#1a120a"/><circle cx="${f3(x1 - 0.08)}" cy="0" r="0.018" fill="#1a120a"/>` : "")

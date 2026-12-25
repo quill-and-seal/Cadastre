@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.33
+
+- **Carte de profondeur ultra détaillée**, jusqu'à 48 points par case au lieu de 12. Chaque élément dessiné y a sa vraie hauteur, au trait près : sacs de sable, planches et caillebotis, parois et poteaux, rondins, meubles, char, autel, gravats, mottes, murs de ruine pierre par pierre. Aussi : joints des pavés et des dalles, grain des sols peints, strates et fissures des falaises, galets des rivières, troncs, racines, rochers. Les objets de la bibliothèque prennent la forme de leur image. Réexporte tes cartes pour l'avoir.
+- **Voir le relief** montre ce relief fin, ombré par une lumière rasante.
+- Les liquides remplissent les joints et contournent ce qui dépasse : planches, cailloux, sacs.
+- **Boue.** La terre et l'herbe détrempées par l'eau, le sang ou l'acide deviennent de la boue : les liquides s'y comportent comme sur la boue, les pas y laissent empreintes et ornières, et on en emporte sous ses semelles. En séchant, elle s'éclaircit et se craquelle.
+- **Corps traîné** : un sillon bordé de bourrelets dans la terre, l'herbe, le sable, la boue ou la neige, plus ou moins profond selon le sol, en plus de la traînée de sang. Les liquides suivent ce sillon.
+
 ## 0.2.32
 
 - **Relief de la carte.** Chaque scène exportée garde une carte de profondeur : tranchées, cratères, lits d'eau, berges, falaises, murs et objets, avec la matière du sol. Réexporte tes cartes pour l'avoir ; une scène sans relief a un sol plat. **Voir le relief** l'affiche en jeu.

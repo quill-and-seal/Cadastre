@@ -743,6 +743,14 @@ function growStones(rand, sp) {
   return { segs: [], tips, leaves };
 }
 
+/** Contour (coins) et sommet d'un rocher de rayon rr posé en (x, y) ; r : tirage, poursuivi par le dessin. */
+export function stoneOutline(l, rr, x, y, r = mulberry32((l.seed * 4294967296) >>> 0)) {
+  const n = 6 + Math.floor(r() * 4), pts = [];
+  for (let k = 0; k < n; k++) { const a = l.ang + (k / n) * Math.PI * 2 + (r() - 0.5) * 0.6, q = rr * (0.62 + r() * 0.42); pts.push([x + Math.cos(a) * q, y + Math.sin(a) * q * (0.78 + r() * 0.15)]); }
+  // Sommet un peu vers la lumière, plus ou moins haut.
+  return { pts, top: [x - rr * (0.05 + r() * 0.35), y - rr * (0.05 + r() * 0.35)] };
+}
+
 /** Mise à l'échelle : la couronne a exactement le rayon voulu (en cases). */
 function fit(tree, R) {
   let m = 0;
@@ -930,6 +938,17 @@ export function leafShape(l, kind, N = 36) {
   return { top, bot };
 }
 
+/** Squelette d'une plante, à sa taille et sans feuillage : tronc, racines, blocs de pierre (pas tourné). */
+export function skeleton(kind, seed, radius) {
+  const sp = SPECIES[kind] ?? SPECIES.oak;
+  const rand = mulberry32(seed >>> 0);
+  const grow = { conifer: growConifer, fern: growFern, stump: growStump, caps: growCaps, clump: growClump, lily: growLily, log: growLog, rosette: growRosette, stones: growStones }[sp.form] ?? growBroadleaf;
+  const tree = fit(grow(rand, sp), radius);
+  for (const g of tree.segs) if (g.w2 === undefined) g.w2 = g.w * 0.75;
+  if (!tree.segs.length) tree.zmax = Math.max(0.05, ...(tree.leaves ?? []).map((l) => l.p[2]));
+  return { sp, tree };
+}
+
 /**
  * Un arbre complet : squelette (segs), feuilles, et ses dimensions.
  * @param {string} kind    essence (SPECIES)
@@ -938,12 +957,7 @@ export function leafShape(l, kind, N = 36) {
  * @param {{detail?:number, rotation?:number}} [opts]  rotation en degrés
  */
 export function buildTree(kind, seed, radius, { detail = 1, rotation = 0, cull = true } = {}) {
-  const sp = SPECIES[kind] ?? SPECIES.oak;
-  const rand = mulberry32(seed >>> 0);
-  const grow = { conifer: growConifer, fern: growFern, stump: growStump, caps: growCaps, clump: growClump, lily: growLily, log: growLog, rosette: growRosette, stones: growStones }[sp.form] ?? growBroadleaf;
-  const tree = fit(grow(rand, sp), radius);
-  for (const g of tree.segs) if (g.w2 === undefined) g.w2 = g.w * 0.75;
-  if (!tree.segs.length) tree.zmax = Math.max(0.05, ...(tree.leaves ?? []).map((l) => l.p[2]));
+  const { sp, tree } = skeleton(kind, seed, radius);
   const leaves = tree.leaves ?? foliage(tree, mulberry32((seed ^ 0x9e3779b9) >>> 0), sp, detail);
   delete tree.leaves;
   if (sp.plates) platesOnly(tree, leaves, sp.plates);

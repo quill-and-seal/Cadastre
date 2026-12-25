@@ -23,27 +23,27 @@ const HEAD = 40;
 /** Par matière : absorption (par seconde), ce que le sol peut boire, imbibition, film retenu. */
 //                 pierre bois  terre sable boue  neige herbe gravier eau
 const SOAK =      [0,     0.02, 0.10, 0.55, 0.03, 0.40, 0.09, 0.30,  0];
-const CAPACITY =  [0,     0.35, 0.90, 1.60, 0.70, 1.30, 0.80, 0.80,  0];
+export const CAPACITY =  [0,     0.35, 0.90, 1.60, 0.70, 1.30, 0.80, 0.80,  0];
 const WICK =      [0,     0.05, 0.12, 0.25, 0.60, 1.40, 0.10, 0.05,  0];
 const HOLD =      [0.19,  0.19, 0.22, 0.22, 0.20, 0.25, 0.30, 0.25,  0];
 
 /**
  * Liquides. flow : fluidité ; edge : épaisseur qu'il faut pour gagner du terrain à plat ;
  * clot : secondes avant qu'il se fige (0 : jamais) ; dry : part de la durée de séchage réglée ;
- * vanish : s'évapore sans laisser de trace. Couleurs (0..1) : thin, mince ; deep, épais ;
+ * vanish : s'évapore sans laisser de trace ; wets : détrempe la terre (mud.js). Couleurs (0..1) : thin, mince ; deep, épais ;
  * crust, mince et sec ; dark, épais et sec. murk : trouble dans l'eau ; k : opacité.
  */
-const blood = (o) => ({ flow: 1, edge: 0.9, clot: 260, dry: 1, gloss: 1, k: 2.6, blood: true, ...o });
+const blood = (o) => ({ flow: 1, edge: 0.9, clot: 260, dry: 1, gloss: 1, k: 2.6, blood: true, wets: 0.8, ...o });
 export const LIQUIDS = {
   blood: blood({ thin: [0.43, 0.018, 0.014], deep: [0.155, 0.004, 0.006], crust: [0.24, 0.075, 0.04], dark: [0.075, 0.022, 0.018], murk: [0.36, 0.03, 0.028] }),
   black: blood({ thin: [0.10, 0.045, 0.05], deep: [0.02, 0.01, 0.014], crust: [0.09, 0.07, 0.06], dark: [0.03, 0.025, 0.025], murk: [0.06, 0.03, 0.04] }),
   green: blood({ thin: [0.22, 0.42, 0.04], deep: [0.05, 0.17, 0.01], crust: [0.20, 0.24, 0.07], dark: [0.07, 0.10, 0.03], murk: [0.20, 0.42, 0.06] }),
   blue: blood({ thin: [0.05, 0.16, 0.46], deep: [0.01, 0.03, 0.18], crust: [0.09, 0.13, 0.24], dark: [0.03, 0.04, 0.10], murk: [0.06, 0.16, 0.45] }),
   gold: blood({ thin: [0.80, 0.50, 0.08], deep: [0.52, 0.27, 0.02], crust: [0.55, 0.38, 0.12], dark: [0.34, 0.21, 0.06], murk: [0.75, 0.50, 0.12] }),
-  water: { flow: 2.2, edge: 0.55, clot: 0, dry: 0.35, vanish: true, gloss: 1.5, k: 0.7, thin: [0.07, 0.08, 0.075], deep: [0.035, 0.05, 0.05], crust: [0.08, 0.07, 0.05], dark: [0.06, 0.05, 0.04], murk: [0, 0, 0] },
+  water: { wets: 1, flow: 2.2, edge: 0.55, clot: 0, dry: 0.35, vanish: true, gloss: 1.5, k: 0.7, thin: [0.07, 0.08, 0.075], deep: [0.035, 0.05, 0.05], crust: [0.08, 0.07, 0.05], dark: [0.06, 0.05, 0.04], murk: [0, 0, 0] },
   oil: { flow: 0.6, edge: 0.7, clot: 0, dry: 0, gloss: 1.3, k: 2.8, thin: [0.12, 0.085, 0.03], deep: [0.025, 0.018, 0.012], crust: [0.06, 0.045, 0.03], dark: [0.03, 0.022, 0.016], murk: [0.05, 0.04, 0.03] },
-  mud: { flow: 0.35, edge: 1.5, clot: 60, dry: 1.5, gloss: 0.45, k: 3, thin: [0.27, 0.19, 0.115], deep: [0.19, 0.13, 0.08], crust: [0.40, 0.31, 0.21], dark: [0.34, 0.26, 0.17], murk: [0.36, 0.27, 0.16] },
-  acid: { flow: 1.2, edge: 0.75, clot: 0, dry: 0.6, vanish: true, gloss: 1.1, k: 1.7, thin: [0.48, 0.70, 0.08], deep: [0.26, 0.52, 0.03], crust: [0.20, 0.22, 0.08], dark: [0.12, 0.13, 0.05], murk: [0.45, 0.72, 0.12] }
+  mud: { wets: 1, flow: 0.35, edge: 1.5, clot: 60, dry: 1.5, gloss: 0.45, k: 3, thin: [0.27, 0.19, 0.115], deep: [0.19, 0.13, 0.08], crust: [0.40, 0.31, 0.21], dark: [0.34, 0.26, 0.17], murk: [0.36, 0.27, 0.16] },
+  acid: { wets: 1, flow: 1.2, edge: 0.75, clot: 0, dry: 0.6, vanish: true, gloss: 1.1, k: 1.7, thin: [0.48, 0.70, 0.08], deep: [0.26, 0.52, 0.03], crust: [0.20, 0.22, 0.08], dark: [0.12, 0.13, 0.05], murk: [0.45, 0.72, 0.12] }
 };
 export const BLOODS = Object.keys(LIQUIDS).filter((k) => LIQUIDS[k].blood);
 /** Liquides que le MJ peut verser. */
@@ -332,6 +332,16 @@ export class Liquid {
     }
   }
 
+  /** Scène rouverte : ce qui s'évapore a séché depuis qu'il a coulé là. */
+  age(now) {
+    if (!this.kind.vanish || !this.dry) return;
+    for (let i = 0; i < this.amt.length; i++) if (this.amt[i] || this.stain[i]) {
+      const lose = Math.max(0, now - this.born[i]) / this.dry;
+      this.amt[i] = Math.max(0, this.amt[i] - lose); this.stain[i] = Math.max(0, this.stain[i] - lose);
+    }
+    for (const c of this.used) this.dirty.add(c);
+  }
+
   /** Volume posé au sol (film et sol imbibé), et dissous dans l'eau. */
   volume() {
     const k = 1 / this.rl.R ** 2;
@@ -355,7 +365,7 @@ export class Liquid {
 /*  Gouttes, traînées, empreintes               */
 /* -------------------------------------------- */
 
-export const MARK = { DROP: 0, BOOT: 1, SMEAR: 2 };
+export const MARK = { DROP: 0, BOOT: 1, SMEAR: 2, PRINT: 3 };
 
 /** Une goutte partie de (x, y) : où elle tombe, arrêtée par ce qui dépasse du sol. */
 function fly(rl, x, y, a, d) {
@@ -372,6 +382,7 @@ function fly(rl, x, y, a, d) {
  *   hit  : { x, y, a (direction du coup, null : toutes), p (gravité 0..1), r (rayon du jeton) }
  *   drip : { pts, p, r, v (cases par seconde), drag }
  *   step : { pts, p, r, v }
+ *   walk : { pts, r, v } : pas dans la boue, enfoncés, qui ne pâlissent pas
  * at : délai (secondes) avant que la marque se pose ; ox, oy : d'où part la goutte.
  */
 export function eventMarks(ev, rl) {
@@ -404,13 +415,14 @@ export function eventMarks(ev, rl) {
   if (!s) return out;
   const v = ev.v || 6;
   const at = (d) => { let k = 1; while (k < len.length - 1 && len[k] < d) k++; const [ax, ay] = ev.pts[k - 1], [bx, by] = ev.pts[k], L = len[k] - len[k - 1] || 1, t = (d - len[k - 1]) / L; return { x: ax + (bx - ax) * t, y: ay + (by - ay) * t, a: Math.atan2(by - ay, bx - ax) }; };
-  if (ev.k === "step") {
+  if (ev.k === "step" || ev.k === "walk") {
     // Empreintes qui s'effacent pas après pas.
     const stride = Math.max(0.28, ev.r * 0.85), foot = Math.min(0.17, ev.r * 0.36);
-    for (let d = stride * 0.5, n = 0; d < s && n < 18; d += stride * (0.92 + rand() * 0.16), n++) {
-      const q = at(d), side = n % 2 ? 1 : -1, o = foot * 0.75 * side, k = ev.p * 0.87 ** n;
+    const walk = ev.k === "walk";
+    for (let d = stride * 0.5, n = 0; d < s && n < (walk ? 60 : 18); d += stride * (0.92 + rand() * 0.16), n++) {
+      const q = at(d), side = n % 2 ? 1 : -1, o = foot * 0.75 * side, k = walk ? 0.75 + rand() * 0.25 : ev.p * 0.87 ** n;
       if (k < 0.06) break;
-      mark({ type: MARK.BOOT, x: q.x - Math.sin(q.a) * o, y: q.y + Math.cos(q.a) * o, w: foot * 0.42 * side, l: foot, a: q.a + side * 0.12 + (rand() - 0.5) * 0.12, at: d / v, k });
+      mark({ type: walk ? MARK.PRINT : MARK.BOOT, x: q.x - Math.sin(q.a) * o, y: q.y + Math.cos(q.a) * o, w: foot * 0.42 * side, l: foot, a: q.a + side * 0.12 + (rand() - 0.5) * 0.12, at: d / v, k });
     }
     return out;
   }

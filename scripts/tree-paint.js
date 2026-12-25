@@ -7,7 +7,7 @@
  * Marche dans la page comme dans un worker (OffscreenCanvas).
  */
 import { mulberry32 } from "./catalog.js";
-import { leafShape, norm } from "./tree-gen.js";
+import { leafShape, norm, stoneOutline } from "./tree-gen.js";
 
 const INK = "#13221a", INK_A = "rgba(19,34,26,0.7)";
 /** Légère variation d'une couleur (faces de rocher). */
@@ -325,8 +325,7 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
       // arêtes vers les coins : chaque face est éclairée selon son orientation (lumière en haut à
       // gauche). Fissures, lichens en petites rosettes, ombre portée au sol.
       const lr = mulberry32((l.seed * 4294967296) >>> 0), c = hex(l.color), rr = Math.max(1, Lp / 2);
-      const n = 6 + Math.floor(lr() * 4), pts = [];
-      for (let k = 0; k < n; k++) { const a = l.ang + (k / n) * Math.PI * 2 + (lr() - 0.5) * 0.6, q = rr * (0.62 + lr() * 0.42); pts.push([x + Math.cos(a) * q, y + Math.sin(a) * q * (0.78 + lr() * 0.15)]); }
+      const { pts, top } = stoneOutline(l, rr, x, y, lr), n = pts.length;
       // Arêtes à peine émoussées : chaque coin est arrondi sur un petit bout.
       const shape = (dx = 0, dy = 0) => {
         const p = new Path2D(), at = (i, t) => { const a = pts[i % n], b = pts[(i + 1) % n]; return [a[0] + (b[0] - a[0]) * t + dx, a[1] + (b[1] - a[1]) * t + dy]; };
@@ -338,8 +337,7 @@ export function paintTree(built, ppc, { wind = true, sun = 1 } = {}) {
       const body = shape();
       ctx.lineJoin = "round"; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(0.7, rr * 0.06); ctx.stroke(body);
       ctx.save(); ctx.clip(body);
-      // Sommet un peu vers la lumière, plus ou moins haut : faces en éventail.
-      const top = [x - rr * (0.05 + lr() * 0.35), y - rr * (0.05 + lr() * 0.35)];
+      // Faces en éventail autour du sommet.
       for (let k = 0; k < n; k++) {
         const a = pts[k], b = pts[(k + 1) % n], mx = (a[0] + b[0]) / 2 - top[0], my = (a[1] + b[1]) / 2 - top[1];
         const lit = -(mx * 0.7071 + my * 0.7071) / (Math.hypot(mx, my) || 1);
