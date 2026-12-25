@@ -139,6 +139,8 @@ ${SOFT}void main() {
 
 /* ---------- marques ---------- */
 
+const LOOK_MUD = 0.35;
+
 export const MARK_FLOATS = 16;
 
 /** Range les marques pour la carte graphique. kindOf : indice du liquide ; ground : [matité, neige, herbe]. */
@@ -195,10 +197,11 @@ varying float vSize, vAir, vRound;
 uniform float uPPC, uDry;
 uniform float uKs[${kinds.length}];
 ${NOISE}${consts(SHADE)}
+const float MUD = ${LOOK_MUD}; // matité de la boue, qui la reconnaît
 void main() {
   float type = vC.y, seed = vC.z, k = vC.w, aa = clamp(1.4 / max(1.0, uPPC * vSize), 0.015, 0.6);
   int kind = int(floor(vD.w + 0.001));
-  float d, thick = 1.0;
+  float d, thick = 1.0, silt = 0.0;
   vec2 p = vUv;
   if (type < 0.5) {
     // Goutte : ronde à l'arrière, étirée en pointe vers l'avant ; petites pointes au bord.
@@ -228,19 +231,28 @@ void main() {
     float gone = noise(p * 5.0 + seed * 60.0) * 0.6 + noise(p * 15.0 + seed * 31.0) * 0.4;
     thick = (0.22 + 0.62 * tread) * smoothstep(0.88 - k * 1.05, 1.12 - k * 0.85, gone);
   } else {
-    // Traînée : stries dans le sens du déplacement.
-    float tip = floor(seed * 0.5 + 0.001), u = fract(vD.w) * 16.0 + p.x * 0.5, y = p.y;
+    // Traînée : du sang frotté. Des stries qui ondulent, se rejoignent et s'interrompent, des amas où le corps a pesé.
+    float tip = floor(seed * 0.5 + 0.001), u = fract(vD.w) * 16.0 + p.x * 0.31, y = p.y;
     seed -= tip * 2.0;
-    float streak = noise(vec2(u * 0.55 + seed * 9.0, y * 9.0 + seed * 70.0)) * 0.6 + noise(vec2(u * 1.1, y * 26.0 + seed * 13.0)) * 0.4;
-    d = max(abs(y) - 0.62 - 0.36 * noise(vec2(u * 0.9 + seed * 5.0, y > 0.0 ? 3.0 : 8.0)), abs(p.x) - 1.02);
-    thick = smoothstep(1.02 - k, 1.45 - k * 0.7, streak) * 0.75 * smoothstep(0.0, -0.3, abs(y) - 1.0);
+    // Tout ce qui est large est lu au sol (vPos) : continu d'un morceau au suivant, jamais répété.
+    float big = noise(vPos * 1.7 + seed * 23.0), mid = noise(vPos * 5.5 + seed * 41.0), fine = noise(vPos * 21.0);
+    float mud = abs(vD.x - MUD) < 0.02 ? 1.0 : 0.0;
+    y += (big - 0.5) * 0.55 + (mid - 0.5) * mix(0.26, 0.5, mud);
+    float streak = noise(vec2(u * 1.3 + seed * 9.0, y * 5.0 + seed * 70.0)) * 0.55 + noise(vec2(u * 2.6, y * 15.0 + seed * 13.0)) * 0.3 + fine * 0.15;
+    // Dans la boue, plus de lignes : des taches qui se fondent.
+    streak = mix(streak, big * 0.35 + mid * 0.45 + fine * 0.2, mud * 0.8);
+    float heavy = smoothstep(0.35, 0.75, noise(vPos * 1.1 + seed * 57.0));
+    d = max(abs(p.y) - 0.98 + 0.42 * mid + 0.28 * (1.0 - big), abs(p.x) - 1.02);
+    float need = 0.98 - k * 0.62 - heavy * 0.2;
+    thick = smoothstep(need - 0.12 - 0.12 * mud, need + 0.3, streak) * mix(0.5, 0.95, heavy) * smoothstep(0.02, -0.4, d);
     // Deux morceaux voisins se recouvrent en fondu.
-    thick *= smoothstep(1.13, 0.87, abs(p.x));
+    thick *= 1.0 - smoothstep(0.613, 1.0, abs(p.x));
     // Aux deux bouts, les stries s'effilent chacune à sa longueur.
     float ragged = 1.5 * noise(vec2(y * 7.0 + seed * 40.0, 2.0)) - 0.95;
     if (mod(tip, 2.0) > 0.5) thick *= smoothstep(ragged, ragged + 0.45, p.x);
     if (tip > 1.5) thick *= smoothstep(ragged, ragged + 0.45, -p.x);
-    aa = max(aa, 0.05);
+    aa = max(aa, mix(0.06, 0.22, mud));
+    silt = mud * (0.35 + 0.4 * mid);
   }
   float in0 = 1.0 - smoothstep(-aa, aa, d);
   if (in0 * thick < 0.004) discard;
@@ -253,6 +265,8 @@ void main() {
   vec2 slope = type < 0.5 ? p * 0.55 * smoothstep(-0.6, 0.0, d) : vec2(0.0);
   vec4 f = film(mix(thin, crust * mix(1.0, 0.7, matte), dry), mix(deep, dark, dry), thick * 0.8, kk, dry, slope, (1.0 - matte * 0.9) * (vAir > 0.5 ? 0.6 : 1.0));
   f *= in0 * mix(1.0, 0.72 + 0.4 * noise(vPos * 50.0), matte) * (1.0 - grass * 0.55 * smoothstep(0.4, 0.75, noise(vPos * vec2(60.0, 24.0))));
+  // Mêlé à la boue qu'il a remuée.
+  f.rgb = mix(f.rgb, vec3(0.17, 0.085, 0.055) * f.a, silt);
   gl_FragColor = f;
 }`;
 
@@ -273,7 +287,7 @@ export function sunVector(sun) {
 }
 
 /** Aspect du sol sous un liquide : matité, neige, herbe (0..1). */
-const LOOK = { [MAT.STONE]: [0.05, 0, 0], [MAT.WOOD]: [0.25, 0, 0], [MAT.EARTH]: [0.7, 0, 0], [MAT.SAND]: [1, 0, 0], [MAT.MUD]: [0.35, 0, 0], [MAT.SNOW]: [0.8, 1, 0], [MAT.GRASS]: [0.5, 0, 1], [MAT.GRAVEL]: [0.6, 0, 0], [MAT.WATER]: [0, 0, 0] };
+const LOOK = { [MAT.STONE]: [0.05, 0, 0], [MAT.WOOD]: [0.25, 0, 0], [MAT.EARTH]: [0.7, 0, 0], [MAT.SAND]: [1, 0, 0], [MAT.MUD]: [LOOK_MUD, 0, 0], [MAT.SNOW]: [0.8, 1, 0], [MAT.GRASS]: [0.5, 0, 1], [MAT.GRAVEL]: [0.6, 0, 0], [MAT.WATER]: [0, 0, 0] };
 export const groundLook = (mat) => LOOK[mat] ?? LOOK[MAT.STONE];
 
 /** Aspect du sol d'un bloc, aux mêmes points que Liquid.pixels. */
