@@ -239,22 +239,35 @@ export class WaterRenderer {
  * @param {object} settings  normalizeWater
  * @param {number} scale     pixels par case de l'image
  */
-export function paintStillWater(ctx, field, settings, scale, { tile = 2048, ox = 0, oy = 0 } = {}) {
+export function paintStillWater(ctx, field, settings, scale, { tile = 2048, ox = 0, oy = 0, keep = null } = {}) {
   // ox, oy : position (pixels de l'image entière) du coin de ce canvas, pour un fond découpé.
+  // keep : le même dessinateur d'un appel à l'autre (fond rendu en bandes), libéré par releaseStillWater.
   if (!field?.cells?.length && !field?.coast) return;
-  const glCanvas = document.createElement("canvas");
-  const r = new WaterRenderer(glCanvas, { preserve: true });
+  let r = keep?.r;
+  if (!r) {
+    r = new WaterRenderer(document.createElement("canvas"), { preserve: true });
+    if (keep) keep.r = r;
+  }
   try {
-    r.setField(field, settings, scale);
+    if (!keep || keep.field !== field || keep.settings !== settings || keep.scale !== scale) {
+      r.setField(field, settings, scale);
+      if (keep) Object.assign(keep, { field, settings, scale });
+    }
     const W = ctx.canvas.width, H = ctx.canvas.height;
     for (let y = 0; y < H; y += tile) {
       for (let x = 0; x < W; x += tile) {
         const w = Math.min(tile, W - x), h = Math.min(tile, H - y);
         r.render({ width: w, height: h, scale, tx: -(x + ox), ty: -(y + oy), time: 0 });
-        ctx.drawImage(glCanvas, 0, 0, w, h, x, y, w, h);
+        ctx.drawImage(r.canvas, 0, 0, w, h, x, y, w, h);
       }
     }
   } finally {
-    r.destroy();
+    if (!keep) r.destroy();
   }
+}
+
+/** Libère le dessinateur gardé par paintStillWater. */
+export function releaseStillWater(keep) {
+  keep?.r?.destroy();
+  if (keep) keep.r = keep.field = keep.settings = keep.scale = null;
 }

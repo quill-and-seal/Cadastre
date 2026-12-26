@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.37
+
+- **Export des scènes plus rapide.** Le fond de scène et les tuiles fines (Vellum) sont enregistrés en JPEG au lieu du WebP : le navigateur les encode des dizaines de fois plus vite, pour un poids et un rendu équivalents. Un village exporté sans Vellum passe d'environ 70 s à 50 s sur un petit ordinateur.
+- Pages d'arbres et d'ombres encodées en même temps.
+- Fond en tuiles fines : l'herbe et l'eau figées gardent un seul contexte WebGL pour toutes les bandes, au lieu d'en recréer un (et de renvoyer tous les brins) à chaque bande.
+- Le premier export avec Vellum refait toutes les tuiles (nouveau format).
+
 ## 0.2.34
 
 - **Les ombres du soleil suivent le relief.** Bords des tranchées, sacs de sable, talus, cratères, falaises et murs de ruine projettent une ombre qui tourne et s'allonge avec l'heure du soleil, jusqu'au fond des creux. Les pentes qui tournent le dos au soleil s'assombrissent.

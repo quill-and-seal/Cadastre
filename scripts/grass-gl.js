@@ -174,23 +174,38 @@ export class GrassRenderer {
  * @param {object} field  bladeField
  * @param {object} wind   réglages normalisés
  * @param {number} scale  pixels par case de l'image
+ * @param {{keep?:{r?:GrassRenderer, field?:object, wind?:object}}} [opts]  keep : le même
+ *   dessinateur (contexte WebGL et brins déjà envoyés) d'un appel à l'autre, pour un fond rendu
+ *   en bandes ; à libérer ensuite avec releaseStillGrass(keep).
  */
-export function paintStillGrass(ctx, field, wind, scale, { tile = 2048, ox = 0, oy = 0 } = {}) {
+export function paintStillGrass(ctx, field, wind, scale, { tile = 2048, ox = 0, oy = 0, keep = null } = {}) {
   // ox, oy : position (pixels de l'image entière) du coin de ce canvas, pour un fond découpé.
   if (!field?.count) return;
-  const glCanvas = document.createElement("canvas");
-  const r = new GrassRenderer(glCanvas, { preserve: true });
+  let r = keep?.r;
+  if (!r) {
+    r = new GrassRenderer(document.createElement("canvas"), { preserve: true });
+    if (keep) keep.r = r;
+  }
   try {
-    r.setField(field, wind);
+    if (!keep || keep.field !== field || keep.wind !== wind) {
+      r.setField(field, wind);
+      if (keep) { keep.field = field; keep.wind = wind; }
+    }
     const W = ctx.canvas.width, H = ctx.canvas.height;
     for (let y = 0; y < H; y += tile) {
       for (let x = 0; x < W; x += tile) {
         const w = Math.min(tile, W - x), h = Math.min(tile, H - y);
         r.render({ width: w, height: h, scale, tx: -(x + ox), ty: -(y + oy), time: 0 });
-        ctx.drawImage(glCanvas, 0, 0, w, h, x, y, w, h);
+        ctx.drawImage(r.canvas, 0, 0, w, h, x, y, w, h);
       }
     }
   } finally {
-    r.destroy();
+    if (!keep) r.destroy();
   }
+}
+
+/** Libère le dessinateur gardé par paintStillGrass. */
+export function releaseStillGrass(keep) {
+  keep?.r?.destroy();
+  if (keep) keep.r = keep.field = keep.wind = null;
 }
