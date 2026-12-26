@@ -3,9 +3,9 @@
  * la carte est rendue à N pixels par case, bande par bande, et découpée en tuiles de 512 px à
  * tous les niveaux de détail. Vellum ne charge ensuite que les tuiles visibles, au niveau du zoom.
  *
- *   tuiles/<clé>.vellum.webp   aperçu, en fond de scène (aussi fin que le fond habituel)
+ *   tuiles/<clé>.vellum.jpg    aperçu, en fond de scène (aussi fin que le fond habituel)
  *   tuiles/<clé>.xml           description de la découpe (format Deep Zoom)
- *   tuiles/<clé>_files/N/i_j.webp
+ *   tuiles/<clé>_files/N/i_j.jpg   (JPEG : encodé des dizaines de fois plus vite que le WebP)
  *
  * Les noms sont fixes pour une carte : un réexport remplace ses tuiles au lieu de les empiler
  * (Vellum reprend le « ?v=… » de l'aperçu pour ne pas montrer d'anciennes tuiles en cache).
@@ -17,7 +17,7 @@ export const PYRAMID_TILE = 512;
 /** Bandes rendues d'un coup (8 × 8 tuiles) : assez grand pour limiter les rendus du SVG entier. */
 const BAND = 4096;
 const PARALLEL_UPLOADS = 6;
-const QUALITY = 0.8;
+const QUALITY = 0.88;
 
 /** Finesses proposées pour le fond (pixels par case). */
 export const BACKGROUND_PPCS = [100, 200, 300, 400];
@@ -37,7 +37,13 @@ export function pyramidLevels(width, height, tile = PYRAMID_TILE) {
   return out;
 }
 
-const toBlob = (canvas, type = "image/webp", quality = QUALITY) => new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+const toBlob = (canvas, type = "image/jpeg", quality = QUALITY) => new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+/** Zones transparentes : la couleur de fond de la scène (le JPEG n'a pas de transparence). */
+const underlay = (canvas, color) => {
+  if (!color) return;
+  const ctx = canvas.getContext("2d");
+  ctx.save(); ctx.globalCompositeOperation = "destination-over"; ctx.fillStyle = color; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore();
+};
 
 /**
  * Rend et envoie la pyramide.
@@ -56,7 +62,8 @@ const toBlob = (canvas, type = "image/webp", quality = QUALITY) => new Promise((
  * @returns {Promise<{src:string, failed:number, sent:number, skipped:number}>}
  *   chemin de l'aperçu (avec son paramètre de version), tuiles non envoyées, envoyées, gardées
  */
-export async function exportPyramid({ map, ppc, preview, previewScale, render, key, onProgress, dirty = null }) {
+export async function exportPyramid({ map, ppc, preview, previewScale, render, key, onProgress, dirty = null, background = null }) {
+  underlay(preview, background);
   const FP = foundry.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
   const dir = `worlds/${game.world.id}/${MODULE_ID}/tuiles`;
   const mkdir = async (d) => { try { await FP.createDirectory("data", d); } catch { /* existe déjà */ } };
@@ -103,7 +110,7 @@ export async function exportPyramid({ map, ppc, preview, previewScale, render, k
     tx.imageSmoothingQuality = "high";
     tx.drawImage(src, sx, sy, sw, sh, 0, 0, w, h);
     const blob = await toBlob(tile);
-    await send(levelDir, new File([blob], name, { type: "image/webp" }));
+    await send(levelDir, new File([blob], name, { type: "image/jpeg" }));
     onProgress?.(++done, total);
   };
 
@@ -118,7 +125,7 @@ export async function exportPyramid({ map, ppc, preview, previewScale, render, k
         if (!changed(s, i, j, lw, lh)) continue;
         const x = i * PYRAMID_TILE, y = j * PYRAMID_TILE;
         const w = Math.min(PYRAMID_TILE, lw - x), h = Math.min(PYRAMID_TILE, lh - y);
-        await cut(preview, x * fx, y * fy, w * fx, h * fy, w, h, levelDir, `${i}_${j}.webp`);
+        await cut(preview, x * fx, y * fy, w * fx, h * fy, w, h, levelDir, `${i}_${j}.jpg`);
       }
       continue;
     }
@@ -137,9 +144,10 @@ export async function exportPyramid({ map, ppc, preview, previewScale, render, k
         const rx1 = Math.min(bw, Math.max(...todo.map((t) => t[0])) + PYRAMID_TILE);
         const ry1 = Math.min(bh, Math.max(...todo.map((t) => t[1])) + PYRAMID_TILE);
         const band = await render(s, [(bx + rx0) / s, (by + ry0) / s, (rx1 - rx0) / s, (ry1 - ry0) / s]);
+        underlay(band, background);
         for (const [x, y, i, j] of todo) {
           const w = Math.min(PYRAMID_TILE, bw - x), h = Math.min(PYRAMID_TILE, bh - y);
-          await cut(band, x - rx0, y - ry0, w, h, w, h, levelDir, `${i}_${j}.webp`);
+          await cut(band, x - rx0, y - ry0, w, h, w, h, levelDir, `${i}_${j}.jpg`);
         }
         band.width = band.height = 0;
       }
@@ -149,9 +157,9 @@ export async function exportPyramid({ map, ppc, preview, previewScale, render, k
 
   // Aperçu et description, une fois toutes les tuiles envoyées.
   await Promise.all(pending);
-  const previewPath = await upload(dir, new File([await toBlob(preview, "image/webp", 0.92)], `${key}.vellum.webp`, { type: "image/webp" }));
+  const previewPath = await upload(dir, new File([await toBlob(preview, "image/jpeg", 0.92)], `${key}.vellum.jpg`, { type: "image/jpeg" }));
   const dzi = `<?xml version="1.0" encoding="UTF-8"?>
-<Image xmlns="http://schemas.microsoft.com/deepzoom/2008" Format="webp" Overlap="0" TileSize="${PYRAMID_TILE}">
+<Image xmlns="http://schemas.microsoft.com/deepzoom/2008" Format="jpg" Overlap="0" TileSize="${PYRAMID_TILE}">
   <Size Width="${width}" Height="${height}"/>
 </Image>
 `;
@@ -167,7 +175,7 @@ export async function exportPyramid({ map, ppc, preview, previewScale, render, k
 /** Finesse de l'empreinte (pixels par case) : assez pour voir un caillou bouger. */
 export const PRINT_PPC = 16;
 /** Change quand le rendu des tuiles change : toutes les tuiles sont alors refaites. */
-export const TILES_VERSION = 2;
+export const TILES_VERSION = 3;
 
 /**
  * Empreinte d'un rendu de la carte entière à PRINT_PPC : un nombre par case, calculé sur ses

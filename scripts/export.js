@@ -9,13 +9,13 @@ import { renderSVG, defaultResolve } from "./render.js";
 import { usedAssetSources, isAssetKey } from "./library.js";
 import { windFlag, grassZone, normalizeWind } from "./wind.js";
 import { bladeField } from "./grass.js";
-import { paintStillGrass } from "./grass-gl.js";
+import { paintStillGrass, releaseStillGrass } from "./grass-gl.js";
 import { bladeField as bladeFieldLegacy } from "./grass-legacy.js";
 import { paintStillGrass as paintStillGrassLegacy } from "./grass-gl-legacy.js";
 import { legacyGrass } from "./wind-layer.js";
 import { waterFlag, buildField, normalizeWater } from "./water.js";
 import { soilFlag } from "./soil.js";
-import { paintStillWater } from "./water-gl.js";
+import { paintStillWater, releaseStillWater } from "./water-gl.js";
 import { buildWallData, textureScale } from "./walls.js";
 import { isEmpty } from "./model.js";
 import { fireflySpots } from "./biomes.js";
@@ -263,6 +263,25 @@ const canvasBlob = async (canvas, type, quality) => (canvas.convertToBlob
   ? canvas.convertToBlob({ type, quality })
   : new Promise((resolve) => canvas.toBlob(resolve, type, quality)));
 
+/**
+ * Image opaque (fond de scène, morceaux) en JPEG : le navigateur l'encode des dizaines de fois
+ * plus vite qu'en WebP, pour un poids voisin à cette qualité. Les zones transparentes prennent la
+ * couleur de fond de la scène, celle que Foundry montrerait dessous.
+ */
+export async function opaqueBlob(canvas, quality = 0.92, background = null) {
+  if (background) {
+    const ctx = canvas.getContext("2d");
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-over";
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
+  }
+  const jpeg = await canvasBlob(canvas, "image/jpeg", quality);
+  if (jpeg?.type === "image/jpeg") return { blob: jpeg, ext: "jpg" };
+  return { blob: await canvasBlob(canvas, "image/png"), ext: "png" };
+}
+
 /** Arbres générés, avec la progression affichée. */
 async function exportTrees(map) {
   // sun = 0 : silhouettes vues d'en haut, la scène les projette selon l'heure du soleil.
@@ -281,19 +300,20 @@ async function exportTrees(map) {
 /** Envoie les pages d'arbres ; renvoie le drapeau de scène du calque des arbres. */
 async function uploadTrees(map, trees) {
   const upload = async (list, suffix, quality) => {
-    const out = [];
-    for (const [i, p] of list.entries()) {
+    // Pages encodées en même temps (le navigateur les répartit sur ses cœurs).
+    return Promise.all(list.map(async (p, i) => {
       // Seule la partie remplie de la page est gardée.
       const h = Math.max(1, p.used);
       const c = makeCanvas(TREE_PAGE, h);
       c.getContext("2d").drawImage(p.color, 0, 0);
-      out.push({ color: await uploadImage(await canvasBlob(c, "image/webp", quality), "webp", map.name, `-${suffix}${i}`), w: TREE_PAGE, h });
-    }
-    return out;
+      const blob = await canvasBlob(c, "image/webp", quality);
+      c.width = c.height = 0;
+      return { color: await uploadImage(blob, "webp", map.name, `-${suffix}${i}`), w: TREE_PAGE, h };
+    }));
   };
-  const pages = await upload(trees.pages, "arbres", 0.95);
   // Ombres : posées dans la scène entre l'herbe et les arbres (plus dans l'image de fond).
-  const shadows = { ppc: trees.shadowPpc, pages: await upload(trees.shadowPages, "ombres", 0.9) };
+  const [pages, shadowPages] = await Promise.all([upload(trees.pages, "arbres", 0.95), upload(trees.shadowPages, "ombres", 0.9)]);
+  const shadows = { ppc: trees.shadowPpc, pages: shadowPages };
   // Drapeau compact : un modèle par dessin (morceaux en tableaux), chaque plante n'en garde
   // que la position, le numéro de modèle et sa rotation d'affichage.
   const r2 = (n) => Math.round(n * 100) / 100;
@@ -307,7 +327,17 @@ async function uploadTrees(map, trees) {
  * @param {{scene?:Scene|null, sourceId?:string}} [options]  scene : scène à mettre à jour, sinon une nouvelle est créée
  * @returns {Promise<{scene:Scene, created:boolean, reduced:boolean, missing:string[]}>}
  */
-export async function exportMap(map, { scene = null, sourceId = null, full = false } = {}) {
+export async function exportMap(map, options = {}) {
+  const keepGrass = {}, keepWater = {};
+  try {
+    return await exportScene(map, options, keepGrass, keepWater);
+  } finally {
+    releaseStillGrass(keepGrass);
+    releaseStillWater(keepWater);
+  }
+}
+
+async function exportScene(map, { scene = null, sourceId = null, full = false }, keepGrass, keepWater) {
   if (isEmpty(map)) throw new Error(game.i18n.localize("CADASTRE.Export.Empty"));
 
   // Scène d'une case entière (Atlas, une case y fait plus de 1,5 m) : tout dans une image plus
@@ -323,6 +353,9 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
   // L'eau, figée, aussi : la même que celle que le calque anime.
   const water = waterFlag(map);
   const waterField = water ? buildField(water) : null;
+  // Herbe et eau figées : un seul contexte WebGL (brins et eau envoyés une fois) pour toutes les
+  // bandes du fond en tuiles, au lieu d'un par bande.
+  const waterSettings = water ? normalizeWater(water.water) : null;
   // Sols peints (litière, aiguilles) : leur tuile doit être prête avant le rendu.
   const biomeSoil = map.biome && BIOME_SOILS[map.biome.id];
   const grounds = TERRAINS.filter((t) => t.ground && (map.terrains[t.id]?.length || t.id === biomeSoil || (t.id === churnSoil(map.biome?.id) && map.paths.some((q) => q.trench)))).map((t) => t.ground);
@@ -352,8 +385,8 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
     const ox = view ? view[0] * s : 0, oy = view ? view[1] * s : 0;
     return [
       renderSVG(map, { scale: s, resolve, part: "ground", view, groundPpc, cast, ...paint }),
-      (ctx) => { if (waterField) paintStillWater(ctx, waterField, normalizeWater(water.water), s, { ox, oy }); },
-      (ctx) => { if (field) (legacy ? paintStillGrassLegacy : paintStillGrass)(ctx, field, grassWind, s, { ox, oy }); },
+      (ctx) => { if (waterField) paintStillWater(ctx, waterField, waterSettings, s, { ox, oy, keep: keepWater }); },
+      (ctx) => { if (field) (legacy ? paintStillGrassLegacy(ctx, field, grassWind, s, { ox, oy }) : paintStillGrass(ctx, field, grassWind, s, { ox, oy, keep: keepGrass })); },
       renderSVG(map, { scale: s, resolve, part: "top", treeArt: () => "", view, groundPpc, cast, ...paint }),
       (ctx) => { if (region) paintRegionTrees(ctx, map, s, { ox, oy }); }
     ];
@@ -379,7 +412,7 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
     const note = ui.notifications?.info?.(label(0, "…"), { progress: true });
     try {
       const out = await exportPyramid({
-        map, ppc: fine, preview, previewScale: scale, key, dirty,
+        map, ppc: fine, preview, previewScale: scale, key, dirty, background: map.background,
         render: async (s, view) => {
           // Motif des sols peints aussi fin que la bande rendue.
           const groundPpc = s <= GROUND_PPC ? undefined : Math.min(512, Math.ceil(s / GROUND_PPC) * GROUND_PPC);
@@ -401,20 +434,19 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
       const c = document.createElement("canvas");
       c.width = dw; c.height = dh;
       c.getContext("2d").drawImage(preview, sx, sy, sw, sh, 0, 0, dw, dh);
-      let blob = await new Promise((resolve) => c.toBlob(resolve, "image/webp", quality)), ext = "webp";
-      if (blob?.type !== "image/webp") { blob = await new Promise((resolve) => c.toBlob(resolve, "image/png")); ext = "png"; }
+      const out = await opaqueBlob(c, quality, map.background);
       c.width = c.height = 0;
-      return { blob, ext };
+      return out;
     };
     const iw = preview.width, ih = preview.height, f = Math.min(1, LOW_SIDE / Math.max(iw, ih));
-    const low = await cut(0, 0, iw, ih, Math.max(1, Math.round(iw * f)), Math.max(1, Math.round(ih * f)), 0.7);
+    const low = await cut(0, 0, iw, ih, Math.max(1, Math.round(iw * f)), Math.max(1, Math.round(ih * f)), 0.75);
     src = await uploadImage(low.blob, low.ext, map.name, "-flou");
     const grid = pieceGrid(iw, ih);
     const panel = progressPanel(game.i18n.localize("CADASTRE.Progressive.Saving"), grid);
     let pieces;
     try {
       pieces = await Promise.all(grid.map(async (p, i) => {
-        const out = await cut(p.x, p.y, p.w, p.h, p.w, p.h, 0.8);
+        const out = await cut(p.x, p.y, p.w, p.h, p.w, p.h, 0.88);
         const piece = { ...p, src: await uploadImage(out.blob, out.ext, map.name, `-m${i}`) };
         panel.mark(i);
         return piece;
@@ -425,9 +457,7 @@ export async function exportMap(map, { scene = null, sourceId = null, full = fal
     }
     progressiveFlag = { v: 1, iw, ih, pieces };
   } else {
-    const webp = await new Promise((resolve) => preview.toBlob(resolve, "image/webp", 0.92));
-    const { blob, ext } = webp?.type === "image/webp" ? { blob: webp, ext: "webp" }
-      : { blob: await new Promise((resolve) => preview.toBlob(resolve, "image/png")), ext: "png" };
+    const { blob, ext } = await opaqueBlob(preview, 0.92, map.background);
     src = await uploadImage(blob, ext, map.name);
   }
   preview.width = preview.height = 0;
