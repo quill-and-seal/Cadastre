@@ -55,6 +55,7 @@ const WATER_FIELDS = [
   ["waterPeriod", "period", 3, 14, 0.5, (v) => `${v} s`],
   ["waterSpray", "spray", 0, 1, 0.05, pct]
 ];
+import { roomFrames } from "./floors.js";
 import { renderDefs, renderTerrains, renderProps, renderWalls, renderGrid, polylinePath, terrainFill, terrainPatternId, propArt, defaultResolve } from "./render.js";
 import { isAssetKey, assetIdOf, assetKey, embedAsset, refreshMapAssets, filterAssets, normalizeLibrary, pruneAssets } from "./library.js";
 import { HISTORY_LIMIT, MIN_CELLS, MAX_CELLS, MIN_GRID_SIZE, MAX_GRID_SIZE, log } from "./constants.js";
@@ -447,7 +448,10 @@ export class MapEditor {
       this.el.grid.innerHTML = renderGrid(map, 0.14);
     }
     this.el.bg.setAttribute("fill", map.background);
-    if (full || terrain) this.el.terrain.innerHTML = renderTerrains(map, prefix, { cliffs: false });
+    // Une pièce déplacée ou tournée emmène le sens de ses planches.
+    const roomSig = JSON.stringify(roomFrames(map)), turned = roomSig !== this._roomSig;
+    this._roomSig = roomSig;
+    if (full || terrain || turned) this.el.terrain.innerHTML = renderTerrains(map, prefix, { cliffs: false });
     // Falaises : un dessin lourd, refait seulement quand elles (ou la taille de la carte) changent.
     const cliffSig = `${prefix}|${map.width}|${map.height}|${JSON.stringify(map.cliffs ?? [])}`;
     if (cliffSig !== this._cliffSig) {
