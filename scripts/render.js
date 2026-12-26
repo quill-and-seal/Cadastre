@@ -12,6 +12,7 @@ import * as poly from "./poly.js";
 import { isAssetKey } from "./library.js";
 import { TREE_BY_TYPE, plantOrder } from "./trees.js";
 import { cutIntervals, polylineLength } from "./curves.js";
+import { laidFloors } from "./floors.js";
 import { abandoned, breach, ivy } from "./finish/overgrowth.js";
 import { firePlaces, glows } from "./hearth.js";
 import { fire } from "./finish/effects.js";
@@ -142,6 +143,14 @@ export function renderTerrains(map, prefix = "cad", { feather = true, cliffs: wi
       + (over ? `<path d="${d}" fill="${over}" stroke="${over}" stroke-width="${FEATHER * 2}" stroke-linejoin="round"/>` : "")
       + `</g>`;
   }
+  // Pièces tournées : planches et dalles suivent leurs murs. Un motif par pièce, qui reprend l'image du motif de la carte.
+  let turns = "";
+  for (const { key, rings, frame: q } of laidFloors(map)) {
+    const id = `${terrainPatternId(prefix, key)}-${safeKey(q.id)}`;
+    if (q.a) turns += `<pattern id="${id}" href="#${terrainPatternId(prefix, key)}" patternTransform="translate(${q.x} ${q.y}) rotate(${q.a})"/>`;
+    base += `<path d="${ringsPath(rings)}" fill="${q.a ? `url(#${id})` : terrainFill(prefix, key)}"/>`;
+  }
+  if (turns) base = `<defs>${turns}</defs>${base}`;
   // Falaises par-dessus les sols. Les bords fondus ne débordent pas hors de la carte.
   const cliffs = withCliffs ? renderCliffs(map) : "";
   return base || soft || cliffs ? `<g clip-path="url(#${prefix}-clip)">${base}${soft}${worn}${cliffs}</g>` : "";

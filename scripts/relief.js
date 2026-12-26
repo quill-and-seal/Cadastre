@@ -17,6 +17,7 @@ import { propHeight, WALL_HEIGHT, MAX_HEIGHT, MAX_DEPTH } from "./height-export.
 import { TREE_BY_TYPE, treeRadius } from "./trees.js";
 import { skeleton, stoneOutline } from "./tree-gen.js";
 import { propDef } from "./model.js";
+import { isLaid, roomFrames } from "./floors.js";
 import { trenchRings, renderTrenches, renderWires, churnSoil } from "./trench.js";
 import { cliffGeometry, cliffCuts, cliffSVG } from "./cliff.js";
 import { stampSVG, matrixOf } from "./depth-svg.js";
@@ -175,7 +176,7 @@ export function grainOf(px, n, size) {
 }
 
 /** Ajoute à chaque point le grain de son sol. soil : rang du sol de chaque point dans `ids`. */
-function addGrain(rl, soil, ids, grain) {
+function addGrain(rl, soil, ids, grain, frames = []) {
   const { W, H, R, h, m } = rl, bed = bake(riverbedPattern("lit"), RIVERBED, RIVERBED);
   const tiles = ids.map((id) => {
     const t = TERRAINS.find((q) => q.id === id), g = grain?.get(id);
@@ -185,9 +186,17 @@ function addGrain(rl, soil, ids, grain) {
     return { n: b.W, N: b.H, k: b.R, v: b.h, amp: 1 };
   });
   const wet = { n: bed.W, N: bed.H, k: bed.R, v: bed.h, amp: 1 };
+  // Dans une pièce tournée, le grain des planches et des dalles tourne avec elles (floors.js).
+  const turn = frames.length ? new Uint16Array(W * H) : null, laid = ids.map(isLaid);
+  frames.forEach((q, k) => fillRings(rl, [q.ring], (i) => { turn[i] = q.a ? k + 1 : 0; }));
+  const axes = frames.map((q) => [Math.cos((q.a * Math.PI) / 180), Math.sin((q.a * Math.PI) / 180), q.x, q.y]);
+  const at = (v, t, n) => { const q = Math.floor(v * t.k) % n; return q < 0 ? q + n : q; };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x, t = m[i] === MAT.WATER ? wet : tiles[soil[i]];
-    if (t) h[i] += t.amp * t.v[(Math.floor(((y + 0.5) / R) * t.k) % t.N) * t.n + (Math.floor(((x + 0.5) / R) * t.k) % t.n)];
+    if (!t) continue;
+    let u = (x + 0.5) / R, v = (y + 0.5) / R;
+    if (turn?.[i] && t !== wet && laid[soil[i]]) { const [c, s, ox, oy] = axes[turn[i] - 1], dx = u - ox, dy = v - oy; u = dx * c + dy * s; v = dy * c - dx * s; }
+    h[i] += t.amp * t.v[at(v, t, t.N) * t.n + at(u, t, t.n)];
   }
 }
 
@@ -363,7 +372,7 @@ export function buildRelief(map, { detail = 1, grain = null, masks = null, shade
       m[i] = SOIL_MAT[q.terrain] ?? MAT.STONE; soil[i] = n;
     });
   }
-  if (!shade) { addGrain(rl, soil, ids, grain); roughen(rl); }
+  if (!shade) { addGrain(rl, soil, ids, grain, roomFrames(map)); roughen(rl); }
 
   // Ce qui est posé, dans l'ordre où c'est dessiné. Les gravats et les planches épousent le sol ;
   // un objet d'une pièce garde son niveau.
