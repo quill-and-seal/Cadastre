@@ -83,7 +83,16 @@ function timber(pts, seed, out, hurt) {
     for (let i = 0; i < n; i++) beam += plank((i * L) / n - 0.02, ((i + 1) * L) / n + 0.02, -W, W, r, { tone: pick(T, r), nails: true, z: 1.9, burn: hurt && hurt < 3 ? r() * 0.7 : 0 });
     svg += at(ax, ay, a, beam);
   }
-  for (const [x, y] of [pts[0], ...pts.slice(1).filter((p, k) => Math.hypot(p[0] - pts[k][0], p[1] - pts[k][1]) > 0.6)]) posts += shape(path(hand(box(x - 0.2, y - 0.2, 0.4, 0.4), r, 0.012, 0.2)), "#94714b", 0.04, ` data-z="2" data-m="wood"`) + line(`M${f(x - 0.14)} ${f(y + 0.12)}V${f(y - 0.14)}H${f(x + 0.12)}`, "#ffe9c0", 0.022, 0.5) + disc(x, y, 0.03, INK);
+  // Poteaux d'équerre avec leurs murs ; à un angle, entre les deux.
+  const dir = (k) => (Math.atan2(pts[k + 1][1] - pts[k][1], pts[k + 1][0] - pts[k][0]) * 180) / Math.PI, last = pts.length - 1, loop = Math.hypot(pts[0][0] - pts[last][0], pts[0][1] - pts[last][1]) < 0.02;
+  pts.forEach(([x, y], k) => {
+    if (k && Math.hypot(x - pts[k - 1][0], y - pts[k - 1][1]) <= 0.6) return;
+    if (loop && k === last) return;
+    const a = k ? dir(k - 1) : loop ? dir(last - 1) : dir(0), d = (k < last ? dir(k) : a) - a, turn = a + (d - 90 * Math.round(d / 90)) / 2;
+    // Reflet du côté de la lumière (nord-ouest), quel que soit l'angle du poteau.
+    const lit = turn - 90 * Math.round(turn / 90);
+    posts += at(x, y, lit, shape(path(hand(box(-0.2, -0.2, 0.4, 0.4), r, 0.012, 0.2)), "#94714b", 0.04, ` data-z="2" data-m="wood"`) + line("M-0.14 0.12V-0.14H0.12", "#ffe9c0", 0.022, 0.5) + disc(0, 0, 0.03, INK));
+  });
   return svg + posts;
 }
 
