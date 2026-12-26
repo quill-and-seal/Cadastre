@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as M from "../scripts/model.js";
 import { mulberry32 } from "../scripts/catalog.js";
 import { roomFrames, laidFloors } from "../scripts/floors.js";
-import { renderTerrains } from "../scripts/render.js";
+import { renderTerrains, renderWalls } from "../scripts/render.js";
 import { buildRelief } from "../scripts/relief.js";
 import { generateSettlement } from "../scripts/town.js";
 import * as poly from "../scripts/poly.js";
@@ -46,4 +46,11 @@ test("village : chaque maison tournée a son sol d'équerre", () => {
   generateSettlement(map, mulberry32(3), { kind: "village", size: 0.6 });
   const floors = laidFloors(map), tilted = roomFrames(map).filter((q) => q.a);
   assert.ok(tilted.length > 10 && tilted.every((q) => floors.some((o) => o.frame.id === q.id)));
+});
+
+test("pans de bois : les poteaux sont d'équerre avec leurs murs", () => {
+  const { map, wall } = room(20); wall.style = "timber";
+  const turns = [...renderWalls(map).matchAll(/rotate\((-?[\d.]+)\)"><path[^>]*data-z="2"/g)].map((m) => Number(m[1]));
+  assert.equal(turns.length, 4);
+  assert.ok(turns.every((a) => Math.abs(a - 20) < 0.2), turns.join(" "));
 });
