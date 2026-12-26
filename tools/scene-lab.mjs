@@ -1,6 +1,6 @@
 /**
  * Banc d'essai de l'export hors de Foundry : le vrai exportMap, sur un Foundry factice, puis la scène
- * recomposée avec PixiJS et le calque des toits, un jeton dehors puis dedans.
+ * recomposée avec PixiJS, les ombres du soleil et le calque des toits, un jeton dehors puis dedans.
  *   node tools/scene-lab.mjs <dossier> <pixi-legacy.min.js> '{"kind":"village","seed":3,"state":"attacked","ember":true}'
  * PLAYWRIGHT_FROM : où trouver playwright.
  */
@@ -39,10 +39,10 @@ await page.evaluate(async (o) => {
     Hooks: { on: (k, f) => (hooks[k] ??= []).push(f), once() {}, callAll: (k, ...a) => hooks[k]?.forEach((f) => f(...a)) },
     CONST: { GRID_TYPES: { SQUARE: 1 } }, CONFIG: { Scene: { documentClass: { create: async (d) => Object.assign(scene, { width: d.width, height: d.height }) } } }, ui: {}, FilePicker: Picker,
     foundry: { utils: { randomID: () => "x", hasProperty: () => true }, applications: { apps: { FilePicker: Object.assign(Picker, { implementation: Picker }) } } },
-    game: { world: { id: "w" }, user: { isGM: false }, i18n: { localize: (k) => k, format: (k) => k }, settings: { get: () => undefined }, modules: { get: (id) => (o.ember && id === "ember-particles" ? { active: true, api } : undefined) } }
+    game: { world: { id: "w" }, user: { isGM: false }, i18n: { localize: (k) => k, format: (k) => k }, settings: { get: () => undefined, register() {} }, modules: { get: (id) => (o.ember && id === "ember-particles" ? { active: true, api } : undefined) } }
   });
   const I = (p) => import(`/scripts/${p}`), { mulberry32 } = await I("catalog.js"), M = await I("model.js"), { generateSettlement } = await I("town.js"), { exportMap } = await I("export.js");
-  const { registerRoofs } = await I("roof-layer.js");
+  const { registerRoofs } = await I("roof-layer.js"), { registerShade } = await I("shade-layer.js");
   const map = M.createMap({ name: "Banc", width: 40, height: 40 });
   // kind « biome » : une étendue sauvage et son sentier ; seul l'export est mesuré.
   const wild = async () => {
@@ -73,15 +73,16 @@ await page.evaluate(async (o) => {
   token.beginFill(0x3f7fd0).lineStyle(8, 0xffffff).drawCircle(0, 0, S * 0.42);
   primary.addChild(bg, token);
   const roof = flags.roofs.items.map((q) => ({ q, d: Math.hypot(q.x - res.centre[0], q.y - res.centre[1]) })).filter(({ q }) => q.w > 300).sort((a, b) => a.d - b.d)[0].q;
-  const c = [0, 1].map((k) => (Math.min(...roof.ring.map((p) => p[k])) + Math.max(...roof.ring.map((p) => p[k]))) / 2), k = 1200 / (26 * S);
+  const c = [0, 1].map((k) => (Math.min(...roof.ring.map((p) => p[k])) + Math.max(...roof.ring.map((p) => p[k]))) / 2), k = 1200 / ((o.view ?? 26) * S);
   app.stage.scale.set(k);
   app.stage.position.set(600 - c[0] * S * k, 400 - c[1] * S * k);
   const me = { center: { x: 0, y: 0 }, isOwner: true, controlled: false };
   const sight = new PIXI.Graphics();
   globalThis.foundry.canvas = { loadTexture: tex };
-  globalThis.canvas = { scene, app, primary, stage: app.stage, dimensions: { size: S, sceneX: 0, sceneY: 0 }, tokens: { placeables: [me] }, effects: { visionSources: { size: 1 } }, visibility: { vision: { sight }, testVisibility: () => true } };
+  globalThis.canvas = { scene, app, primary, stage: app.stage, ready: true, dimensions: { size: S, sceneX: 0, sceneY: 0, sceneWidth: map.width * S, sceneHeight: map.height * S }, tokens: { placeables: [me] }, effects: { visionSources: { size: 1 } }, visibility: { vision: { sight }, testVisibility: () => true } };
   globalThis.move = (inside) => { const y = inside ? c[1] : Math.max(...roof.ring.map((p) => p[1])) + 1.2; me.center = { x: c[0] * S, y: y * S }; token.position.set(c[0] * S, y * S); };
   move(false);
+  registerShade(); // avant les toits : les ombres sont dessous
   registerRoofs();
   Hooks.callAll("canvasReady");
   globalThis.report = () => console.log(`toits visibles ${primary.children.at(-1).children.filter((s) => s.alpha > 0).length}, contours ajoutés à la vue ${sight.children[0]?.geometry.graphicsData.length}`);
