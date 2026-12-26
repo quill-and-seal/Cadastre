@@ -18,6 +18,10 @@ const SORT_LAYER = 100, SORT = 1.5;
 export const SHADOW_LEVELS = [0.35, 0.6, 0.8, 1];
 /** Finesse du masque lu par l'eau, et de la gomme de l'eau (pixels par case). */
 const MASK_PPC = 16, ERASE_PPC = 16;
+/** Ombres du relief, dessinées une fois par heure du soleil : pixels par case et côté au plus. */
+const BAKE_PPC = 40, BAKE_SIDE = 4096;
+/** Flou de leur bord (écart-type, en cases) : il efface les marches de la carte des hauteurs. */
+const BAKE_SOFT = 0.06;
 /** Couleur des ombres (comme tree-paint.js). */
 export const SHADE_COLOR = 0x100e12;
 /** Opacité d'une ombre pleine, à l'intensité la plus forte. */
@@ -71,7 +75,9 @@ float H(vec2 p) {
 void main() {
   // Intérieur d'une pièce (vert) : à l'abri du soleil.
   if (texture2D(uHeight, vPos / uSize).g > 0.5) { gl_FragColor = vec4(0.0); return; }
-  float h0 = H(vPos), sh = 0.0;
+  // Le bord d'un mur compte comme son sommet : lissé vers le sol, il se ferait de l'ombre à lui-même.
+  const float b = 0.05;
+  float h0 = max(H(vPos), max(max(H(vPos + vec2(b, 0.0)), H(vPos - vec2(b, 0.0))), max(H(vPos + vec2(0.0, b)), H(vPos - vec2(0.0, b))))), sh = 0.0;
   // Pas serrés près du point (un sac, un bord), plus larges au loin ; pénombre qui s'élargit.
   // Départ décalé d'un point à l'autre (attaché à la carte) : sans lui, les pas dentellent le bord.
   vec2 c = floor(vPos * 64.0);
@@ -86,11 +92,31 @@ void main() {
     const float e = 0.08;
     vec2 g = vec2(H(vPos + vec2(e, 0.0)) - H(vPos - vec2(e, 0.0)), H(vPos + vec2(0.0, e)) - H(vPos - vec2(0.0, e))) / (2.0 * e);
     float lit = (1.0 + uLen * dot(g, uDir)) / sqrt(1.0 + dot(g, g));
-    // Une paroi à pic n'est pas une pente : son ombre portée suffit.
-    sh = max(sh, 0.6 * clamp(1.0 - lit, 0.0, 1.0) * (1.0 - smoothstep(1.5, 3.0, length(g))));
+    // Une paroi à pic n'est pas une pente : son ombre portée suffit. Ni le pied ou le bord d'un mur.
+    const float n = 0.2;
+    float hc = H(vPos), jump = max(max(abs(H(vPos + vec2(n, 0.0)) - hc), abs(H(vPos - vec2(n, 0.0)) - hc)), max(abs(H(vPos + vec2(0.0, n)) - hc), abs(H(vPos - vec2(0.0, n)) - hc)));
+    sh = max(sh, 0.6 * clamp(1.0 - lit, 0.0, 1.0) * (1.0 - smoothstep(1.5, 3.0, length(g))) * (1.0 - smoothstep(0.6, 1.0, jump)));
   }
   sh *= 0.92;
   gl_FragColor = vec4(vec3(${((SHADE_COLOR >> 16) / 255).toFixed(3)}, ${(((SHADE_COLOR >> 8) & 255) / 255).toFixed(3)}, ${((SHADE_COLOR & 255) / 255).toFixed(3)}) * sh, sh);
+}`;
+
+/** Flou en un sens (uStep : un pas, en cases), sur l'image des ombres. */
+const BLUR_FRAG = `
+precision highp float;
+varying vec2 vPos;
+uniform sampler2D uMap;
+uniform vec2 uSize;
+uniform vec2 uStep;
+void main() {
+  vec4 sum = vec4(0.0);
+  float total = 0.0;
+  for (int i = -4; i <= 4; i++) {
+    float w = exp(-float(i * i) / 8.0);
+    sum += texture2D(uMap, (vPos + uStep * float(i)) / uSize) * w;
+    total += w;
+  }
+  gl_FragColor = sum / total;
 }`;
 
 /** Longueur d'ombre la plus grande à chercher (cases) : du plus haut au plus bas de la carte. */
@@ -123,7 +149,7 @@ export function shadeLayer() {
   parent.addChild(root);
   parent.sortDirty = true;
   shade = {
-    root, content, heights, trees, filter, mesh: null, maskRt: null, eraser: null, maskTimer: 0,
+    root, content, heights, trees, filter, mesh: null, baked: null, maskRt: null, eraser: null, maskTimer: 0,
     size: d.size, ox: d.sceneX ?? d.sceneRect?.x ?? 0, oy: d.sceneY ?? d.sceneRect?.y ?? 0,
     width: Math.round((d.sceneWidth ?? 0) / d.size), height: Math.round((d.sceneHeight ?? 0) / d.size)
   };
@@ -151,6 +177,7 @@ function applySun() {
     u.uDir = new Float32Array(sun.dir);
     u.uLen = sun.len;
     u.uReach = reachOf(shade.span, sun);
+    bakeHeights();
   }
   refreshShadeLevel();
   scheduleMask();
@@ -228,6 +255,45 @@ function setEraser(rings) {
   shade.eraser = shade.root.addChild(sprite);
 }
 
+/**
+ * Ombres du relief : dessinées une fois pour toute la carte, puis adoucies ; refaites seulement
+ * quand le soleil change, au lieu d'être cherchées à chaque image.
+ */
+function bakeHeights() {
+  const renderer = canvas.app?.renderer, mesh = shade?.mesh;
+  if (!renderer || !mesh) return;
+  const [W, H] = shade.extent, ppc = Math.min(BAKE_PPC, BAKE_SIDE / Math.max(W, H)), w = Math.ceil(W * ppc), h = Math.ceil(H * ppc);
+  const target = () => PIXI.RenderTexture.create({ width: w, height: h, scaleMode: PIXI.SCALE_MODES?.LINEAR ?? 1 });
+  if (!shade.baked) {
+    shade.baked = shade.heights.addChild(new PIXI.Sprite(target()));
+    shade.baked.position.set(shade.ox, shade.oy);
+    shade.baked.scale.set(shade.size / ppc);
+    diagMemory("ombres des objets", shade.heightBytes + w * h * 4);
+  }
+  const out = shade.baked.texture, tmp = target(), size = new Float32Array([w / ppc, h / ppc]);
+  // Un pas = une demi fois l'écart-type ; jamais plus fin qu'un demi-pixel.
+  const step = Math.max(BAKE_SOFT, 1 / ppc) / 2, transform = new PIXI.Matrix(ppc, 0, 0, ppc, 0, 0);
+  const uniforms = { uMap: out, uSize: size, uStep: new Float32Array([step, 0]) };
+  const blur = new PIXI.Mesh(mesh.geometry, PIXI.Shader.from(HEIGHT_VERT, BLUR_FRAG, uniforms), undefined, PIXI.DRAW_MODES.TRIANGLES);
+  try {
+    renderer.render(mesh, { renderTexture: out, transform, clear: true });
+    renderer.render(blur, { renderTexture: tmp, transform, clear: true });
+    blur.shader.uniforms.uMap = tmp;
+    blur.shader.uniforms.uStep = new Float32Array([0, step]);
+    renderer.render(blur, { renderTexture: out, transform, clear: true });
+  } catch (error) {
+    log("Ombres du relief non dessinées", error);
+  }
+  blur.destroy();
+  tmp.destroy(true);
+}
+
+function dropHeights() {
+  shade.mesh?.destroy();
+  if (shade.baked && !shade.baked.destroyed) shade.baked.destroy({ texture: true, baseTexture: true });
+  shade.mesh = shade.baked = null;
+}
+
 /** Objets et murs : carte des hauteurs exportée avec la scène. */
 async function loadHeights(flag) {
   if (!shade || !flag?.src) return;
@@ -246,11 +312,11 @@ async function loadHeights(flag) {
     uLen: sun.len, uMax: flag.maxHeight ?? 4, uDepth: flag.maxDepth ?? 0, uTop: flag.top ?? flag.maxHeight ?? 4, uReach: reachOf(shade.span, sun)
   };
   const mesh = new PIXI.Mesh(geometry, PIXI.Shader.from(HEIGHT_VERT, HEIGHT_FRAG, uniforms), undefined, PIXI.DRAW_MODES.TRIANGLES);
-  mesh.position.set(shade.ox, shade.oy);
-  mesh.scale.set(shade.size);
-  shade.heights.addChild(mesh);
+  if (shade.mesh) dropHeights();
   shade.mesh = mesh;
-  diagMemory("ombres des objets", (tex.baseTexture.realWidth ?? 0) * (tex.baseTexture.realHeight ?? 0) * 4);
+  shade.extent = [W, H];
+  shade.heightBytes = (tex.baseTexture.realWidth ?? 0) * (tex.baseTexture.realHeight ?? 0) * 4;
+  bakeHeights();
   scheduleMask();
 }
 
@@ -259,6 +325,7 @@ function teardown() {
   clearTimeout(shade.maskTimer);
   setShadowMask(null);
   shade.maskRt?.destroy(true);
+  dropHeights();
   if (!shade.root.destroyed) shade.root.destroy({ children: true });
   diagMemory("ombres des objets", 0);
   shade = null;
@@ -266,10 +333,7 @@ function teardown() {
 
 /** Objets et murs de la scène : leur carte des hauteurs, si elle a été exportée. */
 function refresh() {
-  if (shade?.mesh) {
-    shade.mesh.destroy();
-    shade.mesh = null;
-  }
+  if (shade) dropHeights();
   const flag = canvas.scene?.getFlag(MODULE_ID, "shade");
   if (!flag?.src || !shadeLayer()) return;
   loadHeights(flag);
