@@ -485,7 +485,8 @@ export function propArt(def, resolve = defaultResolve, seed = 0, hurt = 0, a = 0
  * sa taille) ; "" : arbre laissé de côté (à l'export, il est animé dans la scène) ; null : son
  * dessin simple, le temps qu'il soit calculé.
  */
-export function renderProps(map, prefix = "cad", resolve = defaultResolve, { treeArt = null, flames = true } = {}) {
+export function renderProps(map, prefix = "cad", resolve = defaultResolve, { treeArt = null, flames = true, only = null } = {}) {
+  // only : « things » (sous les murs) ou « plants » (par-dessus, comme dans la scène) ; tout sinon.
   // Les arbres portent leur propre ombre : ils restent hors du filtre (coûteux) des autres objets.
   // L'ordre de pose est conservé : chaque suite d'objets ou d'arbres forme son propre groupe.
   let out = "", run = "", runIsTree = null;
@@ -501,6 +502,7 @@ export function renderProps(map, prefix = "cad", resolve = defaultResolve, { tre
     const def = PROP_BY_ID.get(p.type) ?? TREE_BY_TYPE.get(p.type) ?? (isAssetKey(p.type) ? map.assets?.[p.type.slice(6)] : null);
     if (!def || def.flat) continue;
     const isTree = !!def.tree;
+    if (only && isTree !== (only === "plants")) continue;
     if (isTree !== runIsTree) { flush(); runIsTree = isTree; }
     if (def.proc && treeArt) {
       const art = treeArt(p, def);
@@ -512,6 +514,7 @@ export function renderProps(map, prefix = "cad", resolve = defaultResolve, { tre
     run += propGroup(p, def, resolve);
   }
   flush();
+  if (only === "plants") return out;
   // Foyers et chandelles : la lueur au sol, puis les flammes (Ember s'en charge en plein air).
   const fires = firePlaces(map);
   return out + glows(map, fires, prefix) + fires.filter((o) => o.flame && (flames || o.indoor)).map((o) => fire({ x: o.x, y: o.y, r: o.flame, a: -Math.PI / 2, seed: o.seed })).join("");
@@ -649,8 +652,10 @@ export function renderContent(map, { mode = "export", grid = false, prefix = "ca
       + (map.finish ? finishGround(map, prefix) : "") : "")
     + (top ? renderPaths(map, prefix)
       + (map.finish ? finishMarks(map, prefix) : "")
-      + renderProps(map, prefix, resolve, { treeArt, flames })
+      + renderProps(map, prefix, resolve, { flames, only: "things" })
       + renderWalls(map, mode, prefix)
+      // Les feuillages passent au-dessus des murs, et sous les toits.
+      + renderProps(map, prefix, resolve, { treeArt, only: "plants" })
       + (roofs ? renderRoofs(map, prefix, { flames, view }) : "")
       + (map.finish ? finishTop(map, prefix, { flames }) : "")
       + (grid ? renderGrid(map) : "") : "");

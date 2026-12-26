@@ -258,6 +258,7 @@ export class MapEditor {
               <g class="cad-marks"></g>
               <g class="cad-props"></g>
               <g class="cad-walls"></g>
+              <g class="cad-plants"></g>
               <g class="cad-roofs"></g>
             </g>
           </svg>
@@ -335,7 +336,7 @@ export class MapEditor {
     const $ = (sel) => this.root.querySelector(sel);
     this.el = {
       viewport: $(".cad-viewport"), svg: $(".cad-svg"), defs: $(".cad-defs"), world: $(".cad-world"), worldMid: $(".cad-world-mid"), svgMid: $(".cad-svg-mid"), water: $(".cad-water"), worldTop: $(".cad-world-top"), svgTop: $(".cad-svg-top"),
-      bg: $(".cad-bg"), terrain: $(".cad-terrain"), cliffs: $(".cad-cliffs"), paths: $(".cad-paths"), props: $(".cad-props"), walls: $(".cad-walls"),
+      bg: $(".cad-bg"), terrain: $(".cad-terrain"), cliffs: $(".cad-cliffs"), paths: $(".cad-paths"), props: $(".cad-props"), walls: $(".cad-walls"), plants: $(".cad-plants"),
       finish: $(".cad-finish"), marks: $(".cad-marks"), roofs: $(".cad-roofs"),
       grid: $(".cad-grid"), border: $(".cad-border"), overlay: $(".cad-overlay"), extraDefs: $(".cad-extra-defs"),
       toolOptions: $(".cad-tool-options"), mapOptions: $(".cad-map-options"),
@@ -377,7 +378,13 @@ export class MapEditor {
   /* -------------------------------------------- */
 
   _renderProps() {
-    this.el.props.innerHTML = renderProps(this.map, this.prefix, this.resolve, { treeArt: (p, def) => this._treeArt(p, def) });
+    this.el.props.innerHTML = renderProps(this.map, this.prefix, this.resolve, { only: "things" });
+    this._renderPlants();
+  }
+
+  /** Les plantes : par-dessus les murs, sous les toits. */
+  _renderPlants() {
+    this.el.plants.innerHTML = renderProps(this.map, this.prefix, this.resolve, { treeArt: (p, def) => this._treeArt(p, def), only: "plants" });
   }
 
   /**
@@ -399,7 +406,7 @@ export class MapEditor {
         const f = (n) => Math.round(n / ppc * 1000) / 1000;
         this._treeImgs.set(key, { svg: `<image href="${r.url}" x="${f(-r.half)}" y="${f(-r.half)}" width="${f(r.shadowW)}" height="${f(r.shadowH)}"/>` });
         // Les arbres arrivent un par un : les objets sont redessinés au plus deux fois par seconde.
-        if (!this._treeRedraw) this._treeRedraw = setTimeout(() => { this._treeRedraw = 0; if (!this._destroyed) this._renderProps(); }, 400);
+        if (!this._treeRedraw) this._treeRedraw = setTimeout(() => { this._treeRedraw = 0; if (!this._destroyed) this._renderPlants(); }, 400);
       }).catch((error) => { log("Arbre non dessiné", error); });
     }
     return null;

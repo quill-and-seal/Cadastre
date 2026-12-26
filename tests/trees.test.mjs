@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { TREES, TREE_BY_TYPE, pickTreeKind } from "../scripts/trees.js";
 import { mulberry32 } from "../scripts/catalog.js";
+import * as M from "../scripts/model.js";
 import { createMap, addProp, normalizeMap, propAt, duplicateProp } from "../scripts/model.js";
 import { renderSVG } from "../scripts/render.js";
 
@@ -112,4 +113,12 @@ test("fougère, souche et champignons : générés, déterministes, à leur tail
   assert.ok(buildTree("fern", 3, 0.6).leaves.length > 100);
   assert.ok(buildTree("stump", 3, 0.5).tree.stumpR > 0.1);
   assert.ok(buildTree("mushrooms", 3, 0.15).leaves.every((l) => l.cap));
+});
+
+test("un arbre passe au-dessus des murs, un meuble dessous", () => {
+  const map = M.createMap({ width: 10, height: 10 });
+  M.addWall(map, [{ x: 2, y: 5 }, { x: 8, y: 5 }], false);
+  M.addProp(map, "tree-oak", 5, 5, 0, 0.4, 3); M.addProp(map, "table", 5, 4, 0, 1, 1);
+  const svg = renderSVG(map), wall = svg.indexOf('stroke-opacity="0.5" stroke-width="0.45"'), at = (type) => svg.indexOf(`data-prop="${map.props.find((p) => p.type === type).id}"`);
+  assert.ok(wall > 0 && at("table") < wall && at("tree-oak") > wall);
 });
