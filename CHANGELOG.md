@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.38
+
+- **Avec Vellum, la scène s'ouvre tout de suite.** L'export finit avec le fond habituel (un village : moins d'une minute au lieu de plus de 20). Les tuiles fines cuisent ensuite, avec leur barre de progression, et Vellum les prend dès qu'elles sont toutes envoyées. Réexporter la même carte arrête l'ancienne cuisson.
+- Cuisson des tuiles plus rapide : chaque bande ne contient plus que les objets qui la touchent, les tuiles s'encodent en parallèle, et les niveaux moins fins sont tirés des bandes déjà dessinées au lieu d'être redessinés.
+
 ## 0.2.37
 
 - **Export des scènes plus rapide.** Le fond de scène et les tuiles fines (Vellum) sont enregistrés en JPEG au lieu du WebP : le navigateur les encode des dizaines de fois plus vite, pour un poids et un rendu équivalents. Un village exporté sans Vellum passe d'environ 70 s à 50 s sur un petit ordinateur.
