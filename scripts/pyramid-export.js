@@ -16,7 +16,9 @@ import { MODULE_ID, log } from "./constants.js";
 export const PYRAMID_TILE = 512;
 /** Bandes rendues d'un coup (8 × 8 tuiles) : assez grand pour limiter les rendus du SVG entier. */
 const BAND = 4096;
-const PARALLEL_UPLOADS = 6;
+const PARALLEL_UPLOADS = 8;
+/** Bandes en cours en même temps : l'une se découpe et s'encode pendant que l'autre se dessine. */
+const PARALLEL_BANDS = 2;
 const QUALITY = 0.88;
 
 /** Finesses proposées pour le fond (pixels par case). */
@@ -59,10 +61,11 @@ const underlay = (canvas, color) => {
  * @param {((x0:number, y0:number, x1:number, y1:number)=>boolean)|null} [o.dirty]
  *   réexport partiel : la zone (en cases) a-t-elle changé depuis le dernier export ? Les tuiles
  *   des zones inchangées ne sont ni redessinées ni renvoyées. null : tout.
- * @returns {Promise<{src:string, failed:number, sent:number, skipped:number}>}
+ * @param {()=>boolean} [o.cancelled]  vrai : arrêter (null est renvoyé)
+ * @returns {Promise<{src:string, failed:number, sent:number, skipped:number}|null>}
  *   chemin de l'aperçu (avec son paramètre de version), tuiles non envoyées, envoyées, gardées
  */
-export async function exportPyramid({ map, ppc, preview, previewScale, render, key, onProgress, dirty = null, background = null }) {
+export async function exportPyramid({ map, ppc, preview, previewScale, render, key, onProgress, dirty = null, background = null, cancelled = () => false }) {
   underlay(preview, background);
   const FP = foundry.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
   const dir = `worlds/${game.world.id}/${MODULE_ID}/tuiles`;
@@ -102,21 +105,48 @@ export async function exportPyramid({ map, ppc, preview, previewScale, render, k
     pending.add(p);
   };
 
-  const tile = document.createElement("canvas");
-  const tx = tile.getContext("2d");
+  // Encodage : chaque tuile a son canvas, et plusieurs s'encodent en même temps (le navigateur
+  // répartit l'encodage sur ses cœurs) pendant que la bande suivante se dessine.
+  const encoding = new Set(), ENCODES = Math.max(2, Math.min(16, globalThis.navigator?.hardwareConcurrency ?? 4));
   const cut = async (src, sx, sy, sw, sh, w, h, levelDir, name) => {
+    while (encoding.size >= ENCODES) await Promise.race(encoding);
+    const tile = document.createElement("canvas");
     tile.width = w; tile.height = h;
+    const tx = tile.getContext("2d");
     tx.imageSmoothingEnabled = true;
     tx.imageSmoothingQuality = "high";
     tx.drawImage(src, sx, sy, sw, sh, 0, 0, w, h);
-    const blob = await toBlob(tile);
-    await send(levelDir, new File([blob], name, { type: "image/jpeg" }));
-    onProgress?.(++done, total);
+    const job = toBlob(tile).then((blob) => {
+      tile.width = tile.height = 0;
+      return send(levelDir, new File([blob], name, { type: "image/jpeg" }));
+    }).then(() => onProgress?.(++done, total)).finally(() => encoding.delete(job));
+    encoding.add(job);
+  };
+  /** Moitié d'un canvas, lissée (une réduction par deux à la fois garde le détail net). */
+  const half = (src) => {
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.ceil(src.width / 2)); c.height = Math.max(1, Math.ceil(src.height / 2));
+    const x = c.getContext("2d");
+    x.imageSmoothingEnabled = true;
+    x.imageSmoothingQuality = "high";
+    x.drawImage(src, 0, 0, c.width, c.height);
+    return c;
   };
 
-  for (const { level, k, lw, lh, cols, rows } of levels) {
+  for (const { level } of levels) await mkdir(`${filesDir}/${level}`);
+  // Export complet : chaque bande du niveau le plus fin donne aussi, réduite, ses tuiles des niveaux
+  // moins fins (tant qu'elles y tombent entières) : la carte n'est rendue qu'une fois.
+  const derived = new Set();
+  if (!dirty) {
+    for (let m = 1; m < levels.length; m++) {
+      const l = levels[m];
+      if (BAND / l.k < PYRAMID_TILE || ppc / l.k <= previewScale * 1.05) break;
+      derived.add(m);
+    }
+  }
+  for (const [m, { level, k, lw, lh, cols, rows }] of levels.entries()) {
+    if (derived.has(m)) continue;
     const levelDir = `${filesDir}/${level}`;
-    await mkdir(levelDir);
     const s = ppc / k;
     if (s <= previewScale * 1.05) {
       // Niveau pas plus fin que l'aperçu : réduit depuis l'aperçu.
@@ -130,30 +160,52 @@ export async function exportPyramid({ map, ppc, preview, previewScale, render, k
       continue;
     }
     // Niveau fin : rendu depuis la carte, bande par bande.
-    for (let by = 0; by < lh; by += BAND) {
-      for (let bx = 0; bx < lw; bx += BAND) {
-        const bw = Math.min(BAND, lw - bx), bh = Math.min(BAND, lh - by);
-        // Seules les tuiles changées de la bande, rendues dans le plus petit rectangle qui les contient.
-        const todo = [];
-        for (let y = 0; y < bh; y += PYRAMID_TILE) for (let x = 0; x < bw; x += PYRAMID_TILE) {
-          const i = (bx + x) / PYRAMID_TILE, j = (by + y) / PYRAMID_TILE;
-          if (changed(s, i, j, lw, lh)) todo.push([x, y, i, j]);
-        }
-        if (!todo.length) continue;
-        const rx0 = Math.min(...todo.map((t) => t[0])), ry0 = Math.min(...todo.map((t) => t[1]));
-        const rx1 = Math.min(bw, Math.max(...todo.map((t) => t[0])) + PYRAMID_TILE);
-        const ry1 = Math.min(bh, Math.max(...todo.map((t) => t[1])) + PYRAMID_TILE);
-        const band = await render(s, [(bx + rx0) / s, (by + ry0) / s, (rx1 - rx0) / s, (ry1 - ry0) / s]);
-        underlay(band, background);
-        for (const [x, y, i, j] of todo) {
-          const w = Math.min(PYRAMID_TILE, bw - x), h = Math.min(PYRAMID_TILE, bh - y);
-          await cut(band, x - rx0, y - ry0, w, h, w, h, levelDir, `${i}_${j}.jpg`);
-        }
-        band.width = band.height = 0;
+    const bands = [];
+    for (let by = 0; by < lh; by += BAND) for (let bx = 0; bx < lw; bx += BAND) bands.push([bx, by]);
+    const one = async ([bx, by]) => {
+      const bw = Math.min(BAND, lw - bx), bh = Math.min(BAND, lh - by);
+      // Seules les tuiles changées de la bande, rendues dans le plus petit rectangle qui les contient.
+      const todo = [];
+      for (let y = 0; y < bh; y += PYRAMID_TILE) for (let x = 0; x < bw; x += PYRAMID_TILE) {
+        const i = (bx + x) / PYRAMID_TILE, j = (by + y) / PYRAMID_TILE;
+        if (changed(s, i, j, lw, lh)) todo.push([x, y, i, j]);
       }
-    }
+      if (!todo.length) return;
+      const rx0 = Math.min(...todo.map((t) => t[0])), ry0 = Math.min(...todo.map((t) => t[1]));
+      const rx1 = Math.min(bw, Math.max(...todo.map((t) => t[0])) + PYRAMID_TILE);
+      const ry1 = Math.min(bh, Math.max(...todo.map((t) => t[1])) + PYRAMID_TILE);
+      const band = await render(s, [(bx + rx0) / s, (by + ry0) / s, (rx1 - rx0) / s, (ry1 - ry0) / s]);
+      underlay(band, background);
+      for (const [x, y, i, j] of todo) {
+        const w = Math.min(PYRAMID_TILE, bw - x), h = Math.min(PYRAMID_TILE, bh - y);
+        await cut(band, x - rx0, y - ry0, w, h, w, h, levelDir, `${i}_${j}.jpg`);
+      }
+      // Niveaux moins fins tirés de cette bande (export complet : la bande est entière).
+      let src = band;
+      for (const n of m === 0 ? [...derived].sort((a, b) => a - b) : []) {
+        const l = levels[n], f = l.k / k, next = half(src);
+        if (src !== band) src.width = src.height = 0;
+        src = next;
+        const x0 = bx / f, y0 = by / f, dir = `${filesDir}/${l.level}`;
+        for (let y = 0; y < src.height; y += PYRAMID_TILE) for (let x = 0; x < src.width; x += PYRAMID_TILE) {
+          const w = Math.min(PYRAMID_TILE, l.lw - x0 - x, src.width - x), h = Math.min(PYRAMID_TILE, l.lh - y0 - y, src.height - y);
+          if (w > 0 && h > 0) await cut(src, x, y, w, h, w, h, dir, `${(x0 + x) / PYRAMID_TILE}_${(y0 + y) / PYRAMID_TILE}.jpg`);
+        }
+      }
+      if (src !== band) src.width = src.height = 0;
+      band.width = band.height = 0;
+    };
+    let stop = false;
+    const worker = async () => {
+      while (bands.length && !stop) {
+        if (cancelled()) { stop = true; return; }
+        await one(bands.shift());
+      }
+    };
+    await Promise.all(Array.from({ length: PARALLEL_BANDS }, worker));
+    if (stop) { await Promise.all(encoding); await Promise.all(pending); return null; }
   }
-  tile.width = tile.height = 0;
+  await Promise.all(encoding);
 
   // Aperçu et description, une fois toutes les tuiles envoyées.
   await Promise.all(pending);

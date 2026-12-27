@@ -323,28 +323,12 @@ async function uploadTrees(map, trees) {
 }
 
 /**
- * @param {object} map
- * @param {{scene?:Scene|null, sourceId?:string}} [options]  scene : scène à mettre à jour, sinon une nouvelle est créée
- * @returns {Promise<{scene:Scene, created:boolean, reduced:boolean, missing:string[]}>}
+ * De quoi peindre le fond d'une carte, en entier ou par portion : images d'assets intégrées, herbe
+ * et eau figées, motifs des sols. Partagé par l'aperçu et les tuiles fines.
+ * @returns {Promise<{resolve, missing:string[], water, layersAt:Function, render:(s:number, view:number[]|null, look:object)=>Promise<HTMLCanvasElement>}>}
+ *   layersAt(s, view, groundPpc, { cast, paint }) : couches à « s » pixels par case ; render : les rend
  */
-export async function exportMap(map, options = {}) {
-  const keepGrass = {}, keepWater = {};
-  try {
-    return await exportScene(map, options, keepGrass, keepWater);
-  } finally {
-    releaseStillGrass(keepGrass);
-    releaseStillWater(keepWater);
-  }
-}
-
-async function exportScene(map, { scene = null, sourceId = null, full = false }, keepGrass, keepWater) {
-  if (isEmpty(map)) throw new Error(game.i18n.localize("CADASTRE.Export.Empty"));
-
-  // Scène d'une case entière (Atlas, une case y fait plus de 1,5 m) : tout dans une image plus
-  // petite, ni calques animés (herbe, sols, eau, lucioles, arbres) ni tuiles fines, pour charger vite.
-  // full : scène de case complète, rendue comme une carte ordinaire (herbe, eau, arbres animés).
-  const region = !full && !!(map.scale && map.scale > 1.5);
-  const { sceneWidth, sceneHeight, scale, reduced } = textureScale(map, region ? regionSide() : MAX_TEXTURE);
+export async function backgroundPainter(map, { region = false, keepGrass = null, keepWater = null } = {}) {
   const { resolve, missing } = await inlineAssets(map);
   // L'herbe en traits, figée, est peinte par-dessus le rendu SVG : la même que le calque animé.
   const grassWind = normalizeWind(map.wind);
@@ -360,6 +344,59 @@ async function exportScene(map, { scene = null, sourceId = null, full = false },
   const biomeSoil = map.biome && BIOME_SOILS[map.biome.id];
   const grounds = TERRAINS.filter((t) => t.ground && (map.terrains[t.id]?.length || t.id === biomeSoil || (t.id === churnSoil(map.biome?.id) && map.paths.some((q) => q.trench)))).map((t) => t.ground);
   await Promise.all(grounds.map((g) => loadGroundTile(g)));
+  // Sol, puis eau et herbe figées, puis chemins, objets et murs par-dessus. « view » : portion de
+  // la carte (en cases) pour un fond découpé, rendue à « s » pixels par case.
+  const layersAt = (s, view = null, groundPpc = undefined, { cast = true, paint = {} } = {}) => {
+    const ox = view ? view[0] * s : 0, oy = view ? view[1] * s : 0;
+    return [
+      renderSVG(map, { scale: s, resolve, part: "ground", view, groundPpc, cast, ...paint }),
+      (ctx) => { if (waterField) paintStillWater(ctx, waterField, waterSettings, s, { ox, oy, keep: keepWater }); },
+      (ctx) => { if (field) (legacy ? paintStillGrassLegacy(ctx, field, grassWind, s, { ox, oy }) : paintStillGrass(ctx, field, grassWind, s, { ox, oy, keep: keepGrass })); },
+      renderSVG(map, { scale: s, resolve, part: "top", treeArt: () => "", view, groundPpc, cast, ...paint }),
+      (ctx) => { if (region) paintRegionTrees(ctx, map, s, { ox, oy }); }
+    ];
+  };
+  const render = async (s, view, look) => {
+    // Motif des sols peints aussi fin que la portion rendue.
+    const groundPpc = s <= GROUND_PPC ? undefined : Math.min(512, Math.ceil(s / GROUND_PPC) * GROUND_PPC);
+    if (groundPpc) await Promise.all(grounds.map((g) => loadGroundTile(g, groundPpc)));
+    return rasterizeCanvas(layersAt(s, view, groundPpc, look));
+  };
+  return { resolve, missing, water, layersAt, render };
+}
+
+/**
+ * @param {object} map
+ * @param {{scene?:Scene|null, sourceId?:string}} [options]  scene : scène à mettre à jour, sinon une nouvelle est créée
+ * @returns {Promise<{scene:Scene, created:boolean, reduced:boolean, missing:string[]}>}
+ */
+export async function exportMap(map, options = {}) {
+  const keepGrass = {}, keepWater = {}, release = () => { releaseStillGrass(keepGrass); releaseStillWater(keepWater); };
+  let out = null;
+  try {
+    out = await exportScene(map, options, keepGrass, keepWater);
+  } finally {
+    if (!out?.bake) release();
+  }
+  // Tuiles fines (Vellum) : cuites après coup, la scène s'ouvre sans les attendre. « tiles » : leur fin.
+  const { bake, ...res } = out;
+  if (bake) res.tiles = bake(res.scene).catch((error) => log("Tuiles fines non exportées", error)).finally(release);
+  return res;
+}
+
+/** Tuiles en cours de cuisson, par carte : un nouvel export de la même carte arrête l'ancien. */
+const baking = new Map();
+
+async function exportScene(map, { scene = null, sourceId = null, full = false }, keepGrass, keepWater) {
+  if (isEmpty(map)) throw new Error(game.i18n.localize("CADASTRE.Export.Empty"));
+
+  // Scène d'une case entière (Atlas, une case y fait plus de 1,5 m) : tout dans une image plus
+  // petite, ni calques animés (herbe, sols, eau, lucioles, arbres) ni tuiles fines, pour charger vite.
+  // full : scène de case complète, rendue comme une carte ordinaire (herbe, eau, arbres animés).
+  const region = !full && !!(map.scale && map.scale > 1.5);
+  const { sceneWidth, sceneHeight, scale, reduced } = textureScale(map, region ? regionSide() : MAX_TEXTURE);
+  const bg = await backgroundPainter(map, { region, keepGrass, keepWater });
+  const { resolve, missing, water } = bg;
   // Arbres générés et leurs ombres : dans la scène, hors de l'image de fond.
   const trees = region ? { items: [] } : await exportTrees(map);
   // Ombres : la carte des hauteurs d'où la scène les tire selon l'heure du soleil (shade-layer.js).
@@ -379,18 +416,8 @@ async function exportScene(map, { scene = null, sourceId = null, full = false },
   // Flammes et fumées : par Ember s'il est actif, sinon peintes.
   const live = !region && !!emberApi(), roofs = region ? null : packRoofs(map, Math.min(150, map.gridSize * 1.5), { flames: !live });
   const paint = { roofs: region, flames: !live };
-  // Sol, puis eau et herbe figées, puis chemins, objets et murs par-dessus. « view » : portion de
-  // la carte (en cases) pour le fond découpé en tuiles, rendue à « s » pixels par case.
-  const layersAt = (s, view = null, groundPpc = undefined) => {
-    const ox = view ? view[0] * s : 0, oy = view ? view[1] * s : 0;
-    return [
-      renderSVG(map, { scale: s, resolve, part: "ground", view, groundPpc, cast, ...paint }),
-      (ctx) => { if (waterField) paintStillWater(ctx, waterField, waterSettings, s, { ox, oy, keep: keepWater }); },
-      (ctx) => { if (field) (legacy ? paintStillGrassLegacy(ctx, field, grassWind, s, { ox, oy }) : paintStillGrass(ctx, field, grassWind, s, { ox, oy, keep: keepGrass })); },
-      renderSVG(map, { scale: s, resolve, part: "top", treeArt: () => "", view, groundPpc, cast, ...paint }),
-      (ctx) => { if (region) paintRegionTrees(ctx, map, s, { ox, oy }); }
-    ];
-  };
+  const look = { cast, paint };
+  const layersAt = (s, view = null, groundPpc = undefined) => bg.layersAt(s, view, groundPpc, look);
   const preview = await rasterizeCanvas(layersAt(scale));
 
   // Fond fin découpé en tuiles (Vellum) : seulement s'il apporte plus que le fond habituel.
@@ -399,35 +426,44 @@ async function exportScene(map, { scene = null, sourceId = null, full = false },
   // Scène de case complète (une case y fait 20 m ou plus) : 300 px par case donneraient des
   // dizaines de milliers de tuiles pour un détail qu'on ne voit pas à cette échelle.
   if (map.scale && map.scale > 1.5) fine = Math.min(fine, REGION_FINE_PPC);
-  let src, tilesFlag = null, progressiveFlag = null;
+  let src, progressiveFlag = null;
+  let bake = null;
   if (!region && vellumActive() && fine > scale * 1.2) {
     const key = `${slug(map.name)}-${sourceId ?? scene?.id ?? foundry.utils.randomID()}`;
     // Réexport partiel : empreinte de la carte comparée à celle du dernier export de la scène.
     const print = await rasterizeCanvas(layersAt(PRINT_PPC));
-    tilesFlag = { version: TILES_VERSION, key, ppc: fine, width: map.width, height: map.height, print: fingerprint(print, map.width, map.height) };
+    const tiles = { version: TILES_VERSION, key, ppc: fine, width: map.width, height: map.height, print: fingerprint(print, map.width, map.height) };
     print.width = print.height = 0;
-    const dirty = changedAreas(scene?.getFlag(MODULE_ID, "tiles"), tilesFlag);
+    const dirty = changedAreas(scene?.getFlag(MODULE_ID, "tiles"), tiles);
     log(dirty ? `Réexport partiel : ${dirty.count} case(s) changée(s)` : "Export complet des tuiles");
-    const label = (done, total) => game.i18n.format("CADASTRE.Export.Tiles", { done, total });
-    const note = ui.notifications?.info?.(label(0, "…"), { progress: true });
-    try {
-      const out = await exportPyramid({
-        map, ppc: fine, preview, previewScale: scale, key, dirty, background: map.background,
-        render: async (s, view) => {
-          // Motif des sols peints aussi fin que la bande rendue.
-          const groundPpc = s <= GROUND_PPC ? undefined : Math.min(512, Math.ceil(s / GROUND_PPC) * GROUND_PPC);
-          if (groundPpc) await Promise.all(grounds.map((g) => loadGroundTile(g, groundPpc)));
-          return rasterizeCanvas(layersAt(s, view, groundPpc));
-        },
-        onProgress: (done, total) => note?.update?.({ pct: done / total, message: label(done, total) })
-      });
-      src = out.src;
-      log(`Tuiles : ${out.sent} envoyée(s), ${out.skipped} inchangée(s), ${out.failed} en échec`);
-      // Une tuile manquante : le prochain export refait tout plutôt que de s'y fier.
-      if (out.failed) tilesFlag = null;
-    } finally {
-      note?.remove?.();
-    }
+    // La scène est prête tout de suite avec le fond habituel ; les tuiles fines cuisent ensuite, et
+    // Vellum les prend quand elles sont toutes envoyées.
+    const { blob, ext } = await opaqueBlob(preview, 0.92, map.background);
+    src = await uploadImage(blob, ext, map.name);
+    bake = async (target) => {
+      const token = {};
+      baking.set(key, token);
+      const label = (done, total) => game.i18n.format("CADASTRE.Export.Tiles", { done, total });
+      const note = ui.notifications?.info?.(label(0, "…"), { progress: true });
+      try {
+        const out = await exportPyramid({
+          map, ppc: fine, preview, previewScale: scale, key, dirty, background: map.background,
+          render: (s, view) => bg.render(s, view, look),
+          cancelled: () => baking.get(key) !== token,
+          onProgress: (done, total) => note?.update?.({ pct: done / total, message: label(done, total) })
+        });
+        if (!out) return log("Tuiles abandonnées : la carte a été réexportée");
+        log(`Tuiles : ${out.sent} envoyée(s), ${out.skipped} inchangée(s), ${out.failed} en échec`);
+        // Une tuile manquante : le fond habituel reste, et le prochain export refait tout.
+        if (out.failed || !target || !game.scenes?.get?.(target.id) && game.scenes?.get) return;
+        await setBackground(target, out.src);
+        await target.setFlag(MODULE_ID, "tiles", tiles);
+      } finally {
+        if (baking.get(key) === token) baking.delete(key);
+        note?.remove?.();
+        preview.width = preview.height = 0;
+      }
+    };
   } else if (region) {
     // Chargement progressif : fond flou minuscule, puis l'image nette en morceaux (progressive-layer.js).
     const cut = async (sx, sy, sw, sh, dw, dh, quality) => {
@@ -460,7 +496,7 @@ async function exportScene(map, { scene = null, sourceId = null, full = false },
     const { blob, ext } = await opaqueBlob(preview, 0.92, map.background);
     src = await uploadImage(blob, ext, map.name);
   }
-  preview.width = preview.height = 0;
+  if (!bake) preview.width = preview.height = 0;
   const treeFlag = trees.items.length ? await uploadTrees(map, trees) : null;
   const roofFlag = roofs ? await uploadRoofs(map, roofs) : null;
   // Relief : la carte de profondeur sur laquelle coulent les liquides (liquid-layer.js).
@@ -516,8 +552,8 @@ async function exportScene(map, { scene = null, sourceId = null, full = false },
   if (soil) await scene.setFlag(MODULE_ID, "soil", soil);
   else if (scene.getFlag(MODULE_ID, "soil")) await scene.unsetFlag(MODULE_ID, "soil");
   // Arbres générés : animés par le calque du module (tree-layer.js).
-  if (tilesFlag) await scene.setFlag(MODULE_ID, "tiles", tilesFlag);
-  else if (scene.getFlag(MODULE_ID, "tiles")) await scene.unsetFlag(MODULE_ID, "tiles");
+  // Tuiles fines : posées à la fin de leur cuisson (exportMap).
+  if (scene.getFlag(MODULE_ID, "tiles")) await scene.unsetFlag(MODULE_ID, "tiles");
   if (progressiveFlag) await scene.setFlag(MODULE_ID, "progressive", progressiveFlag);
   else if (scene.getFlag(MODULE_ID, "progressive")) await scene.unsetFlag(MODULE_ID, "progressive");
   if (shadeFlag) await scene.setFlag(MODULE_ID, "shade", shadeFlag);
@@ -535,7 +571,7 @@ async function exportScene(map, { scene = null, sourceId = null, full = false },
   if (flies && !ember) await scene.setFlag(MODULE_ID, "fireflies", { v: 1, pts: flies });
   else if (scene.getFlag(MODULE_ID, "fireflies")) await scene.unsetFlag(MODULE_ID, "fireflies");
   await refreshThumbnail(scene);
-  return { scene, created, reduced, missing };
+  return { scene, created, reduced, missing, bake };
 }
 
 /** Envoie les pages de toits ; renvoie le drapeau de scène de leur calque. */
